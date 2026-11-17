@@ -147,6 +147,7 @@ private fun ThemeToggle(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
         selectedIndex = modes.indexOf(selected).coerceAtLeast(0),
         onSelect = { onSelect(modes[it]) },
         modifier = Modifier.width(160.dp),
+        lens = true,
     )
 }
 
