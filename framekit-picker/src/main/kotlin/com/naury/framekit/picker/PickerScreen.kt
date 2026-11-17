@@ -82,6 +82,7 @@ import com.naury.kinetica.ui.KIconButton
 import com.naury.kinetica.ui.KTopAppBar
 import com.naury.kinetica.ui.KTopAppBarDropdownTitle
 import com.naury.kinetica.ui.KineticaScaffold
+import com.naury.kinetica.ui.scrollEdgeBlur
 import com.naury.kinetica.ui.KineticaTheme
 import com.naury.kinetica.ui.SurfaceStyle
 import com.naury.kinetica.ui.rememberKTopAppBarState
@@ -332,7 +333,8 @@ private fun MediaGrid(
     val sizePx = with(LocalDensity.current) { GRID_CELL.roundToPx() }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(GRID_CELL),
-        modifier = Modifier.fillMaxSize(),
+        // 아래쪽 내비게이션 바와 고른 항목 줄 밑으로 지나가는 칸은 점점 흐려지며 사라진다. 위쪽은 상단 바가 이미 흐린다.
+        modifier = Modifier.fillMaxSize().scrollEdgeBlur(gridState, top = 0.dp, bottom = bottomPadding),
         state = gridState,
         contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding + 4.dp, bottom = bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
