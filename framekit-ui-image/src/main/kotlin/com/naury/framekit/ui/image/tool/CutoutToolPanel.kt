@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.text.format.Formatter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +45,8 @@ import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.image.R
 import com.naury.framekit.ui.image.editor.CutoutStatus
 import com.naury.kinetica.ui.KButton
-import com.naury.kinetica.ui.KProgressBar
 import com.naury.kinetica.ui.KProgressRing
+import com.naury.kinetica.ui.KWavyProgressBar
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import kotlin.math.roundToInt
@@ -158,9 +160,10 @@ private fun DownloadProgress(status: CutoutStatus.ModelDownloading) {
         }
         // 크기를 아직 모르거나 설치 중이면 끝을 알 수 없는 막대로 보여 준다.
         if (fraction != null && !status.installing) {
-            KProgressBar(progress = fraction, modifier = Modifier.fillMaxWidth(), thickness = 4.dp)
+            val shown by animateFloatAsState(fraction, label = "cutout-download")
+            KWavyProgressBar({ shown }, Modifier.fillMaxWidth())
         } else {
-            KProgressBar(progress = null, modifier = Modifier.fillMaxWidth(), thickness = 4.dp)
+            KWavyProgressBar(Modifier.fillMaxWidth())
         }
         if (status.total > 0) {
             Text(
