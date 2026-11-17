@@ -73,5 +73,8 @@ public fun ValueSlider(
         // 이름은 다른 패널 글자와 같은 크기로 두고, 트랙과 붙여 패널 높이를 늘리지 않는다.
         labelTextStyle = MaterialTheme.typography.labelLarge.copy(color = colors.foregroundMuted),
         labelSpacing = 0.dp,
+        // 끄는 동안만 렌즈가 손잡이 아래 트랙을 확대해 미세 조정을 돕는다.
+        lens = true,
+        lensKeepsThumb = true,
     )
 }
