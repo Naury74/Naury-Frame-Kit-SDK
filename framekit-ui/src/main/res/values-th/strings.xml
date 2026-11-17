@@ -149,6 +149,7 @@
     <string name="framekit_color_indigo">คราม</string>
     <string name="framekit_color_purple">ม่วง</string>
     <string name="framekit_color_pink">ชมพู</string>
+    <string name="framekit_color_custom">กำหนดสีเอง</string>
     <string name="framekit_draft_title">ใช้การเปลี่ยนแปลงใน %1$s ไหม</string>
     <string name="framekit_draft_message">หากไม่ใช้ จะเสียเฉพาะสิ่งที่เพิ่งเปลี่ยนใน %1$s เท่านั้น การแก้ไขก่อนหน้ายังอยู่ครบ</string>
     <string name="framekit_action_compare">เปรียบเทียบกับต้นฉบับ</string>

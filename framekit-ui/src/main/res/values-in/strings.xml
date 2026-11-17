@@ -149,6 +149,7 @@
     <string name="framekit_color_indigo">Nila</string>
     <string name="framekit_color_purple">Ungu</string>
     <string name="framekit_color_pink">Merah muda</string>
+    <string name="framekit_color_custom">Warna khusus</string>
     <string name="framekit_draft_title">Terapkan perubahan %1$s?</string>
     <string name="framekit_draft_message">Jika tidak diterapkan, hanya perubahan terbaru di %1$s yang hilang. Edit sebelumnya tetap ada.</string>
     <string name="framekit_action_compare">Bandingkan dengan asli</string>

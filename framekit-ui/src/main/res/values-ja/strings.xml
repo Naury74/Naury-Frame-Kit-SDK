@@ -149,6 +149,7 @@
     <string name="framekit_color_indigo">インディゴ</string>
     <string name="framekit_color_purple">紫</string>
     <string name="framekit_color_pink">ピンク</string>
+    <string name="framekit_color_custom">カスタムカラー</string>
     <string name="framekit_draft_title">%1$sの変更を適用しますか？</string>
     <string name="framekit_draft_message">適用しない場合、%1$sで今変更した内容だけが失われます。それより前の編集はそのまま残ります。</string>
     <string name="framekit_action_compare">オリジナルと比較</string>

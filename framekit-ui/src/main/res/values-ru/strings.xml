@@ -152,6 +152,7 @@
     <string name="framekit_color_indigo">Индиго</string>
     <string name="framekit_color_purple">Фиолетовый</string>
     <string name="framekit_color_pink">Розовый</string>
+    <string name="framekit_color_custom">Свой цвет</string>
     <string name="framekit_draft_title">Применить изменения: %1$s?</string>
     <string name="framekit_draft_message">Если не применить, пропадут только последние изменения в разделе «%1$s». Предыдущие правки сохранятся.</string>
     <string name="framekit_action_compare">Сравнить с оригиналом</string>

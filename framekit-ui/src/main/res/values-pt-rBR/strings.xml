@@ -152,6 +152,7 @@
     <string name="framekit_color_indigo">Anil</string>
     <string name="framekit_color_purple">Roxo</string>
     <string name="framekit_color_pink">Rosa</string>
+    <string name="framekit_color_custom">Cor personalizada</string>
     <string name="framekit_draft_title">Aplicar as alterações de %1$s?</string>
     <string name="framekit_draft_message">Se não aplicar, só o que você acabou de mudar em %1$s será perdido. As edições anteriores continuam.</string>
     <string name="framekit_action_compare">Comparar com o original</string>

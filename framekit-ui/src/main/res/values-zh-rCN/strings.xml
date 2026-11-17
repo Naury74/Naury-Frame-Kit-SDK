@@ -149,6 +149,7 @@
     <string name="framekit_color_indigo">靛蓝</string>
     <string name="framekit_color_purple">紫色</string>
     <string name="framekit_color_pink">粉色</string>
+    <string name="framekit_color_custom">自定义颜色</string>
     <string name="framekit_draft_title">要应用%1$s的更改吗？</string>
     <string name="framekit_draft_message">如果不应用，只会丢失刚才在%1$s中的更改，之前的编辑会保留。</string>
     <string name="framekit_action_compare">与原图对比</string>

@@ -149,6 +149,7 @@
     <string name="framekit_color_indigo">Chàm</string>
     <string name="framekit_color_purple">Tím</string>
     <string name="framekit_color_pink">Hồng</string>
+    <string name="framekit_color_custom">Màu tùy chỉnh</string>
     <string name="framekit_draft_title">Áp dụng thay đổi %1$s?</string>
     <string name="framekit_draft_message">Nếu không áp dụng, chỉ những gì bạn vừa thay đổi trong %1$s sẽ bị mất. Các chỉnh sửa trước đó vẫn giữ nguyên.</string>
     <string name="framekit_action_compare">So sánh với bản gốc</string>

@@ -152,6 +152,7 @@
     <string name="framekit_color_indigo">Indigo</string>
     <string name="framekit_color_purple">Violet</string>
     <string name="framekit_color_pink">Rose</string>
+    <string name="framekit_color_custom">Couleur personnalisée</string>
     <string name="framekit_draft_title">Appliquer les modifications (%1$s) ?</string>
     <string name="framekit_draft_message">Si vous ne les appliquez pas, seules les modifications faites à l\'instant dans %1$s seront perdues. Les retouches précédentes sont conservées.</string>
     <string name="framekit_action_compare">Comparer avec l\'original</string>
