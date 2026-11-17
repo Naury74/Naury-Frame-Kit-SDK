@@ -64,9 +64,11 @@ enum Palette {
 }
 
 /// 색 견본 줄. 고른 견본은 테두리와 체크로도 표시한다.
+/// 마지막 견본은 시스템 색 선택기를 열고, 견본에 없는 색이 선택돼 있으면 그 색을 보여 준다. 고른 색은 선택기를 닫을 때 한 번만 알린다.
 struct ColorPalette: View {
     let selected: UInt32
     let onSelect: (UInt32) -> Void
+    @State private var picking = false
     @Environment(\.editorTheme) private var theme
     @Environment(\.strings) private var strings
 
@@ -92,8 +94,89 @@ struct ColorPalette: View {
                     .accessibilityLabel(strings(item.key))
                     .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
+                customSwatch
             }
             .padding(.horizontal, 16)
+        }
+        // 끄는 동안 편집 기록이 쌓이지 않도록 닫을 때 한 번 넘긴다.
+        .background(SystemColorPicker(isPresented: $picking, initial: selected, onPick: onSelect))
+    }
+
+    private var customSwatch: some View {
+        let custom = !Palette.colors.contains { $0.argb & 0x00FF_FFFF == selected & 0x00FF_FFFF }
+        return Button { picking = true } label: {
+            ZStack {
+                Circle().strokeBorder(custom ? theme.accent : theme.raised, lineWidth: custom ? 2 : 1)
+                if custom {
+                    Circle().fill(Color(argb: selected)).padding(4)
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(EditorTheme.readableOn(selected) == 0xFFFF_FFFF ? Color.white : Color.black)
+                } else {
+                    Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)).padding(4)
+                }
+            }
+            .frame(width: 36, height: 36)
+            .frame(width: 48, height: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(strings("color_custom"))
+        .accessibilityAddTraits(custom ? [.isSelected] : [])
+    }
+}
+
+/// 시스템 색 선택기를 이 뷰가 있는 화면 위에 띄운다. 닫힐 때 바뀐 색이 있으면 [onPick]을 한 번 부른다. 알파는 [initial]의 값을 그대로 둔다.
+private struct SystemColorPicker: UIViewRepresentable {
+    @Binding var isPresented: Bool
+    let initial: UInt32
+    let onPick: (UInt32) -> Void
+
+    func makeUIView(context: Context) -> UIView { UIView(frame: .zero) }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        context.coordinator.parent = self
+        guard isPresented, context.coordinator.picker == nil else { return }
+        // 시트가 이미 떠 있으면 그 위에 띄운다.
+        var host = view.window?.rootViewController
+        while let next = host?.presentedViewController { host = next }
+        guard let host else { DispatchQueue.main.async { isPresented = false }; return }
+        let picker = UIColorPickerViewController()
+        picker.supportsAlpha = false
+        picker.selectedColor = UIColor(Color(argb: initial | 0xFF00_0000))
+        picker.delegate = context.coordinator
+        picker.presentationController?.delegate = context.coordinator
+        context.coordinator.picker = picker
+        context.coordinator.pending = nil
+        host.present(picker, animated: true)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    @MainActor
+    final class Coordinator: NSObject, UIColorPickerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
+        var parent: SystemColorPicker
+        weak var picker: UIColorPickerViewController?
+        var pending: UInt32?
+        init(parent: SystemColorPicker) { self.parent = parent }
+
+        func colorPickerViewController(_ picker: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            color.getRed(&r, green: &g, blue: &b, alpha: &a)
+            func byte(_ v: CGFloat) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
+            pending = parent.initial & 0xFF00_0000 | byte(r) << 16 | byte(g) << 8 | byte(b)
+        }
+
+        func colorPickerViewControllerDidFinish(_ picker: UIColorPickerViewController) { finish() }
+
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { finish() }
+
+        // 닫기 버튼과 끌어 내리기가 둘 다 알려도 한 번만 처리한다.
+        private func finish() {
+            guard picker != nil else { return }
+            picker = nil
+            parent.isPresented = false
+            if let pending { parent.onPick(pending) }
+            pending = nil
         }
     }
 }
