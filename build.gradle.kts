@@ -195,7 +195,8 @@ val centralBundle = tasks.register<Zip>("centralBundle") {
             .filter { !java.io.File(it.path + ".asc").exists() }.toList()
         check(unsigned.isEmpty()) { "서명되지 않은 파일이 있습니다. 서명 키 설정(~/.gradle/gradle.properties)을 확인하세요: ${unsigned.take(3)}" }
     }
-    from(centralStaging) { exclude("**/maven-metadata*") }
+    // Central 필수는 md5·sha1뿐이다. 선택 체크섬은 빼서 조직 월 파일 수 한도를 아낀다.
+    from(centralStaging) { exclude("**/maven-metadata*", "**/*.sha256", "**/*.sha512") }
     archiveFileName.set("central-bundle.zip")
     destinationDirectory.set(layout.buildDirectory)
     notCompatibleWithConfigurationCache("임시 저장소 내용을 실행 시점에 검사한다")
