@@ -53,6 +53,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import com.naury.kinetica.ui.KProgressRing
+import com.naury.kinetica.ui.KQuad
+import com.naury.kinetica.ui.KScannerOverlay
+import com.naury.kinetica.ui.KScannerScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,11 +69,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -97,6 +97,7 @@ import com.naury.framekit.android.capture.CaptureFiles
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.core.document.DocumentQuad
+import com.naury.framekit.core.geometry.PointN
 import com.naury.framekit.image.document.DocumentRectifier
 import com.naury.framekit.ui.component.DialogAction
 import com.naury.framekit.ui.component.DialogActionStyle
@@ -241,30 +242,20 @@ private fun Hint(state: ScannerUiState, modifier: Modifier) {
 /** 미리보기와 같은 영역(가운데 맞춤)에 문서 테두리를 그린다. [progress]는 자동 촬영까지의 진행이다. */
 @Composable
 private fun QuadOverlay(quad: DocumentQuad?, aspect: Float, progress: Float, modifier: Modifier) {
-    val accent = FrameKitTheme.colors.accent
-    Canvas(modifier) {
-        val q = quad ?: return@Canvas
-        val content = fitRect(size.width, size.height, aspect)
-        fun p(x: Double, y: Double) = Offset(content.left + (x * content.width).toFloat(), content.top + (y * content.height).toFloat())
-        val corners = q.corners.map { p(it.x, it.y) }
-        val path = Path().apply {
-            moveTo(corners[0].x, corners[0].y)
-            corners.drop(1).forEach { lineTo(it.x, it.y) }
-            close()
-        }
-        drawPath(path, accent.copy(alpha = 0.16f + 0.24f * progress))
-        drawPath(path, accent, style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round))
-        corners.forEach { drawCircle(Color.White, 6.dp.toPx(), it); drawCircle(accent, 4.dp.toPx(), it) }
-    }
-}
-
-// 가로/세로 비가 [aspect]인 내용을 (w, h) 안에 가운데 맞춤으로 넣었을 때의 영역.
-private fun fitRect(w: Float, h: Float, aspect: Float): Rect = if (w / h > aspect) {
-    val cw = h * aspect
-    Rect((w - cw) / 2f, 0f, (w + cw) / 2f, h)
-} else {
-    val ch = w / aspect
-    Rect(0f, (h - ch) / 2f, w, (h + ch) / 2f)
+    KScannerOverlay(
+        quad = quad?.let { q ->
+            fun o(p: PointN) = Offset(p.x.toFloat(), p.y.toFloat())
+            KQuad(o(q.topLeft), o(q.topRight), o(q.bottomRight), o(q.bottomLeft))
+        },
+        frameAspect = aspect,
+        modifier = modifier,
+        scale = KScannerScale.Fit,
+        // 진행이 시작됐다는 건 꼭짓점이 멈췄다는 뜻이다.
+        locked = progress > 0f,
+        progress = progress,
+        // QuadTracker가 이미 부드럽게 따라가므로 두 번 늦추지 않는다.
+        smoothingMillis = 0,
+    )
 }
 
 @Composable
