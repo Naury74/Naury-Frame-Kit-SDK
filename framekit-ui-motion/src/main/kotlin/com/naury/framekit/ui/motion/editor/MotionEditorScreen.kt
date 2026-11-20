@@ -36,11 +36,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.naury.kinetica.ui.KIconButton
+import com.naury.kinetica.ui.KSeekBar
+import com.naury.kinetica.ui.KSeekChapter
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -54,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -417,12 +418,22 @@ private fun PlaybackRow(state: MotionEditorUiState.Ready, viewModel: MotionEdito
             tone = KTone.Neutral,
             size = 48.dp,
         )
-        Slider(
-            value = state.positionMs.toFloat().coerceIn(0f, duration.toFloat().coerceAtLeast(1f)),
-            onValueChange = { viewModel.seekTo(it.toLong()) },
-            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
-            colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.raised),
+        // 슬라이드쇼는 사진마다 구간을 나눠 장면 경계를 보여 준다.
+        val chapters = remember(state.displayed, duration) {
+            val project = state.displayed
+            if (project.kind != MotionKind.SLIDESHOW || project.sourceIds.size < 2) emptyList()
+            else KSeekChapter.starts(project.sourceIds.indices.map { it * project.slideDurationMs }.filter { it < duration })
+        }
+        val resources = LocalResources.current
+        KSeekBar(
+            positionMillis = state.positionMs,
+            durationMillis = duration,
+            onValueChange = viewModel::seekTo,
             modifier = Modifier.weight(1f),
+            chapters = chapters,
+            showTime = false,
+            accent = colors.accent,
+            stateDescription = { position, total -> resources.getString(R.string.framekit_motion_time, seconds(position), seconds(total)) },
         )
         Text(
             stringResource(R.string.framekit_motion_time, seconds(state.positionMs), seconds(duration)),
