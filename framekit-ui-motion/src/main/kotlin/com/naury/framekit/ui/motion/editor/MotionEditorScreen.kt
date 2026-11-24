@@ -432,6 +432,8 @@ private fun PlaybackRow(state: MotionEditorUiState.Ready, viewModel: MotionEdito
             modifier = Modifier.weight(1f),
             chapters = chapters,
             showTime = false,
+            // 기본 5초는 몇 초짜리 이미지에서 처음과 끝만 오가므로 길이에 맞춘다.
+            keyStepMillis = (duration / 20).coerceAtLeast(100),
             accent = colors.accent,
             stateDescription = { position, total -> resources.getString(R.string.framekit_motion_time, seconds(position), seconds(total)) },
         )
