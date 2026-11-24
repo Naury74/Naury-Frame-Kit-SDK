@@ -250,8 +250,8 @@ private fun QuadOverlay(quad: DocumentQuad?, aspect: Float, progress: Float, mod
         frameAspect = aspect,
         modifier = modifier,
         scale = KScannerScale.Fit,
-        // 진행이 시작됐다는 건 꼭짓점이 멈췄다는 뜻이다.
-        locked = progress > 0f,
+        // 움직이는 동안에도 진행이 0에서 다시 시작하므로, 절반을 넘겨야 멈춘 것으로 본다.
+        locked = progress >= 0.5f,
         progress = progress,
         // QuadTracker가 이미 부드럽게 따라가므로 두 번 늦추지 않는다.
         smoothingMillis = 0,
