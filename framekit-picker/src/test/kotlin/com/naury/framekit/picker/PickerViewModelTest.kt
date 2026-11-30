@@ -134,6 +134,27 @@ class PickerViewModelTest {
     }
 
     @Test
+    fun `entries follow the album and group by day and month`() {
+        val vm = viewModel(MediaPickerRequest(MediaKind.ANY, maxItems = 3))
+        assertThat(vm.state.value.entries.filterIsInstance<GridEntry.Media>()).hasSize(vm.state.value.items.size)
+        vm.selectAlbum(Album.VIDEOS_ID)
+        assertThat(vm.state.value.entries.filterIsInstance<GridEntry.Media>().all { it.item.isVideo }).isTrue()
+
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val now = 1_700_000_000_000L // 2023-11-14
+        val day = 24L * 60 * 60
+        val dated = listOf(
+            item(1).copy(dateAdded = now / 1000),
+            item(2).copy(dateAdded = now / 1000 - day),
+            item(3).copy(dateAdded = 1_690_000_000), // 2023-07-22
+            item(4).copy(dateAdded = 1_689_000_000), // 2023-07-10
+            item(5),
+        )
+        val headers = DateGroups.of(dated, now, utc).filterIsInstance<GridEntry.Header>().map { it.group }
+        assertThat(headers).containsExactly(DateGroup.Today, DateGroup.Yesterday, DateGroup.Month(2023, 7)).inOrder()
+    }
+
+    @Test
     fun `request validation and mime matching`() {
         assertThat(MediaPickerRequest(MediaKind.AUDIO).validate().isValid).isFalse()
         assertThat(MediaPickerRequest(maxItems = 0).validate().isValid).isFalse()

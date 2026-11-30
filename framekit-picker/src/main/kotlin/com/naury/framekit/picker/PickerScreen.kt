@@ -337,12 +337,6 @@ private fun NoAccessState(onRequest: () -> Unit, onOpenSettings: () -> Unit, onS
 
 // ---- 칸 ----
 
-/** 날짜 구분 머리말 또는 항목 하나. [index]는 지금 앨범 안의 위치다. */
-private sealed interface GridEntry {
-    data class Header(val label: String) : GridEntry
-    data class Media(val item: MediaItem, val index: Int) : GridEntry
-}
-
 @Composable
 private fun MediaGrid(
     state: PickerUiState,
@@ -354,9 +348,7 @@ private fun MediaGrid(
     topPadding: Dp,
     bottomPadding: Dp,
 ) {
-    val items = state.albumItems
-    val labels = DateLabels(stringResource(R.string.framekit_picker_today), stringResource(R.string.framekit_picker_yesterday), currentLocale())
-    val entries = remember(items, labels) { groupByDate(items, labels) }
+    val labels = rememberDateLabels()
     val sizePx = with(LocalDensity.current) { GRID_CELL.roundToPx() }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(GRID_CELL),
@@ -369,13 +361,13 @@ private fun MediaGrid(
     ) {
         if (header != null) item(key = "framekit:banner", span = { GridItemSpan(maxLineSpan) }) { header() }
         items(
-            entries,
-            key = { entry -> if (entry is GridEntry.Media) "${entry.item.isVideo}:${entry.item.id}" else "h:${(entry as GridEntry.Header).label}" },
+            state.entries,
+            key = { entry -> if (entry is GridEntry.Media) "${entry.item.isVideo}:${entry.item.id}" else "h:${(entry as GridEntry.Header).group}" },
             span = { entry -> if (entry is GridEntry.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
             contentType = { it::class },
         ) { entry ->
             when (entry) {
-                is GridEntry.Header -> DateHeader(entry.label)
+                is GridEntry.Header -> DateHeader(labels.of(entry.group))
                 is GridEntry.Media -> MediaCell(
                     item = entry.item,
                     order = state.orderOf(entry.item.id),
@@ -383,9 +375,18 @@ private fun MediaGrid(
                     blocked = viewModel.request.blockOf(entry.item) != null,
                     loader = loader,
                     sizePx = sizePx,
-                    onOpen = { viewModel.openPreview(entry.index) },
+                    // 앨범을 바꾼 직후에는 격자가 잠깐 이전 앨범일 수 있어 위치 대신 항목으로 연다.
+                    onOpen = { viewModel.openPreviewOf(entry.item) },
                     onToggle = { viewModel.toggle(entry.item) },
                 )
+            }
+        }
+        // 첫 묶음 뒤 나머지를 읽는 동안 격자 끝에 알린다.
+        if (state.loading) {
+            item(key = "framekit:loading", span = { GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                    KLoadingIndicator(label = stringResource(UiR.string.framekit_loading))
+                }
             }
         }
     }
@@ -879,37 +880,30 @@ private fun Thumbnail(item: MediaItem, loader: ThumbnailLoader, sizePx: Int, mod
 @Composable
 private fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
-/** 날짜 머리말 문구. 오늘·어제는 문구로, 그 밖에는 [locale]에 맞는 "연 월" 형식으로 쓴다. */
-private data class DateLabels(val today: String, val yesterday: String, val locale: Locale)
+/** 날짜 머리말 문구. 오늘·어제는 문구로, 그 밖에는 [locale]에 맞는 "연 월" 형식으로 쓰고 (연, 월)마다 한 번만 만든다. */
+private class DateLabels(private val today: String, private val yesterday: String, locale: Locale) {
+    private val monthFormat = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "yMMMM"), locale)
+    private val months = HashMap<DateGroup.Month, String>()
 
-// 최근 것부터 정렬된 [items]를 날짜(오늘·어제·월)로 묶는다. 머리말은 묶음이 바뀔 때만 넣는다.
-private fun groupByDate(items: List<MediaItem>, labels: DateLabels): List<GridEntry> {
-    val calendar = Calendar.getInstance()
-    fun dayKey(millis: Long): Int {
-        calendar.timeInMillis = millis
-        return calendar.get(Calendar.YEAR) * 1000 + calendar.get(Calendar.DAY_OF_YEAR)
-    }
-    val now = System.currentTimeMillis()
-    val today = dayKey(now)
-    val yesterday = dayKey(now - DAY_MS)
-    val monthFormat = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(labels.locale, "yMMMM"), labels.locale)
-    val entries = ArrayList<GridEntry>(items.size + 16)
-    var lastLabel: String? = null
-    items.forEachIndexed { index, item ->
-        val millis = item.dateAdded * 1000
-        val label = when {
-            item.dateAdded <= 0 -> null
-            dayKey(millis) == today -> labels.today
-            dayKey(millis) == yesterday -> labels.yesterday
-            else -> monthFormat.format(java.util.Date(millis))
+    fun of(group: DateGroup): String = when (group) {
+        DateGroup.Today -> today
+        DateGroup.Yesterday -> yesterday
+        is DateGroup.Month -> months.getOrPut(group) {
+            val calendar = Calendar.getInstance().apply {
+                clear()
+                set(group.year, group.month - 1, 1)
+            }
+            monthFormat.format(calendar.time)
         }
-        if (label != null && label != lastLabel) {
-            entries += GridEntry.Header(label)
-            lastLabel = label
-        }
-        entries += GridEntry.Media(item, index)
     }
-    return entries
+}
+
+@Composable
+private fun rememberDateLabels(): DateLabels {
+    val today = stringResource(R.string.framekit_picker_today)
+    val yesterday = stringResource(R.string.framekit_picker_yesterday)
+    val locale = currentLocale()
+    return remember(today, yesterday, locale) { DateLabels(today, yesterday, locale) }
 }
 
 /** `m:ss` 또는 `h:mm:ss`. */
@@ -934,7 +928,6 @@ private val ALBUM_TITLE_MAX_WIDTH = 180.dp
 // 넓은 화면에서 목록이 화면 끝까지 늘어나지 않도록 폭을 제한한다.
 private val ALBUM_SHEET_MAX_WIDTH = 440.dp
 private val TRAY_MAX_WIDTH = 600.dp
-private const val DAY_MS = 24L * 60 * 60 * 1000
 
 // 크게 볼 때 읽는 이미지 긴 변의 상한(px).
 private const val PREVIEW_MAX_PX = 2560

@@ -11,6 +11,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +32,7 @@ internal sealed interface PickerMessage {
  * @property items 요청에 맞는 전체 항목(최근 것부터).
  * @property selection 고른 항목 id. 고른 순서다.
  * @property preview 미리보기로 연 항목의 [albumItems] 위치. 닫혀 있으면 `null`.
+ * @property entries 지금 앨범을 날짜로 묶은 격자. [items]·[albumId]가 바뀐 뒤 IO 스레드에서 다시 만들어 잠깐 늦을 수 있다.
  */
 internal data class PickerUiState(
     val access: Access = Access.NONE,
@@ -40,6 +44,7 @@ internal data class PickerUiState(
     val selection: List<Long> = emptyList(),
     val preview: Int? = null,
     val message: PickerMessage? = null,
+    val entries: List<GridEntry> = emptyList(),
 ) {
     val album: Album? get() = albums.firstOrNull { it.id == albumId }
 
@@ -73,6 +78,19 @@ internal class PickerViewModel(
 
     private var loadJob: Job? = null
 
+    init {
+        // 항목이 많으면 날짜로 묶는 데 시간이 걸려 메인 스레드 밖에서 한다. 앨범을 바꾸면 하던 묶기는 버린다.
+        viewModelScope.launch {
+            _state.map { it.items to it.albumId }.distinctUntilChanged().collectLatest { (items, albumId) ->
+                val entries = withContext(ioDispatcher) {
+                    val album = _state.value.albums.firstOrNull { it.id == albumId }
+                    DateGroups.of(album?.let { a -> items.filter(a::contains) } ?: items, System.currentTimeMillis())
+                }
+                _state.update { it.copy(entries = entries) }
+            }
+        }
+    }
+
     /** 권한 상태가 정해졌거나 바뀌었을 때 부른다. 읽을 수 있으면 목록을 (다시) 읽고, 없으면 목록을 비운다. */
     fun onAccess(access: Access) {
         if (access == Access.NONE) {
@@ -104,7 +122,7 @@ internal class PickerViewModel(
             }
             val items = collected.toList()
             val ids = items.mapTo(HashSet()) { it.id }
-            val albums = Albums.of(items, request.kind == MediaKind.ANY)
+            val albums = withContext(ioDispatcher) { Albums.of(items, request.kind == MediaKind.ANY) }
             _state.update { current ->
                 current.copy(
                     loading = false,
