@@ -18,6 +18,7 @@ import com.naury.framekit.ui.video.contract.VideoEditorConfig
 import com.naury.framekit.ui.video.contract.VideoEditorRequest
 import com.naury.framekit.video.export.VideoExportConfig
 import kotlinx.parcelize.Parcelize
+import com.naury.framekit.scanner.DocumentScanRequest
 import com.naury.framekit.ui.audioeditor.contract.AudioEditorConfig
 import com.naury.framekit.ui.audioeditor.contract.AudioEditorRequest
 import com.naury.framekit.ui.audioeditor.contract.AudioExportConfig
@@ -94,6 +95,10 @@ public data class FrameKitRequest(
 
     internal fun forAudio(input: EditorInput): AudioEditorRequest =
         AudioEditorRequest(input.limitedTo(MediaKind.AUDIO, audio.maxSourceCount), audio, audioExport, ui, output)
+
+    /** 사진을 찍어 PDF로 저장할 때 여는 스캐너 요청. 찍은 쪽이 PDF 편집기에서 잘리지 않도록 사진 편집기 장 수까지만 찍는다. */
+    internal fun forScan(): DocumentScanRequest =
+        DocumentScanRequest(maxPages = minOf(image.maxImageCount, DocumentScanRequest.MAX_PAGES).coerceAtLeast(1), ui = ui)
 
     /** 사진 편집기로 열고 PDF 하나로 저장한다. */
     internal fun forPdf(input: EditorInput): ImageEditorRequest =

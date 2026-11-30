@@ -481,7 +481,7 @@ implementation("com.naurylab:framekit-scanner:1.0.0-alpha15")
 
 ### FrameKit에서
 
-사진을 찍어 PDF로 저장하는 요청이면 스캐너가 열리고, 찍은 쪽이 PDF 편집기로 넘어갑니다.
+사진을 찍어 PDF로 저장하는 요청이면 스캐너가 열리고, 찍은 쪽이 PDF 편집기로 넘어갑니다. 한 번에 찍을 수 있는 쪽 수는 `ImageEditorConfig.maxImageCount`와 50 중 작은 값입니다.
 
 ```kotlin
 editor.launch(FrameKitRequest(EditorInput.Capture(MediaKind.IMAGE), imageExport = ImageExportConfig(format = ImageFormat.PDF)))

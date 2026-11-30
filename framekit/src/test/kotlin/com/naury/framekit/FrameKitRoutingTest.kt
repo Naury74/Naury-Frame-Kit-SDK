@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.core.validation.ValidationResult
+import com.naury.framekit.scanner.DocumentScanRequest
 import com.naury.framekit.ui.image.contract.ImageEditorConfig
 import com.naury.framekit.ui.video.contract.VideoEditorConfig
 import org.junit.Test
@@ -40,6 +41,14 @@ class FrameKitRoutingTest {
         assertThat(MediaKindResolver.resolve(EditorInput.FileSource("/data/notes.txt"), resolver)).isNull()
         assertThat(MediaKindResolver.resolve(EditorInput.Pick(MediaKind.VIDEO), resolver)).isEqualTo(MediaKind.VIDEO)
         assertThat(MediaKindResolver.resolve(EditorInput.Pick(MediaKind.ANY), resolver)).isNull()
+    }
+
+    @Test
+    fun `the scanner never takes more pages than the pdf editor can open`() {
+        val capture = EditorInput.Capture(MediaKind.IMAGE)
+        assertThat(FrameKitRequest(capture).forScan().maxPages).isEqualTo(ImageEditorConfig().maxImageCount)
+        assertThat(FrameKitRequest(capture, image = ImageEditorConfig(maxImageCount = 5)).forScan().maxPages).isEqualTo(5)
+        assertThat(FrameKitRequest(capture, image = ImageEditorConfig(maxImageCount = 100)).forScan().maxPages).isEqualTo(DocumentScanRequest.MAX_PAGES)
     }
 
     @Test

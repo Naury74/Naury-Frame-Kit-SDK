@@ -44,7 +44,6 @@ import com.naury.framekit.android.output.FrameKitOutputs
 import com.naury.framekit.image.decode.SupportedImageFormats
 import com.naury.framekit.image.export.ImageFormat
 import com.naury.framekit.scanner.DocumentScanContract
-import com.naury.framekit.scanner.DocumentScanRequest
 import com.naury.framekit.ui.picker.MediaPickerRequest
 import com.naury.framekit.ui.picker.MediaPickerResult
 import kotlinx.coroutines.Dispatchers
@@ -202,7 +201,7 @@ internal class FrameKitActivity : ComponentActivity() {
         if (input is EditorInput.Capture && input.kind == MediaKind.AUDIO) return launchEditor(MediaKind.AUDIO, input)
         // 사진을 찍어 PDF로 저장하면 문서 스캐너로 찍는다(테두리 자동 인식·여러 쪽).
         if (input is EditorInput.Capture && input.kind == MediaKind.IMAGE && request.imageExport.format == ImageFormat.PDF) {
-            return scanner.launch(DocumentScanRequest(maxPages = DocumentScanRequest.MAX_PAGES, ui = request.ui))
+            return scanner.launch(request.forScan())
         }
         if (request.chooser == EditorChooser.ASK && input !is EditorInput.Capture) {
             // 고르기 시트를 쓰면 원본을 이 라우터가 먼저 받아야 하므로 picker도 여기서 띄운다.
