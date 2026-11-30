@@ -486,6 +486,52 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `mute selection is dropped when the selected clip changes or undo moves it out of the clip`() {
+        val viewModel = viewModel(durationUs = 6_000_000, config = VideoEditorConfig(maxClipCount = 3))
+        val second = fileUri("video2")
+        extraDurations[locationOf(second)] = 3_000_000
+        viewModel.addClips(listOf(second))
+        dispatcher.scheduler.advanceUntilIdle()
+        val secondId = ready(viewModel).clip.id
+
+        engine.seekTo(7_000_000)
+        viewModel.selectOriginal(secondId)
+        viewModel.beginMuteSelection()
+        assertThat(ready(viewModel).muteSelection).isEqualTo(TimeRangeUs(7_000_000, 9_000_000))
+
+        // 재생 위치를 앞 클립으로 옮기면 고른 클립이 바뀌므로 끌 구간을 버린다.
+        viewModel.seekTo(1_000_000, scrubbing = true)
+        viewModel.finishScrub()
+        viewModel.selectClipAtPlayhead()
+        assertThat(ready(viewModel).clip.id).isNotEqualTo(secondId)
+        assertThat(ready(viewModel).muteSelection).isNull()
+        viewModel.moveMuteSelection(TrimEdge.END, 8_000_000)
+        viewModel.applyMuteSelection()
+        assertThat(ready(viewModel).clips.all { it.mutedRanges.isEmpty() }).isTrue()
+
+        // 실행 취소로 클립이 사라져도 남지 않는다.
+        viewModel.selectClip(secondId)
+        engine.seekTo(7_000_000)
+        viewModel.selectOriginal(secondId)
+        viewModel.beginMuteSelection()
+        viewModel.undo()
+        assertThat(ready(viewModel).muteSelection).isNull()
+    }
+
+    @Test
+    fun `mute selection handles stay ordered on clips shorter than the minimum piece`() {
+        val config = VideoEditorConfig(minClipDurationUs = VideoEditorConfig.MIN_CLIP_US)
+        val viewModel = viewModel(durationUs = 150_000, config = config)
+        viewModel.selectOriginal(ready(viewModel).clip.id)
+        viewModel.beginMuteSelection()
+
+        viewModel.moveMuteSelection(TrimEdge.END, 0)
+        viewModel.moveMuteSelection(TrimEdge.START, 150_000)
+
+        assertThat(ready(viewModel).muteSelection).isEqualTo(TimeRangeUs(0, 150_000))
+    }
+
+    @Test
     fun `stickers get three seconds from the playhead and blank text is dropped`() {
         val viewModel = viewModel(durationUs = 10_000_000)
         engine.seekTo(8_000_000)

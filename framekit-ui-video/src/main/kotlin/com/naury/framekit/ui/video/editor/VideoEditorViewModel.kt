@@ -1185,9 +1185,11 @@ internal class VideoEditorViewModel(
         val selection = ready.muteSelection ?: return@updateReady ready
         val start = ready.clipStartUs
         val end = start + ready.clip.outputDurationUs
+        // 최소 구간보다 짧은 클립은 클립 전체까지만 줄인다.
+        val minPiece = min(MIN_AUDIO_PIECE_US, end - start)
         val next = when (edge) {
-            TrimEdge.START -> TimeRangeUs(timeUs.coerceIn(start, selection.endExclusiveUs - MIN_AUDIO_PIECE_US), selection.endExclusiveUs)
-            TrimEdge.END -> TimeRangeUs(selection.startUs, timeUs.coerceIn(selection.startUs + MIN_AUDIO_PIECE_US, end))
+            TrimEdge.START -> TimeRangeUs(timeUs.coerceIn(start, max(start, selection.endExclusiveUs - minPiece)), selection.endExclusiveUs)
+            TrimEdge.END -> TimeRangeUs(selection.startUs, timeUs.coerceIn(min(end, selection.startUs + minPiece), end))
         }
         ready.copy(muteSelection = next)
     }
@@ -1604,11 +1606,19 @@ internal class VideoEditorViewModel(
         var committedChange: VideoProject? = null
         _state.update { current ->
             if (current !is VideoEditorUiState.Ready) return@update current
-            val next = transform(current)
+            val next = transform(current).keepMuteSelectionInClip(current)
             committedChange = next.transaction.history.current.takeIf { it !== current.transaction.history.current }
             next
         }
         committedChange?.let { session?.saveCommitted(it) }
+    }
+
+    // 끌 구간은 고른 클립 안의 출력 시간이다. 클립이 바뀌거나(재생 위치 이동·실행 취소) 구간이 클립 밖으로 나가면 버린다.
+    private fun VideoEditorUiState.Ready.keepMuteSelectionInClip(previous: VideoEditorUiState.Ready): VideoEditorUiState.Ready {
+        val selection = muteSelection ?: return this
+        val start = clipStartUs
+        val inside = clip.id == previous.clip.id && selection.startUs >= start && selection.endExclusiveUs <= start + clip.outputDurationUs
+        return if (inside) this else copy(muteSelection = null)
     }
 
     private fun updateGesture(transform: (VideoEditorUiState.Ready, VideoProject) -> VideoProject) = updateReady { ready ->
