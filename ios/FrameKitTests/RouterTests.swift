@@ -174,6 +174,29 @@ struct RouterModelTests {
         outputs.forEach { FrameKitOutputs.delete($0.url) }
     }
 
+    @Test func pickerLeavesWhileCopying() async throws {
+        let router = RouterModel(request: FrameKitRequest(input: .pick)) { _ in }
+        router.start()
+        guard case .picking = router.phase else { Issue.record("not picking"); return }
+        router.pickStarted()
+        guard case .working = router.phase else { Issue.record("not working"); return }
+        router.picked(PickedFiles(urls: [imageFile()]))
+        for _ in 0..<150 { if case .editor = router.phase { break }; try await Task.sleep(nanoseconds: 20_000_000) }
+        guard case .editor(.image(let editor)) = router.phase else { Issue.record("no editor"); return }
+        editor.finish(.cancelled)
+
+        var results: [FrameKitResult] = []
+        let video = VideoEditorModel(request: VideoEditorRequest(input: .pick)) { results.append($0) }
+        video.start()
+        #expect(video.phase == .awaitingSource)
+        video.pickStarted()
+        #expect(video.phase == .loading)
+        video.finish(.cancelled)
+        let late = imageFile()
+        video.picked(PickedFiles(urls: [late]))
+        #expect(results.count == 1 && !FileManager.default.fileExists(atPath: late.path))
+    }
+
     @Test func askShowsChooserForPhotos() async throws {
         let (model, _) = try await run(FrameKitRequest(input: .files([imageFile(), imageFile()]), chooser: .ask))
         guard case .chooser(let choice) = model.phase else { Issue.record("no chooser"); return }

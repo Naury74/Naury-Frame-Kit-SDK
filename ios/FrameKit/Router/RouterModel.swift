@@ -113,7 +113,15 @@ final class RouterModel: ObservableObject {
     }
 
     /// 진입점 선택기 결과. 비어 있으면 닫은 것이다. 모두 복사하지 못했으면 실패 화면, 일부만 못 했으면 알림을 보인다.
+    /// 선택기에서 고른 파일을 복사하기 시작했다. 선택기를 닫고 기다리는 화면을 보인다.
+    func pickStarted() {
+        guard !delivered, case .picking = phase else { return }
+        phase = .working
+    }
+
     func picked(_ files: PickedFiles) {
+        // 복사하는 동안 닫혔으면 복사본만 지운다.
+        guard !delivered else { files.urls.forEach { try? FileManager.default.removeItem(at: $0) }; return }
         temporary += files.urls
         guard !files.isEmpty else { finish(.cancelled); return }
         guard !files.urls.isEmpty else { phase = .failed(files.errors[0]); return }

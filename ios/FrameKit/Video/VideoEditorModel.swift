@@ -237,15 +237,28 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         return 1
     }
 
+    /// 선택기에서 고른 파일을 복사하기 시작했다. 선택기를 닫고 기다리는 상태로 둔다.
+    func pickStarted(append: Bool = false) {
+        guard !delivered else { return }
+        if append {
+            showAddPicker = false
+            busy = true
+        } else {
+            phase = .loading
+        }
+    }
+
     /// 선택기·카메라 결과. 비어 있으면 닫은 것이다.
     func picked(_ files: PickedFiles, append: Bool = false) {
         showAddPicker = false
+        // 복사하는 동안 닫혔으면 복사본만 지운다.
+        guard !delivered else { files.urls.forEach { try? FileManager.default.removeItem(at: $0) }; return }
         guard !files.isEmpty else {
-            if !append { finish(.cancelled) }
+            if append { busy = false } else { finish(.cancelled) }
             return
         }
         guard !files.urls.isEmpty else {
-            if append { showNotice("add_failed") } else { phase = .failed(files.errors[0]) }
+            if append { busy = false; showNotice("add_failed") } else { phase = .failed(files.errors[0]) }
             return
         }
         if !files.errors.isEmpty {

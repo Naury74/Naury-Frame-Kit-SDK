@@ -19,7 +19,7 @@ struct RouterRoot: View {
                 if kind == .audio {
                     AudioFilesPicker(limit: limit) { model.picked($0) }.ignoresSafeArea()
                 } else {
-                    MediaPicker(kind: kind, limit: limit) { model.picked($0) }.ignoresSafeArea()
+                    MediaPicker(kind: kind, limit: limit, onStart: { model.pickStarted() }) { model.picked($0) }.ignoresSafeArea()
                 }
             case .chooser(let choice):
                 ChooserScreen(model: model, choice: choice)
@@ -192,6 +192,8 @@ struct ChooserScreen: View {
 struct MediaPicker: UIViewControllerRepresentable {
     let kind: MediaKind
     let limit: Int
+    /// 고른 뒤 복사(iCloud 내려받기 포함)를 시작할 때. 선택기를 닫고 기다리는 화면을 보인다.
+    var onStart: () -> Void = {}
     let onPick: (PickedFiles) -> Void
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
@@ -210,18 +212,23 @@ struct MediaPicker: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_: PHPickerViewController, context _: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+    func makeCoordinator() -> Coordinator { Coordinator(onStart: onStart, onPick: onPick) }
 
     final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let onStart: () -> Void
         let onPick: (PickedFiles) -> Void
         private var done = false
-        init(onPick: @escaping (PickedFiles) -> Void) { self.onPick = onPick }
+        init(onStart: @escaping () -> Void, onPick: @escaping (PickedFiles) -> Void) {
+            self.onStart = onStart
+            self.onPick = onPick
+        }
 
         func picker(_: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
             guard !done else { return }
             done = true
             let providers = results.map(\.itemProvider)
             guard !providers.isEmpty else { onPick(PickedFiles()); return }
+            onStart()
             let onPick = onPick
             Task { @MainActor in
                 var files = PickedFiles()
