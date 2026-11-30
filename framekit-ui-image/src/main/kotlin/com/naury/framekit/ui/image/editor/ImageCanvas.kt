@@ -147,7 +147,14 @@ internal fun ImageCanvas(
     val singleFingerPan = state.activeTool !in setOf(ImageTool.DRAW, ImageTool.PRIVACY, ImageTool.CROP, ImageTool.ROTATE, ImageTool.DOCUMENT)
     // 문서 모서리를 끄는 동안의 모서리 번호(돋보기를 그리는 데 쓴다).
     var draggingCorner by remember { mutableStateOf<Int?>(null) }
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // 돋보기는 확대되지 않은 화면 위에 그리므로, 안쪽 캔버스와 같은 크기의 화면 배치를 여기서도 구한다.
+        val loupeViewport = ViewportTransform(
+            contentSize = Size2D(plan.outputSize.width.toDouble(), plan.outputSize.height.toDouble()),
+            viewportWidth = constraints.maxWidth.toDouble().coerceAtLeast(1.0),
+            viewportHeight = constraints.maxHeight.toDouble().coerceAtLeast(1.0),
+            padding = with(density) { 28.dp.toPx().toDouble() },
+        )
         ZoomableCanvas(
             state = zoomState,
             enabled = !state.showingOriginal,
@@ -449,10 +456,6 @@ internal fun ImageCanvas(
                     val documentQuad = state.documentQuad
                     if (documentMode && documentQuad != null) {
                         drawDocumentQuad(documentQuad, viewport, colors.accent, zoomState.zoom, draggingCorner)
-                        val dragged = draggingCorner
-                        if (dragged != null) {
-                            drawLoupe(state.preview.bitmap, documentQuad.corners[dragged], viewport, contentRect, colors.accent)
-                        }
                     }
                     if (toolMode) {
                         drawCropFrame(
@@ -477,6 +480,13 @@ internal fun ImageCanvas(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
+            }
+        }
+        val loupeQuad = state.documentQuad
+        val loupeCorner = draggingCorner
+        if (documentMode && loupeQuad != null && loupeCorner != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawLoupe(state.preview.bitmap, loupeQuad.corners[loupeCorner], loupeViewport, zoomState.zoom, zoomState.pan, colors.accent)
             }
         }
         // 자르기·회전에서는 자동 맞춤이 배율을 정하고, 버튼이 왼쪽 아래 핸들을 가리므로 숨긴다.
@@ -685,17 +695,23 @@ private fun DrawScope.drawDocumentQuad(quad: DocumentQuad, viewport: ViewportTra
 /**
  * 끌고 있는 모서리 주변을 확대해 보여 주는 돋보기. 손가락에 가려 보이지 않는 종이 끝을 정확히 맞추게 한다.
  * 모서리가 화면 왼쪽 위에 있으면 오른쪽 위에, 아니면 왼쪽 위에 둔다.
+ *
+ * 확대되지 않은 화면 위에 그린다. [zoom]·[pan]은 캔버스 확대 상태로, 모서리의 화면 위치와 배율을 구하는 데 쓴다.
  */
-private fun DrawScope.drawLoupe(bitmap: Bitmap, corner: PointN, viewport: ViewportTransform, content: RectN, accent: Color) {
+private fun DrawScope.drawLoupe(bitmap: Bitmap, corner: PointN, viewport: ViewportTransform, zoom: Float, pan: Offset, accent: Color) {
     if (bitmap.isRecycled) return
     val radius = 56.dp.toPx()
     val margin = 16.dp.toPx()
-    val at = viewport.toViewport(corner)
-    val onLeftTop = at.x < size.width / 2 && at.y < radius * 2 + margin * 2
+    val inLayer = viewport.toViewport(corner)
+    // 확대된 레이어 좌표 → 화면 좌표: s = c + (l - c) × zoom + pan.
+    val atX = size.width / 2 + (inLayer.x.toFloat() - size.width / 2) * zoom + pan.x
+    val atY = size.height / 2 + (inLayer.y.toFloat() - size.height / 2) * zoom + pan.y
+    val onLeftTop = atX < size.width / 2 && atY < radius * 2 + margin * 2
     val center = Offset(if (onLeftTop) size.width - margin - radius else margin + radius, margin + radius)
     val magnification = 3f
-    // 콘텐츠 정규화 좌표 → bitmap 픽셀 → 돋보기 화면 좌표.
-    val pxPerSource = (content.width / bitmap.width).toFloat() * magnification
+    // 콘텐츠 정규화 좌표 → bitmap 픽셀 → 돋보기 화면 좌표. 화면에 보이는 크기의 3배로 보이되 원본 픽셀이 너무 커지지 않게 한다.
+    val content = viewport.toViewport(RectN.Full)
+    val pxPerSource = ((content.width / bitmap.width).toFloat() * zoom.coerceAtLeast(1f) * magnification).coerceAtMost(MAX_LOUPE_PX_PER_SOURCE)
     val bx = (corner.x * bitmap.width).toFloat()
     val by = (corner.y * bitmap.height).toFloat()
     drawCircle(Color.Black, radius, center)
@@ -718,3 +734,6 @@ private fun DrawScope.drawLoupe(bitmap: Bitmap, corner: PointN, viewport: Viewpo
 }
 
 private val LOUPE_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
+
+// 돋보기에서 원본 한 픽셀이 차지할 수 있는 최대 화면 픽셀.
+private const val MAX_LOUPE_PX_PER_SOURCE = 12f
