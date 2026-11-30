@@ -60,7 +60,11 @@ internal class DocumentScannerActivity : ComponentActivity() {
         }
     }
 
+    // 권한 창을 띄운 동안 화면이 다시 만들어져도 다시 요청하지 않는다. 결과는 다시 만들어진 화면으로 온다.
+    private var requestingPermission = false
+
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        requestingPermission = false
         // CAMERA를 선언한 앱은 거부되면 기기 카메라 앱도 열 수 없다.
         if (granted) showCamera() else deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.PERMISSION_DENIED)))
     }
@@ -112,10 +116,15 @@ internal class DocumentScannerActivity : ComponentActivity() {
             }
             return
         }
+        requestingPermission = savedInstanceState?.getBoolean(KEY_REQUESTING) == true
+        if (requestingPermission) return
         if (savedInstanceState != null && savedPhotoPath != null) return
         when {
             hasCamera(this) -> showCamera()
-            declaresCamera(this) -> permission.launch(Manifest.permission.CAMERA)
+            declaresCamera(this) -> {
+                requestingPermission = true
+                permission.launch(Manifest.permission.CAMERA)
+            }
             else -> openSystemCamera()
         }
     }
@@ -124,6 +133,7 @@ internal class DocumentScannerActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         (systemPhoto?.absolutePath ?: savedPhotoPath)?.let { outState.putString(KEY_SYSTEM_PHOTO, it) }
         outState.putBoolean(KEY_STRAIGHTENING, straightening)
+        outState.putBoolean(KEY_REQUESTING, requestingPermission)
     }
 
     private fun showCamera() {
@@ -171,6 +181,7 @@ internal class DocumentScannerActivity : ComponentActivity() {
     private companion object {
         const val KEY_SYSTEM_PHOTO = "framekit_scan_system_photo"
         const val KEY_STRAIGHTENING = "framekit_scan_straightening"
+        const val KEY_REQUESTING = "framekit_scan_requesting_permission"
 
         fun hasCamera(context: Context): Boolean =
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
