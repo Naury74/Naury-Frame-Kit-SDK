@@ -58,14 +58,14 @@ internal fun TransitionSelectionPanel(state: VideoEditorUiState.Ready, viewModel
             }
             KLabeledIconButton(rememberVectorPainter(Icons.Filled.Close), stringResource(R.string.framekit_selection_done), viewModel::clearTimelineSelection, tint = colors.foregroundMuted)
         }
-        // 고르지 않은 상태가 칩 하나로 보이도록 '없음'을 첫 선택지로 둔다.
-        val kinds = listOf<TransitionKind?>(null) + TransitionKind.entries
+        // 전환이 없으면 아무 칩도 골라져 있지 않다. 빼기는 위의 버튼으로 한다.
+        val kinds: List<TransitionKind?> = TransitionKind.entries
         ChoiceChips(
             options = kinds,
             selected = transition?.kind,
             label = { kind ->
                 when (kind) {
-                    null -> stringResource(R.string.framekit_transition_add)
+                    null -> ""
                     TransitionKind.FADE_BLACK -> stringResource(R.string.framekit_transition_fade_black)
                     TransitionKind.FADE_WHITE -> stringResource(R.string.framekit_transition_fade_white)
                 }

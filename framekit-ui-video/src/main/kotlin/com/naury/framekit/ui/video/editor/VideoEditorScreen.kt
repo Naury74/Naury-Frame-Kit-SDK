@@ -582,6 +582,7 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     val splitLabel = stringResource(R.string.framekit_clip_split)
     val deleteLabel = stringResource(R.string.framekit_clip_delete)
     val transitionLabel = stringResource(R.string.framekit_transition)
+    val addTransitionLabel = stringResource(R.string.framekit_transition_add)
     val accessibilityActions = buildList {
         if (canTrim) trimLabels.forEach { (label, edge, delta) -> add(CustomAccessibilityAction(label) { viewModel.nudgeSelectedClipEdge(edge, delta); true }) }
         if (canEditClips && clipIndex > 0) add(CustomAccessibilityAction(previousLabel) { viewModel.selectAdjacentClip(-1); true })
@@ -590,7 +591,8 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
         if (canEditClips && viewModel.multiClip && state.clips.size > 1) add(CustomAccessibilityAction(deleteLabel) { viewModel.deleteSelectedClip(); true })
         // 끌기·누르기 대신 TalkBack에서 고른 클립 뒤의 경계 전환을 고칠 수 있게 한다.
         if (canEditClips && viewModel.transitionsEnabled && clipIndex in 0 until state.clips.size - 1) {
-            add(CustomAccessibilityAction(transitionLabel) { viewModel.selectBoundary(state.clip.id); true })
+            val label = if (VideoTransitions.after(project.timeline, state.clip.id) == null) addTransitionLabel else transitionLabel
+            add(CustomAccessibilityAction(label) { viewModel.selectBoundary(state.clip.id); true })
         }
     }
     TrackTimeline(
