@@ -78,7 +78,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -258,7 +262,7 @@ private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel) {
     Box(Modifier.fillMaxWidth().height(CONTROLS_HEIGHT).background(Color.Black).padding(horizontal = 24.dp)) {
         PagesStack(state.pages, onRemoveLast = viewModel::removeLast, modifier = Modifier.align(Alignment.CenterStart))
         Shutter(state.progress, enabled = !state.busy, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
-        Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             ToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, colors.accent, viewModel::toggleAuto)
             // 플래시가 없는 카메라에서는 켤 수 없으므로 보이지 않는다.
             if (state.hasFlash) ToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, Color(0xFFFFC94D), viewModel::toggleTorch)
@@ -266,18 +270,23 @@ private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel) {
     }
 }
 
+/** 켜고 끄는 칩. 누르는 영역은 48dp 이상이고, TalkBack은 켜짐·꺼짐을 스위치 상태로 읽는다. */
 @Composable
 private fun ToggleChip(label: String, on: Boolean, tint: Color, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (on) Color.Black else Color.White,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(CircleShape)
-            .background(if (on) tint else Color.White.copy(alpha = 0.14f))
-            .clickable(role = Role.Switch, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    )
+    Box(
+        Modifier.sizeIn(minWidth = MIN_TOUCH, minHeight = MIN_TOUCH).toggleable(value = on, role = Role.Switch, onValueChange = { onClick() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (on) Color.Black else Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(CircleShape)
+                .background(if (on) tint else Color.White.copy(alpha = 0.14f))
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+        )
+    }
 }
 
 /** 셔터 버튼. [progress]는 자동 촬영까지의 진행이다. */
@@ -309,7 +318,11 @@ private fun PagesStack(pages: List<EditedMedia>, onRemoveLast: () -> Unit, modif
     Box(
         modifier.size(60.dp)
             .clickable(onClickLabel = removeLabel, role = Role.Button, onClick = onRemoveLast)
-            .semantics { contentDescription = label },
+            // 자동 촬영으로 쪽이 늘면 화면을 보지 않아도 알 수 있게 읽어 준다.
+            .semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
     ) {
         Box(
             Modifier.size(52.dp).align(Alignment.BottomStart).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.14f))
@@ -464,6 +477,7 @@ private fun analyze(proxy: ImageProxy): Pair<DocumentQuad?, Float> = try {
 }
 
 private val CONTROLS_HEIGHT = 132.dp
+private val MIN_TOUCH = 48.dp
 private const val THUMBNAIL_PX = 160
 private const val JPEG_QUALITY = 95
 private const val ANALYSIS_WIDTH = 640
