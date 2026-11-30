@@ -172,6 +172,8 @@ struct RecorderPanel: View {
     let onFinish: (URL?) -> Void
     @State private var holdMode = false
     @State private var drag = CGSize.zero
+    /// 이번 누르기에서 잠그거나 버렸다. 손을 뗄 때까지 다시 시작하지 않는다.
+    @State private var holdConsumed = false
     @Environment(\.editorTheme) private var theme
     @Environment(\.strings) private var strings
     @Environment(\.haptics) private var haptics
@@ -240,10 +242,9 @@ struct RecorderPanel: View {
                 }
                 circleButton("checkmark", label: strings("audio_done"), size: 52, fill: theme.accent, tint: theme.onAccent) { onFinish(recorder.finish()) }
             }
-        case .holding:
-            holdButton
-        case .idle:
-            if holdMode {
+        case .idle, .holding:
+            // 누르는 동안 시작해도 같은 단추가 남아 있어야 손을 뗀 것을 받는다.
+            if holdMode || recorder.state == .holding {
                 holdButton
             } else {
                 circleButton("mic.fill", label: strings("audio_record"), size: 76, fill: Self.red, tint: .white) {
@@ -273,6 +274,7 @@ struct RecorderPanel: View {
                 .contentShape(Circle())
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { g in
+                        guard !holdConsumed else { return }
                         if recorder.state == .idle && holdMode && !recorder.starting {
                             haptics.mark()
                             Task { await recorder.start(holding: true) }
@@ -282,18 +284,23 @@ struct RecorderPanel: View {
                         if g.translation.height < -Self.lockDistance {
                             haptics.mark()
                             recorder.lock()
+                            holdConsumed = true
                             drag = .zero
                         } else if g.translation.width < -Self.cancelDistance {
                             haptics.mark()
                             recorder.discard()
+                            holdConsumed = true
                             drag = .zero
                         }
                     }
                     .onEnded { _ in
                         drag = .zero
+                        holdConsumed = false
                         recorder.cancelPendingStart()
                         if recorder.state == .holding { onFinish(recorder.finish()) }
                     })
+                // 잠그면 단추가 사라져 손을 뗀 것을 받지 못하므로 여기서 되돌린다.
+                .onDisappear { holdConsumed = false }
                 .accessibilityLabel(strings("audio_mode_hold"))
                 .accessibilityHint(strings("audio_hold_hint"))
                 .accessibilityAddTraits(.isButton)
