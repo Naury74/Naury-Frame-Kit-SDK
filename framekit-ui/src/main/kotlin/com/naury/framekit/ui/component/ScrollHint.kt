@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
  *
  * [horizontalFadingEdges]와 함께 쓰면 흐림 위에 화살표가 놓인다. 스크롤 줄과 같은 [Box] 안에서 호출한다.
  */
+@Deprecated("이전 판과의 바이너리 호환용. 도구 줄은 ToolRail이 화살표를 함께 띄운다.", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun BoxScope.HorizontalScrollHints(state: ScrollState, peekOnce: Boolean = true) {
     val scope = rememberCoroutineScope()
