@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Einblenden</string>
     <string name="framekit_motion_audio_fade_out">Ausblenden</string>
     <string name="framekit_motion_audio_help">Hinzugefügte Töne erscheinen unter dem Player. Tippe auf ein Stück, um es zu teilen, zu verschieben, zu kürzen oder einzublenden.</string>
+    <string name="framekit_motion_audio_select">%1$s auswählen</string>
 </resources>

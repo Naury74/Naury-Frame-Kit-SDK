@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Fade in</string>
     <string name="framekit_motion_audio_fade_out">Fade out</string>
     <string name="framekit_motion_audio_help">Os sons adicionados aparecem abaixo do player. Toque em um trecho para dividir, mover, cortar ou aplicar fade.</string>
+    <string name="framekit_motion_audio_select">Selecionar %1$s</string>
 </resources>

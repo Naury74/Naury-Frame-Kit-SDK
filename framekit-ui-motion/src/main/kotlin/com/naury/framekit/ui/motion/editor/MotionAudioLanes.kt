@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -18,6 +19,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -27,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.motion.model.MotionAudio
+import com.naury.framekit.ui.motion.R
 import com.naury.framekit.video.audio.Waveform
 import kotlin.math.abs
 
@@ -56,11 +62,22 @@ internal fun MotionAudioLanes(
     val measurer = rememberTextMeasurer()
     val current by rememberUpdatedState(Lanes(audio, selectedId, durationMs.coerceAtLeast(1)))
     val actions by rememberUpdatedState(LaneActions(onSelect, onAdd, onBeginDrag, onDrag, onEndDrag, onSeek))
+    // 캔버스에 그린 조각은 TalkBack이 찾지 못하므로, 조각마다 고르기 동작을 붙인다.
+    val selectLabel = stringResource(R.string.framekit_motion_audio_select)
+    val pieceActions = audio.map { piece ->
+        CustomAccessibilityAction(selectLabel.format(names[piece.sourceId] ?: labels[piece.role].orEmpty())) {
+            onSelect(piece.id)
+            true
+        }
+    }
     Canvas(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .height(LANE_HEIGHT * 2 + LANE_GAP)
+            // 화면 가장자리 가까운 손잡이를 끌 때 뒤로 가기 몸짓이 먼저 반응하지 않게 한다.
+            .systemGestureExclusion()
+            .semantics { customActions = pieceActions }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -77,10 +94,13 @@ internal fun MotionAudioLanes(
                         val range = piece.outputRangeMs(s.durationMs)
                         val left = x(range.first)
                         val right = x(range.last)
-                        val edge = handle.coerceAtMost((right - left) / 3)
+                        // 안쪽은 짧은 조각을 옮길 자리를 남기도록 줄이고, 바깥쪽은 손잡이 폭 그대로 받는다.
+                        val inner = handle.coerceAtMost((right - left) / 3)
+                        val fromLeft = down.position.x - left
+                        val fromRight = down.position.x - right
                         when {
-                            abs(down.position.x - left) <= edge -> piece.id to MotionAudioDrag.START
-                            abs(down.position.x - right) <= edge -> piece.id to MotionAudioDrag.END
+                            fromLeft in -handle..inner && (fromRight < -inner || abs(fromLeft) <= abs(fromRight)) -> piece.id to MotionAudioDrag.START
+                            fromRight in -inner..handle -> piece.id to MotionAudioDrag.END
                             down.position.x in left..right -> piece.id to MotionAudioDrag.MOVE
                             else -> null
                         }
@@ -105,7 +125,8 @@ internal fun MotionAudioLanes(
                     if (!moved) {
                         val time = ms(down.position.x)
                         val hit = s.audio.lastOrNull { it.role == role && time in it.outputRangeMs(s.durationMs) }
-                        if (hit != null) a.onSelect(hit.id) else a.onAdd(role)
+                        // 조각이 있는 줄의 빈 곳은 추가로 받지 않는다. 선택을 풀려고 누르는 일이 많다.
+                        if (hit != null) a.onSelect(hit.id) else if (s.audio.none { it.role == role }) a.onAdd(role)
                     }
                 }
             },
@@ -204,6 +225,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLabel(
     drawText(layout, topLeft = Offset(left, top + (height - layout.size.height) / 2))
 }
 
-private val LANE_HEIGHT = 26.dp
-private val LANE_GAP = 6.dp
-private val HANDLE = 18.dp
+private val LANE_HEIGHT = 32.dp
+private val LANE_GAP = 8.dp
+private val HANDLE = 24.dp

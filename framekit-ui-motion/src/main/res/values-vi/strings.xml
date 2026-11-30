@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Hiện dần</string>
     <string name="framekit_motion_audio_fade_out">Tắt dần</string>
     <string name="framekit_motion_audio_help">Âm thanh đã thêm hiển thị bên dưới thanh phát. Chạm vào một đoạn để tách, di chuyển, cắt hoặc làm mờ dần.</string>
+    <string name="framekit_motion_audio_select">Chọn %1$s</string>
 </resources>

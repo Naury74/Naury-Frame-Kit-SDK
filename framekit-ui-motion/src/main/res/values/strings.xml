@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Fade in</string>
     <string name="framekit_motion_audio_fade_out">Fade out</string>
     <string name="framekit_motion_audio_help">Sounds you add appear in the lanes under the player. Tap a piece to split, move, trim or fade it.</string>
+    <string name="framekit_motion_audio_select">Select %1$s</string>
 </resources>

@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">페이드 인</string>
     <string name="framekit_motion_audio_fade_out">페이드 아웃</string>
     <string name="framekit_motion_audio_help">넣은 소리는 재생 줄 아래에 나타나요. 조각을 눌러 나누기·옮기기·자르기·페이드를 할 수 있어요.</string>
+    <string name="framekit_motion_audio_select">%1$s 고르기</string>
 </resources>

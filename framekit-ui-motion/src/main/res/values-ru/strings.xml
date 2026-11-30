@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Нарастание</string>
     <string name="framekit_motion_audio_fade_out">Затухание</string>
     <string name="framekit_motion_audio_help">Добавленные звуки показаны под проигрывателем. Нажмите на фрагмент, чтобы разделить, переместить, обрезать или задать затухание.</string>
+    <string name="framekit_motion_audio_select">Выбрать: %1$s</string>
 </resources>

@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">เฟดเข้า</string>
     <string name="framekit_motion_audio_fade_out">เฟดออก</string>
     <string name="framekit_motion_audio_help">เสียงที่เพิ่มจะแสดงใต้แถบเล่น แตะชิ้นเสียงเพื่อแยก ย้าย ตัด หรือเฟด</string>
+    <string name="framekit_motion_audio_select">เลือก %1$s</string>
 </resources>

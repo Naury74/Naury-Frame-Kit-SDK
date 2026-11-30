@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">Fade in</string>
     <string name="framekit_motion_audio_fade_out">Fade out</string>
     <string name="framekit_motion_audio_help">Suara yang ditambahkan muncul di bawah pemutar. Ketuk potongan untuk memisahkan, memindahkan, memangkas, atau memberi fade.</string>
+    <string name="framekit_motion_audio_select">Pilih %1$s</string>
 </resources>

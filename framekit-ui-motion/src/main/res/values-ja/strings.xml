@@ -66,4 +66,5 @@
     <string name="framekit_motion_audio_fade_in">フェードイン</string>
     <string name="framekit_motion_audio_fade_out">フェードアウト</string>
     <string name="framekit_motion_audio_help">追加した音声はプレーヤーの下に表示されます。タップして分割・移動・カット・フェードができます。</string>
+    <string name="framekit_motion_audio_select">%1$sを選択</string>
 </resources>
