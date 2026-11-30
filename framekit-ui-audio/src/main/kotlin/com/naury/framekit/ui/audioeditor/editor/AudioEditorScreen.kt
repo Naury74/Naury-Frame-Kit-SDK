@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -51,6 +50,7 @@ import androidx.compose.material3.Text
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KIconButton
 import com.naury.kinetica.ui.KLabeledIconButton
+import com.naury.kinetica.ui.PlayPauseIcon
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import androidx.compose.runtime.Composable
@@ -276,7 +276,6 @@ private fun Header(state: AudioEditorUiState.Ready) {
 
 @Composable
 private fun PlaybackRow(state: AudioEditorUiState.Ready, viewModel: AudioEditorViewModel) {
-    val colors = FrameKitTheme.colors
     val history = state.transaction.history
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -302,21 +301,12 @@ private fun PlaybackRow(state: AudioEditorUiState.Ready, viewModel: AudioEditorV
             variant = KVariant.Text,
             tone = KTone.Neutral,
         )
-        Box(
-            Modifier
-                .size(64.dp)
-                .background(colors.accent, CircleShape)
-                .semantics { role = Role.Button }
-                .clickable(onClick = viewModel::togglePlayback),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(if (state.playing) UiR.drawable.framekit_ic_pause else UiR.drawable.framekit_ic_play),
-                contentDescription = stringResource(if (state.playing) R.string.framekit_audio_pause_playback else R.string.framekit_audio_play),
-                tint = colors.onAccent,
-                modifier = Modifier.size(30.dp),
-            )
-        }
+        KIconButton(
+            stringResource(if (state.playing) R.string.framekit_audio_pause_playback else R.string.framekit_audio_play),
+            onClick = viewModel::togglePlayback,
+            variant = KVariant.Filled,
+            size = 64.dp,
+        ) { PlayPauseIcon(state.playing, Modifier.size(30.dp)) }
         val skipForward = stringResource(R.string.framekit_audio_skip_forward)
         KButton(
             "+5s",
@@ -401,7 +391,13 @@ private fun ClipPanel(state: AudioEditorUiState.Ready, viewModel: AudioEditorVie
             SmallAction(painterResource(UiR.drawable.framekit_ic_trim), stringResource(R.string.framekit_audio_tool_split), colors.foreground, viewModel::splitAtPlayhead)
             SmallAction(painterResource(R.drawable.framekit_ic_loudness), stringResource(R.string.framekit_audio_match_loudness), colors.foreground, viewModel::matchSelectedLoudness)
             if (clip.role != AudioRole.VOICE) {
-                SmallAction(rememberVectorPainter(Icons.Filled.Refresh), stringResource(R.string.framekit_audio_loop), if (clip.loop) colors.accent else colors.foregroundMuted) { viewModel.setSelectedLoop(!clip.loop) }
+                KLabeledIconButton(
+                    rememberVectorPainter(Icons.Filled.Refresh),
+                    stringResource(R.string.framekit_audio_loop),
+                    { viewModel.setSelectedLoop(!clip.loop) },
+                    tint = if (clip.loop) colors.accent else colors.foregroundMuted,
+                    checked = clip.loop,
+                )
             }
             SmallAction(rememberVectorPainter(Icons.Filled.Delete), stringResource(R.string.framekit_audio_delete_clip), colors.foreground, viewModel::deleteSelected)
             SmallAction(rememberVectorPainter(Icons.Filled.Close), stringResource(UiR.string.framekit_action_close), colors.foregroundMuted) { viewModel.selectClip(null) }
