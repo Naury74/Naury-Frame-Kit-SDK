@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">Finding faces…</string>
     <string name="framekit_privacy_no_faces">No faces found.</string>
     <string name="framekit_privacy_faces_failed">Couldn\'t look for faces. Try again.</string>
+    <string name="framekit_text_style_classic">Classic</string>
+    <string name="framekit_text_style_outline">Outline</string>
+    <string name="framekit_text_style_label">Label</string>
+    <string name="framekit_text_style_caption">Caption</string>
+    <string name="framekit_text_style_highlight">Highlight</string>
+    <string name="framekit_text_style_neon">Neon</string>
+    <string name="framekit_text_style_elegant">Elegant</string>
+    <string name="framekit_text_style_mono">Mono</string>
+    <string name="framekit_text_animation_enter">In</string>
+    <string name="framekit_text_animation_exit">Out</string>
+    <string name="framekit_text_animation_enter_duration">In duration</string>
+    <string name="framekit_text_animation_exit_duration">Out duration</string>
+    <string name="framekit_text_effect_none">None</string>
+    <string name="framekit_text_effect_fade">Fade</string>
+    <string name="framekit_text_effect_slide_up">Slide up</string>
+    <string name="framekit_text_effect_pop">Pop</string>
+    <string name="framekit_text_effect_typewriter">Typewriter</string>
 </resources>

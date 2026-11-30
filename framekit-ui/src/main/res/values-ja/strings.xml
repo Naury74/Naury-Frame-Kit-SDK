@@ -221,4 +221,21 @@
     <string name="framekit_privacy_finding_faces">顔を検出しています…</string>
     <string name="framekit_privacy_no_faces">顔が見つかりませんでした。</string>
     <string name="framekit_privacy_faces_failed">顔を検出できませんでした。もう一度お試しください。</string>
+    <string name="framekit_text_style_classic">クラシック</string>
+    <string name="framekit_text_style_outline">縁取り</string>
+    <string name="framekit_text_style_label">ラベル</string>
+    <string name="framekit_text_style_caption">字幕</string>
+    <string name="framekit_text_style_highlight">マーカー</string>
+    <string name="framekit_text_style_neon">ネオン</string>
+    <string name="framekit_text_style_elegant">エレガント</string>
+    <string name="framekit_text_style_mono">等幅</string>
+    <string name="framekit_text_animation_enter">表示時</string>
+    <string name="framekit_text_animation_exit">消えるとき</string>
+    <string name="framekit_text_animation_enter_duration">表示の長さ</string>
+    <string name="framekit_text_animation_exit_duration">消える長さ</string>
+    <string name="framekit_text_effect_none">なし</string>
+    <string name="framekit_text_effect_fade">フェード</string>
+    <string name="framekit_text_effect_slide_up">スライドアップ</string>
+    <string name="framekit_text_effect_pop">ポップ</string>
+    <string name="framekit_text_effect_typewriter">タイプライター</string>
 </resources>

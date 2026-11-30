@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">Buscando caras…</string>
     <string name="framekit_privacy_no_faces">No se encontraron caras.</string>
     <string name="framekit_privacy_faces_failed">No se pudieron buscar caras. Inténtalo de nuevo.</string>
+    <string name="framekit_text_style_classic">Clásico</string>
+    <string name="framekit_text_style_outline">Contorno</string>
+    <string name="framekit_text_style_label">Etiqueta</string>
+    <string name="framekit_text_style_caption">Subtítulo</string>
+    <string name="framekit_text_style_highlight">Resaltado</string>
+    <string name="framekit_text_style_neon">Neón</string>
+    <string name="framekit_text_style_elegant">Elegante</string>
+    <string name="framekit_text_style_mono">Mono</string>
+    <string name="framekit_text_animation_enter">Entrada</string>
+    <string name="framekit_text_animation_exit">Salida</string>
+    <string name="framekit_text_animation_enter_duration">Duración de entrada</string>
+    <string name="framekit_text_animation_exit_duration">Duración de salida</string>
+    <string name="framekit_text_effect_none">Ninguno</string>
+    <string name="framekit_text_effect_fade">Fundido</string>
+    <string name="framekit_text_effect_slide_up">Subir</string>
+    <string name="framekit_text_effect_pop">Pop</string>
+    <string name="framekit_text_effect_typewriter">Máquina de escribir</string>
 </resources>

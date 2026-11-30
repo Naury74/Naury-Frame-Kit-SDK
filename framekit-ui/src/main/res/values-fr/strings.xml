@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">Recherche des visages…</string>
     <string name="framekit_privacy_no_faces">Aucun visage trouvé.</string>
     <string name="framekit_privacy_faces_failed">Impossible de rechercher les visages. Réessayez.</string>
+    <string name="framekit_text_style_classic">Classique</string>
+    <string name="framekit_text_style_outline">Contour</string>
+    <string name="framekit_text_style_label">Étiquette</string>
+    <string name="framekit_text_style_caption">Sous-titre</string>
+    <string name="framekit_text_style_highlight">Surligneur</string>
+    <string name="framekit_text_style_neon">Néon</string>
+    <string name="framekit_text_style_elegant">Élégant</string>
+    <string name="framekit_text_style_mono">Mono</string>
+    <string name="framekit_text_animation_enter">Entrée</string>
+    <string name="framekit_text_animation_exit">Sortie</string>
+    <string name="framekit_text_animation_enter_duration">Durée d\'entrée</string>
+    <string name="framekit_text_animation_exit_duration">Durée de sortie</string>
+    <string name="framekit_text_effect_none">Aucun</string>
+    <string name="framekit_text_effect_fade">Fondu</string>
+    <string name="framekit_text_effect_slide_up">Montée</string>
+    <string name="framekit_text_effect_pop">Pop</string>
+    <string name="framekit_text_effect_typewriter">Machine à écrire</string>
 </resources>

@@ -221,4 +221,21 @@
     <string name="framekit_privacy_finding_faces">正在查找人脸…</string>
     <string name="framekit_privacy_no_faces">未找到人脸。</string>
     <string name="framekit_privacy_faces_failed">无法查找人脸，请重试。</string>
+    <string name="framekit_text_style_classic">经典</string>
+    <string name="framekit_text_style_outline">描边</string>
+    <string name="framekit_text_style_label">标签</string>
+    <string name="framekit_text_style_caption">字幕</string>
+    <string name="framekit_text_style_highlight">荧光笔</string>
+    <string name="framekit_text_style_neon">霓虹</string>
+    <string name="framekit_text_style_elegant">优雅</string>
+    <string name="framekit_text_style_mono">等宽</string>
+    <string name="framekit_text_animation_enter">出现</string>
+    <string name="framekit_text_animation_exit">消失</string>
+    <string name="framekit_text_animation_enter_duration">出现时长</string>
+    <string name="framekit_text_animation_exit_duration">消失时长</string>
+    <string name="framekit_text_effect_none">无</string>
+    <string name="framekit_text_effect_fade">淡入淡出</string>
+    <string name="framekit_text_effect_slide_up">上滑</string>
+    <string name="framekit_text_effect_pop">弹出</string>
+    <string name="framekit_text_effect_typewriter">打字机</string>
 </resources>

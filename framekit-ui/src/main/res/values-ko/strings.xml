@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">얼굴을 찾는 중…</string>
     <string name="framekit_privacy_no_faces">얼굴을 찾지 못했어요.</string>
     <string name="framekit_privacy_faces_failed">얼굴을 찾을 수 없었어요. 다시 시도해 주세요.</string>
+    <string name="framekit_text_style_classic">기본</string>
+    <string name="framekit_text_style_outline">외곽선</string>
+    <string name="framekit_text_style_label">라벨</string>
+    <string name="framekit_text_style_caption">자막</string>
+    <string name="framekit_text_style_highlight">형광펜</string>
+    <string name="framekit_text_style_neon">네온</string>
+    <string name="framekit_text_style_elegant">우아하게</string>
+    <string name="framekit_text_style_mono">고정폭</string>
+    <string name="framekit_text_animation_enter">나타날 때</string>
+    <string name="framekit_text_animation_exit">사라질 때</string>
+    <string name="framekit_text_animation_enter_duration">나타나는 시간</string>
+    <string name="framekit_text_animation_exit_duration">사라지는 시간</string>
+    <string name="framekit_text_effect_none">없음</string>
+    <string name="framekit_text_effect_fade">페이드</string>
+    <string name="framekit_text_effect_slide_up">올라오기</string>
+    <string name="framekit_text_effect_pop">팝</string>
+    <string name="framekit_text_effect_typewriter">타자기</string>
 </resources>

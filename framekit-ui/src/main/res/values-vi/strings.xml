@@ -221,4 +221,21 @@
     <string name="framekit_privacy_finding_faces">Đang tìm khuôn mặt…</string>
     <string name="framekit_privacy_no_faces">Không tìm thấy khuôn mặt nào.</string>
     <string name="framekit_privacy_faces_failed">Không thể tìm khuôn mặt. Hãy thử lại.</string>
+    <string name="framekit_text_style_classic">Cổ điển</string>
+    <string name="framekit_text_style_outline">Viền</string>
+    <string name="framekit_text_style_label">Nhãn</string>
+    <string name="framekit_text_style_caption">Phụ đề</string>
+    <string name="framekit_text_style_highlight">Bút dạ quang</string>
+    <string name="framekit_text_style_neon">Neon</string>
+    <string name="framekit_text_style_elegant">Thanh lịch</string>
+    <string name="framekit_text_style_mono">Đơn cách</string>
+    <string name="framekit_text_animation_enter">Khi xuất hiện</string>
+    <string name="framekit_text_animation_exit">Khi biến mất</string>
+    <string name="framekit_text_animation_enter_duration">Thời lượng xuất hiện</string>
+    <string name="framekit_text_animation_exit_duration">Thời lượng biến mất</string>
+    <string name="framekit_text_effect_none">Không có</string>
+    <string name="framekit_text_effect_fade">Mờ dần</string>
+    <string name="framekit_text_effect_slide_up">Trượt lên</string>
+    <string name="framekit_text_effect_pop">Bật lên</string>
+    <string name="framekit_text_effect_typewriter">Máy đánh chữ</string>
 </resources>

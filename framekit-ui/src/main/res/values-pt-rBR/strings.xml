@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">Procurando rostos…</string>
     <string name="framekit_privacy_no_faces">Nenhum rosto encontrado.</string>
     <string name="framekit_privacy_faces_failed">Não foi possível procurar rostos. Tente novamente.</string>
+    <string name="framekit_text_style_classic">Clássico</string>
+    <string name="framekit_text_style_outline">Contorno</string>
+    <string name="framekit_text_style_label">Etiqueta</string>
+    <string name="framekit_text_style_caption">Legenda</string>
+    <string name="framekit_text_style_highlight">Marca-texto</string>
+    <string name="framekit_text_style_neon">Neon</string>
+    <string name="framekit_text_style_elegant">Elegante</string>
+    <string name="framekit_text_style_mono">Mono</string>
+    <string name="framekit_text_animation_enter">Entrada</string>
+    <string name="framekit_text_animation_exit">Saída</string>
+    <string name="framekit_text_animation_enter_duration">Duração da entrada</string>
+    <string name="framekit_text_animation_exit_duration">Duração da saída</string>
+    <string name="framekit_text_effect_none">Nenhum</string>
+    <string name="framekit_text_effect_fade">Esmaecer</string>
+    <string name="framekit_text_effect_slide_up">Subir</string>
+    <string name="framekit_text_effect_pop">Pop</string>
+    <string name="framekit_text_effect_typewriter">Máquina de escrever</string>
 </resources>

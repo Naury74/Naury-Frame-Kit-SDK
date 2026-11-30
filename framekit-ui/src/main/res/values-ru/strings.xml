@@ -224,4 +224,21 @@
     <string name="framekit_privacy_finding_faces">Поиск лиц…</string>
     <string name="framekit_privacy_no_faces">Лица не найдены.</string>
     <string name="framekit_privacy_faces_failed">Не удалось найти лица. Повторите попытку.</string>
+    <string name="framekit_text_style_classic">Классика</string>
+    <string name="framekit_text_style_outline">Контур</string>
+    <string name="framekit_text_style_label">Ярлык</string>
+    <string name="framekit_text_style_caption">Субтитры</string>
+    <string name="framekit_text_style_highlight">Маркер</string>
+    <string name="framekit_text_style_neon">Неон</string>
+    <string name="framekit_text_style_elegant">Элегантный</string>
+    <string name="framekit_text_style_mono">Моно</string>
+    <string name="framekit_text_animation_enter">Появление</string>
+    <string name="framekit_text_animation_exit">Исчезновение</string>
+    <string name="framekit_text_animation_enter_duration">Длительность появления</string>
+    <string name="framekit_text_animation_exit_duration">Длительность исчезновения</string>
+    <string name="framekit_text_effect_none">Нет</string>
+    <string name="framekit_text_effect_fade">Затухание</string>
+    <string name="framekit_text_effect_slide_up">Подъём</string>
+    <string name="framekit_text_effect_pop">Всплытие</string>
+    <string name="framekit_text_effect_typewriter">Печатная машинка</string>
 </resources>

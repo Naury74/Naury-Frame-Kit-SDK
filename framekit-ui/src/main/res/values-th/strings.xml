@@ -221,4 +221,21 @@
     <string name="framekit_privacy_finding_faces">กำลังค้นหาใบหน้า…</string>
     <string name="framekit_privacy_no_faces">ไม่พบใบหน้า</string>
     <string name="framekit_privacy_faces_failed">ค้นหาใบหน้าไม่ได้ โปรดลองอีกครั้ง</string>
+    <string name="framekit_text_style_classic">คลาสสิก</string>
+    <string name="framekit_text_style_outline">ขอบตัวอักษร</string>
+    <string name="framekit_text_style_label">ป้าย</string>
+    <string name="framekit_text_style_caption">คำบรรยาย</string>
+    <string name="framekit_text_style_highlight">ไฮไลต์</string>
+    <string name="framekit_text_style_neon">นีออน</string>
+    <string name="framekit_text_style_elegant">หรูหรา</string>
+    <string name="framekit_text_style_mono">โมโน</string>
+    <string name="framekit_text_animation_enter">ตอนปรากฏ</string>
+    <string name="framekit_text_animation_exit">ตอนหายไป</string>
+    <string name="framekit_text_animation_enter_duration">ระยะเวลาปรากฏ</string>
+    <string name="framekit_text_animation_exit_duration">ระยะเวลาหายไป</string>
+    <string name="framekit_text_effect_none">ไม่มี</string>
+    <string name="framekit_text_effect_fade">จางเข้าออก</string>
+    <string name="framekit_text_effect_slide_up">เลื่อนขึ้น</string>
+    <string name="framekit_text_effect_pop">เด้งออกมา</string>
+    <string name="framekit_text_effect_typewriter">พิมพ์ดีด</string>
 </resources>

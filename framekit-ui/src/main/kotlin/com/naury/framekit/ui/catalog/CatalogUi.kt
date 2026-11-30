@@ -7,6 +7,8 @@ import com.naury.framekit.android.catalog.EditorCatalog
 import com.naury.framekit.core.effect.FilterCatalog
 import com.naury.framekit.core.overlay.FontCatalog
 import com.naury.framekit.core.overlay.StickerCatalog
+import com.naury.framekit.core.overlay.TextStylePreset
+import com.naury.framekit.core.overlay.TextStylePresets
 
 /**
  * 도구 패널이 보여 줄 필터·스티커·폰트 목록과 호스트 항목의 이름.
@@ -31,6 +33,25 @@ public class CatalogUi(
     public val stickers: List<Pair<String, String>> get() = catalog.stickers.map { StickerCatalog.assetId(it.id) to it.label }
 
     public val showEmoji: Boolean get() = catalog.showDefaultStickers
+
+    /**
+     * 텍스트 도구 스타일 줄의 프리셋. 내장 프리셋 뒤에 호스트 프리셋이 온다. 내장 폰트를 숨겼으면 내장 프리셋의 글꼴은 기본 글꼴로 바꾼다.
+     */
+    public val textStylePresets: List<TextStylePreset>
+        get() {
+            val fonts = fontIds.toSet()
+            val builtIn = if (catalog.showDefaultTextStyles) {
+                TextStylePresets.builtIn.map { preset ->
+                    if (preset.style.fontId in fonts) preset else preset.copy(style = preset.style.copy(fontId = FontCatalog.fontIds.first()))
+                }
+            } else {
+                emptyList()
+            }
+            return builtIn + catalog.textStyles.map { it.toPreset() }
+        }
+
+    /** 호스트 텍스트 스타일 프리셋의 이름. 내장 프리셋이면 `null`이다. */
+    public fun textStyleLabel(id: String): String? = catalog.textStyles.firstOrNull { it.id == id }?.label
 
     public fun filterLabel(id: String): String? = catalog.filters.firstOrNull { it.id == id }?.label
 

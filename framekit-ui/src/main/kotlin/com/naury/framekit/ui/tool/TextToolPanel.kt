@@ -39,7 +39,8 @@ import com.naury.kinetica.ui.KFilterChip
 import com.naury.kinetica.ui.KTextArea
 
 /**
- * 글꼴, 글자 색, 정렬, 꾸밈(외곽선·배경·그림자), 불투명도, 자간, 행간을 지정하는 텍스트 입력.
+ * 스타일 프리셋, 글꼴, 글자 색, 정렬, 꾸밈(외곽선·배경·그림자), 불투명도, 자간, 행간을 지정하는 텍스트 입력.
+ * 프리셋은 [LocalCatalogUi]의 [com.naury.framekit.ui.catalog.CatalogUi.textStylePresets]이고, 누르면 [onStyle] 한 번으로 적용된다.
  * 꾸밈을 켜면 그 아래에 세부 설정이 나온다. 외곽선은 색과 두께, 배경은 색·불투명도·모서리 둥글기·여백,
  * 그림자는 색·흐림·거리·불투명도를 고른다.
  *
@@ -66,6 +67,8 @@ public fun TextToolPanel(
             maxLines = 4,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
         )
+        // 프리셋을 먼저 고르고 아래 설정으로 다듬게 한다.
+        TextStylePresetRow(style, onStyle)
         val catalog = LocalCatalogUi.current
         ChoiceChips(
             options = catalog.fontIds,
@@ -276,7 +279,7 @@ private fun withAlpha(argb: Int, alpha: Double): Int = ((alpha.coerceIn(0.0, 1.0
 
 /** 견본 줄 위의 작은 이름. */
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text,
         color = FrameKitTheme.colors.foregroundMuted,
