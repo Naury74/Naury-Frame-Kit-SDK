@@ -279,6 +279,40 @@ struct InputLimitTests {
 }
 
 @MainActor
+struct PagePreviewTests {
+    @Test func keepsPreviewsNearCurrentPageAndSkipsBrokenOnes() async throws {
+        let broken = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        try Data("not an image".utf8).write(to: broken)
+        let colors: [UInt32] = [0xFFFF_0000, 0xFF00_FF00, 0xFF00_00FF, 0xFFFF_FFFF, 0xFF00_0000, 0xFF80_8080]
+        var urls = colors.map { stillFile($0) }
+        urls.insert(broken, at: 2)
+        let model = EditorModel(request: ImageEditorRequest(input: .files(urls))) { _ in }
+        model.start()
+        for _ in 0..<150 where model.phase != .ready { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(model.phase == .ready)
+        #expect(model.pages.count == 6 && model.notice == "add_failed")
+        #expect(model.pages.allSatisfy { $0.thumbnail != nil })
+        func loaded() -> [Int] { model.pages.indices.filter { model.pages[$0].preview != nil } }
+        for _ in 0..<100 where loaded() != [0, 1] { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(loaded() == [0, 1])
+        model.selectPage(4)
+        for _ in 0..<100 where loaded() != [3, 4, 5] { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(loaded() == [3, 4, 5])
+        #expect(model.preview != nil)
+        model.finish(.cancelled)
+    }
+
+    @Test func allBrokenPagesFail() async throws {
+        let broken = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        try Data("not an image".utf8).write(to: broken)
+        let model = EditorModel(request: ImageEditorRequest(input: .files([broken]))) { _ in }
+        model.start()
+        for _ in 0..<150 where model.phase == .loading { try await Task.sleep(nanoseconds: 20_000_000) }
+        guard case .failed = model.phase else { Issue.record("expected failure"); return }
+    }
+}
+
+@MainActor
 struct MotionEditorModelTests {
     @Test func textToolKeepsTypedText() async throws {
         let model = MotionEditorModel(request: MotionEditorRequest(input: .files([stillFile(0xFFFF_0000), stillFile(0xFF00_00FF)]))) { _ in }

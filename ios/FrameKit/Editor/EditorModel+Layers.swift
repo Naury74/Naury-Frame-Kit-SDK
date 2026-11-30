@@ -286,9 +286,27 @@ enum EmojiCatalog_core {
 /// 편집 중인 사진 한 장.
 struct EditorPage {
     var source: SourceImage
-    var preview: UprightImage
+    /// 보는 장 근처만 둔다. 없으면 아직 풀지 않은 것이다.
+    var preview: UprightImage?
     var history: EditHistory
     var thumbnail: CGImage?
+}
+
+/// 막 연 장. 처음 보일 장만 미리 보기를 푼다.
+struct OpenedPage: @unchecked Sendable {
+    /// 미리 보기 긴 변(px).
+    static let previewEdge = 2048
+
+    let source: SourceImage
+    let preview: UprightImage?
+    let thumbnail: CGImage?
+
+    init(_ source: SourceImage, preview decodePreview: Bool) throws(EditorError) {
+        self.source = source
+        let preview = decodePreview ? try source.decode(maxLongEdge: Self.previewEdge) : nil
+        self.preview = preview
+        if let preview { thumbnail = preview.thumbnail(maxSide: 160) } else { thumbnail = try source.decode(maxLongEdge: 160).cgImage }
+    }
 }
 
 extension UprightImage {

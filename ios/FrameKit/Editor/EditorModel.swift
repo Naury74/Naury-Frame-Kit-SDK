@@ -110,6 +110,8 @@ final class EditorModel: ObservableObject {
 
     var source: SourceImage? { pages.indices.contains(pageIndex) ? pages[pageIndex].source : nil }
     var preview: UprightImage? { pages.indices.contains(pageIndex) ? pages[pageIndex].preview : nil }
+    /// 지금 장의 작은 그림. 미리 보기를 푸는 동안 대신 보인다.
+    var pageThumbnail: CGImage? { pages.indices.contains(pageIndex) ? pages[pageIndex].thumbnail : nil }
     var pageLimit: Int { request.config.maxImageCount }
     private var viewport = CGSize(width: 1000, height: 1000)
     private var renderTask: Task<Void, Never>?
@@ -118,6 +120,8 @@ final class EditorModel: ObservableObject {
     private var cropDragStart: (rect: NRect, handle: CropHandle)?
     private var straightenStart: GeometryState?
     private var noticeTask: Task<Void, Never>?
+    /// 미리 보기를 푸는 중인 장.
+    private var decodingPreviews = Set<ObjectIdentifier>()
 
     init(request: ImageEditorRequest, session: EditSession? = nil, onFinish: @escaping (FrameKitResult) -> Void) {
         self.request = request
@@ -281,9 +285,10 @@ final class EditorModel: ObservableObject {
     private func load(_ prepares: [@Sendable () throws -> URL], append: Bool) {
         if !append { phase = .loading }
         Task.detached(priority: .userInitiated) {
-            var opened: [(SourceImage, UprightImage)] = []
-            do {
-                for prepare in prepares {
+            var opened: [OpenedPage] = []
+            var errors: [EditorError] = []
+            for prepare in prepares {
+                do {
                     let url = try prepare()
                     let source: SourceImage
                     do {
@@ -292,27 +297,33 @@ final class EditorModel: ObservableObject {
                         OutputStore.discardTemporary(url)
                         throw error
                     }
-                    // 미리 보기는 긴 변 2048px로 디코딩한다.
                     do {
-                        opened.append((source, try source.decode(maxLongEdge: 2048)))
+                        // 처음 보일 장만 미리 보기로 푼다. 나머지는 작은 그림만 만들고 볼 때 푼다.
+                        opened.append(try OpenedPage(source, preview: !append && opened.isEmpty))
                     } catch {
                         source.close()
                         throw error
                     }
-                }
-                let result = opened
-                await MainActor.run { self.opened(result, append: append) }
-            } catch {
-                opened.forEach { $0.0.close() }
-                let editorError = (error as? EditorError) ?? .logged(.unknown, "load: \(error)")
-                await MainActor.run {
-                    if append { self.showNotice(errorKey(editorError.code)) } else { self.phase = .failed(editorError) }
+                } catch {
+                    // 열지 못한 장은 빼고 나머지를 연다.
+                    errors.append((error as? EditorError) ?? .logged(.unknown, "load: \(error)"))
                 }
             }
+            let result = opened, failures = errors
+            await MainActor.run { self.opened(result, errors: failures, append: append) }
         }
     }
 
-    private func opened(_ items: [(SourceImage, UprightImage)], append: Bool) {
+    private func opened(_ items: [OpenedPage], errors: [EditorError], append: Bool) {
+        guard !delivered else { items.forEach { $0.source.close() }; return }
+        guard !items.isEmpty else {
+            let error = errors.first ?? .logged(.unknown, "no pages")
+            if append { showNotice(errorKey(error.code)) } else { phase = .failed(error) }
+            return
+        }
+        if !errors.isEmpty {
+            if append { showNotice("add_failed") } else { pendingNotice = "add_failed" }
+        }
         if !append {
             pages.forEach { $0.source.close() }
             pages = []
@@ -321,10 +332,10 @@ final class EditorModel: ObservableObject {
         if let config = request.config.watermark, config.applyOnOpen, config.spec.isValid { initial.watermark = config.spec }
         // 이미 있는 장에 워터마크가 있으면 새 장에도 같게 넣는다.
         if append, let shared = pages.first?.history.current.watermark { initial.watermark = shared }
-        for (source, preview) in items {
+        for item in items {
             var edit = initial
             edit.grainSeed = Int64.random(in: Int64.min...Int64.max)
-            pages.append(EditorPage(source: source, preview: preview, history: EditHistory(edit), thumbnail: preview.thumbnail(maxSide: 160)))
+            pages.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(edit), thumbnail: item.thumbnail))
         }
         if !append {
             pageIndex = 0
@@ -338,6 +349,7 @@ final class EditorModel: ObservableObject {
         } else {
             selectPage(pages.count - 1)
         }
+        loadNearbyPreviews()
         requestRender()
     }
 
@@ -351,37 +363,43 @@ final class EditorModel: ObservableObject {
             return false
         }
         phase = .loading
+        let current = min(max(0, state.pageIndex), urls.count - 1)
         Task.detached(priority: .userInitiated) {
-            var opened: [(SourceImage, UprightImage)] = []
+            var opened: [OpenedPage] = []
             do {
-                for url in urls {
+                for (index, url) in urls.enumerated() {
                     let source = try SourceImage(url: url, removeOnClose: true)
-                    opened.append((source, try source.decode(maxLongEdge: 2048)))
+                    do {
+                        opened.append(try OpenedPage(source, preview: index == current))
+                    } catch {
+                        source.close()
+                        throw error
+                    }
                 }
                 let result = opened
                 await MainActor.run { self.restored(state, result) }
             } catch {
-                opened.forEach { $0.0.close() }
+                opened.forEach { $0.source.close() }
                 await MainActor.run { self.restoreFailed() }
             }
         }
         return true
     }
 
-    private func restored(_ state: ImageSessionState, _ items: [(SourceImage, UprightImage)]) {
-        guard let session else { return }
+    private func restored(_ state: ImageSessionState, _ items: [OpenedPage]) {
+        guard let session, !delivered else { items.forEach { $0.source.close() }; return }
         var restored: [EditorPage] = []
-        for (saved, (source, preview)) in zip(state.pages, items) {
+        for (saved, item) in zip(state.pages, items) {
             var current = saved.current, baseline = saved.baseline
             current.cutout = saved.cutout.flatMap(session.restoreMask)
             baseline.cutout = saved.baselineCutout.flatMap(session.restoreMask)
             guard (saved.cutout == nil) == (current.cutout == nil), (saved.baselineCutout == nil) == (baseline.cutout == nil) else {
-                items.forEach { $0.0.close() }
+                items.forEach { $0.source.close() }
                 restoreFailed()
                 return
             }
-            restored.append(EditorPage(source: source, preview: preview, history: EditHistory(current: current, baseline: baseline),
-                                       thumbnail: preview.thumbnail(maxSide: 160)))
+            restored.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(current: current, baseline: baseline),
+                                       thumbnail: item.thumbnail))
         }
         pages = restored
         pageIndex = min(max(0, state.pageIndex), pages.count - 1)
@@ -389,6 +407,7 @@ final class EditorModel: ObservableObject {
         activeTool = nil
         phase = .ready
         showNotice("session_restored")
+        loadNearbyPreviews()
         requestRender()
     }
 
@@ -424,6 +443,7 @@ final class EditorModel: ObservableObject {
         selectedOverlayId = nil
         filterThumbnails = [:]
         rendered = nil
+        loadNearbyPreviews()
         requestRender()
     }
 
@@ -433,6 +453,7 @@ final class EditorModel: ObservableObject {
         pages.remove(at: index)
         pageIndex = min(pageIndex, pages.count - 1)
         rendered = nil
+        loadNearbyPreviews()
         requestRender()
     }
 
@@ -441,6 +462,37 @@ final class EditorModel: ObservableObject {
         guard pages.indices.contains(index), pages.indices.contains(target), activeTool == nil else { return }
         pages.swapAt(index, target)
         if pageIndex == index { pageIndex = target } else if pageIndex == target { pageIndex = index }
+        loadNearbyPreviews()
+    }
+
+    /// 보는 장과 양옆 장만 미리 보기를 둔다. 많이 열어도 메모리가 늘지 않게 나머지는 버리고, 다시 보면 푼다.
+    private func loadNearbyPreviews() {
+        guard !pages.isEmpty else { return }
+        let nearby = max(0, pageIndex - 1)...min(pages.count - 1, pageIndex + 1)
+        for i in pages.indices where !nearby.contains(i) && pages[i].preview != nil { pages[i].preview = nil }
+        for i in nearby.sorted(by: { abs($0 - pageIndex) < abs($1 - pageIndex) }) where pages[i].preview == nil {
+            let source = pages[i].source
+            let id = ObjectIdentifier(source)
+            guard decodingPreviews.insert(id).inserted else { continue }
+            Task.detached(priority: i == pageIndex ? .userInitiated : .utility) {
+                let result = Result { () throws(EditorError) -> UprightImage in try source.decode(maxLongEdge: OpenedPage.previewEdge) }
+                await MainActor.run { self.previewDecoded(id, result) }
+            }
+        }
+    }
+
+    private func previewDecoded(_ id: ObjectIdentifier, _ result: Result<UprightImage, EditorError>) {
+        decodingPreviews.remove(id)
+        guard !delivered, let index = pages.firstIndex(where: { ObjectIdentifier($0.source) == id }), abs(index - pageIndex) <= 1 else { return }
+        switch result {
+        case .success(let preview):
+            pages[index].preview = preview
+            guard index == pageIndex else { return }
+            requestRender()
+            if activeTool == .filter { makeFilterThumbnails() }
+        case .failure(let error):
+            if index == pageIndex { showNotice(errorKey(error.code)) }
+        }
     }
 
     func requestAddPages() {

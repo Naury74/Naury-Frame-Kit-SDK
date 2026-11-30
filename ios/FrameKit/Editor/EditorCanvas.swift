@@ -46,7 +46,7 @@ struct EditorCanvas: View {
     @ViewBuilder
     private func photoView(area: CGRect) -> some View {
         let original = model.showingOriginal || pressing
-        let image = original ? model.preview?.cgImage : model.rendered
+        let image = original ? model.preview?.cgImage : model.rendered ?? model.pageThumbnail
         let size = image.map { CGSize(width: $0.width, height: $0.height) } ?? model.renderedCanvas
         let rect = fit(size, in: area)
         ZStack(alignment: .topLeading) {
