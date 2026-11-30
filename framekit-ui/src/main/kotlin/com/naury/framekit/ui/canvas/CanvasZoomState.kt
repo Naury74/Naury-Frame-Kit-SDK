@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
  * 화면 좌표 `s`와 확대 전(레이어 안) 좌표 `l`의 관계는 `s = c + (l - c) * zoom + pan`이다. `c`는 영역의 중심이다.
  * 배율은 1..[MAX_ZOOM]이며, 손으로 옮길 때는 확대된 콘텐츠가 영역 밖으로 빠져 빈 곳이 보이지 않게 [pan]을 제한한다.
  */
+@Deprecated("편집기 안에서만 쓰던 확대 틀이라 더는 쓰지 않는다. 다음 큰 판에서 지운다.")
 @Stable
 public class CanvasZoomState {
     /** 현재 배율, `1..MAX_ZOOM`. */
@@ -128,6 +129,8 @@ public class CanvasZoomState {
  * 확대 중일 때 현재 배율을 보여 주고 누르면 원래 크기로 돌아가는 버튼. 1배면 아무것도 그리지 않는다.
  * 두 손가락 제스처를 모르는 사용자도 확대에서 빠져나올 수 있게 한다.
  */
+@Deprecated("편집기 안에서만 쓰던 확대 틀이라 더는 쓰지 않는다. 다음 큰 판에서 지운다.")
+@Suppress("DEPRECATION")
 @Composable
 public fun ZoomResetButton(state: CanvasZoomState, modifier: Modifier = Modifier) {
     if (!state.isZoomed) return

@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
+@Suppress("DEPRECATION")
 class CanvasZoomStateTest {
 
     private val size = Size(1000f, 800f)

@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.toSize
  *
  * @param enabled `false`면 제스처를 받지 않는다. 배율은 호출하는 쪽이 [CanvasZoomState.reset]으로 되돌린다.
  */
+@Deprecated("편집기 안에서만 쓰던 확대 틀이라 더는 쓰지 않는다. 다음 큰 판에서 지운다.")
+@Suppress("DEPRECATION")
 @Composable
 public fun ZoomableCanvas(
     state: CanvasZoomState,
