@@ -84,4 +84,14 @@
     <string name="framekit_page_remove_message">Nội dung đã chỉnh sửa trên ảnh này sẽ bị mất.</string>
     <string name="framekit_page_remove_confirm">Bỏ</string>
     <string name="framekit_document_quad_invalid">Di chuyển các góc để các cạnh không cắt nhau.</string>
+    <string name="framekit_overlay_select_next">Chọn mục tiếp theo</string>
+    <string name="framekit_overlay_edit_text">Sửa văn bản</string>
+    <string name="framekit_overlay_bring_forward">Đưa lên trên</string>
+    <string name="framekit_overlay_send_backward">Đưa xuống dưới</string>
+    <string name="framekit_overlay_move_left">Di chuyển sang trái</string>
+    <string name="framekit_overlay_move_right">Di chuyển sang phải</string>
+    <string name="framekit_overlay_move_up">Di chuyển lên</string>
+    <string name="framekit_overlay_move_down">Di chuyển xuống</string>
+    <string name="framekit_overlay_larger">Phóng to</string>
+    <string name="framekit_overlay_smaller">Thu nhỏ</string>
 </resources>

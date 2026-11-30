@@ -86,4 +86,14 @@
     <string name="framekit_page_remove_message">Se perderán las ediciones de esta foto.</string>
     <string name="framekit_page_remove_confirm">Quitar</string>
     <string name="framekit_document_quad_invalid">Mueve las esquinas para que los bordes no se crucen.</string>
+    <string name="framekit_overlay_select_next">Seleccionar el siguiente elemento</string>
+    <string name="framekit_overlay_edit_text">Editar texto</string>
+    <string name="framekit_overlay_bring_forward">Traer adelante</string>
+    <string name="framekit_overlay_send_backward">Enviar atrás</string>
+    <string name="framekit_overlay_move_left">Mover a la izquierda</string>
+    <string name="framekit_overlay_move_right">Mover a la derecha</string>
+    <string name="framekit_overlay_move_up">Mover hacia arriba</string>
+    <string name="framekit_overlay_move_down">Mover hacia abajo</string>
+    <string name="framekit_overlay_larger">Agrandar</string>
+    <string name="framekit_overlay_smaller">Achicar</string>
 </resources>

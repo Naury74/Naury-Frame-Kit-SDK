@@ -16,6 +16,15 @@ internal interface ImageCanvasActions {
     fun finishOverlayGesture()
     fun deleteOverlay(id: String)
     fun duplicateOverlay(id: String)
+
+    /** 오버레이 [id]를 그리는 순서에서 [delta]칸 앞(+)이나 뒤(-)로 옮긴다. */
+    fun reorderOverlay(id: String, delta: Int)
+
+    /** 오버레이 [id]를 정규화 단위로 ([dx], [dy])만큼 옮긴다. */
+    fun nudgeOverlay(id: String, dx: Double, dy: Double)
+
+    /** 오버레이 [id]의 크기를 [factor]배로 바꾼다. */
+    fun scaleOverlay(id: String, factor: Double)
     fun beginStroke(x: Double, y: Double, pressure: Double)
     fun extendStroke(x: Double, y: Double, pressure: Double, minDistanceX: Double, minDistanceY: Double)
     fun finishStroke()

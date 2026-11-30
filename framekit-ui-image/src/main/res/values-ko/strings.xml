@@ -84,4 +84,14 @@
     <string name="framekit_page_remove_message">이 사진에 편집한 내용도 함께 사라집니다.</string>
     <string name="framekit_page_remove_confirm">빼기</string>
     <string name="framekit_document_quad_invalid">변이 서로 엇갈리지 않게 모서리를 옮겨 주세요.</string>
+    <string name="framekit_overlay_select_next">다음 항목 고르기</string>
+    <string name="framekit_overlay_edit_text">텍스트 고치기</string>
+    <string name="framekit_overlay_bring_forward">앞으로 가져오기</string>
+    <string name="framekit_overlay_send_backward">뒤로 보내기</string>
+    <string name="framekit_overlay_move_left">왼쪽으로 옮기기</string>
+    <string name="framekit_overlay_move_right">오른쪽으로 옮기기</string>
+    <string name="framekit_overlay_move_up">위로 옮기기</string>
+    <string name="framekit_overlay_move_down">아래로 옮기기</string>
+    <string name="framekit_overlay_larger">크게</string>
+    <string name="framekit_overlay_smaller">작게</string>
 </resources>

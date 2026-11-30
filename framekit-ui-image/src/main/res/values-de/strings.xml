@@ -85,4 +85,14 @@
     <string name="framekit_page_remove_message">Die Bearbeitungen an diesem Foto gehen verloren.</string>
     <string name="framekit_page_remove_confirm">Entfernen</string>
     <string name="framekit_document_quad_invalid">Verschiebe die Ecken so, dass sich die Kanten nicht kreuzen.</string>
+    <string name="framekit_overlay_select_next">Nächstes Element auswählen</string>
+    <string name="framekit_overlay_edit_text">Text bearbeiten</string>
+    <string name="framekit_overlay_bring_forward">Nach vorne</string>
+    <string name="framekit_overlay_send_backward">Nach hinten</string>
+    <string name="framekit_overlay_move_left">Nach links</string>
+    <string name="framekit_overlay_move_right">Nach rechts</string>
+    <string name="framekit_overlay_move_up">Nach oben</string>
+    <string name="framekit_overlay_move_down">Nach unten</string>
+    <string name="framekit_overlay_larger">Vergrößern</string>
+    <string name="framekit_overlay_smaller">Verkleinern</string>
 </resources>

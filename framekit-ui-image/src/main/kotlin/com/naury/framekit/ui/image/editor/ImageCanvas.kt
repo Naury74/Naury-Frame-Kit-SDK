@@ -53,6 +53,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import com.naury.framekit.ui.image.R
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
@@ -241,6 +244,12 @@ internal fun ImageCanvas(
                     val (fitZoom, fitPan) = zoomState.fitTarget(target, areaSize, fitPadding)
                     zoomState.animateTo(fitZoom, fitPan)
                 }
+                val overlayActions = overlayAccessibilityActions(
+                    selected = selected,
+                    overlays = project.overlays.takeIf { showOverlays && state.activeTool != ImageTool.TEXT && state.activeTool != ImageTool.PRIVACY }.orEmpty(),
+                    canEditText = state.activeTool == null,
+                    actions = actions,
+                )
                 val cropDescription = stringResource(UiR.string.framekit_crop_area)
                 val originalDescription = stringResource(UiR.string.framekit_show_original)
 
@@ -430,7 +439,12 @@ internal fun ImageCanvas(
                         }
                 }
 
-                Canvas(Modifier.fillMaxSize().then(gestures)) {
+                Canvas(
+                    Modifier
+                        .fillMaxSize()
+                        .then(gestures)
+                        .then(if (overlayActions.isNotEmpty()) Modifier.semantics { customActions = overlayActions } else Modifier),
+                ) {
                     drawIntoCanvas { canvas ->
                         if (effectedBitmap != null && !effectedBitmap.isRecycled) {
                             val target = RectF(contentRect.left.toFloat(), contentRect.top.toFloat(), contentRect.right.toFloat(), contentRect.bottom.toFloat())
@@ -498,6 +512,53 @@ internal fun ImageCanvas(
 }
 
 private val PREVIEW_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
+
+/**
+ * 손으로 끌지 않고도 오버레이를 다룰 수 있게 TalkBack 사용자 지정 동작을 만든다. 고른 것이 없으면 다음 항목 고르기만 둔다.
+ *
+ * @param overlays 지금 화면에서 고를 수 있는 오버레이. 비어 있으면 동작을 두지 않는다.
+ * @param canEditText 도구가 닫혀 있어 텍스트를 고치러 들어갈 수 있으면 `true`.
+ */
+@Composable
+private fun overlayAccessibilityActions(
+    selected: ImageOverlay?,
+    overlays: List<ImageOverlay>,
+    canEditText: Boolean,
+    actions: ImageCanvasActions,
+): List<CustomAccessibilityAction> {
+    if (overlays.isEmpty()) return emptyList()
+    val selectNext = stringResource(R.string.framekit_overlay_select_next)
+    val next = CustomAccessibilityAction(selectNext) {
+        val index = overlays.indexOfFirst { it.id == selected?.id }
+        actions.selectOverlay(overlays[(index + 1) % overlays.size].id)
+        true
+    }
+    if (selected == null) return listOf(next)
+    val id = selected.id
+    val index = overlays.indexOfFirst { it.id == id }
+    fun action(label: String, run: () -> Unit) = CustomAccessibilityAction(label) {
+        run()
+        true
+    }
+    return buildList {
+        add(next)
+        if (selected is ImageOverlay.Text && canEditText) add(action(stringResource(R.string.framekit_overlay_edit_text)) { actions.editText(id) })
+        add(action(stringResource(UiR.string.framekit_overlay_delete)) { actions.deleteOverlay(id) })
+        add(action(stringResource(UiR.string.framekit_overlay_duplicate)) { actions.duplicateOverlay(id) })
+        if (index < overlays.lastIndex) add(action(stringResource(R.string.framekit_overlay_bring_forward)) { actions.reorderOverlay(id, 1) })
+        if (index > 0) add(action(stringResource(R.string.framekit_overlay_send_backward)) { actions.reorderOverlay(id, -1) })
+        add(action(stringResource(R.string.framekit_overlay_move_left)) { actions.nudgeOverlay(id, -NUDGE_STEP, 0.0) })
+        add(action(stringResource(R.string.framekit_overlay_move_right)) { actions.nudgeOverlay(id, NUDGE_STEP, 0.0) })
+        add(action(stringResource(R.string.framekit_overlay_move_up)) { actions.nudgeOverlay(id, 0.0, -NUDGE_STEP) })
+        add(action(stringResource(R.string.framekit_overlay_move_down)) { actions.nudgeOverlay(id, 0.0, NUDGE_STEP) })
+        add(action(stringResource(R.string.framekit_overlay_larger)) { actions.scaleOverlay(id, SCALE_STEP) })
+        add(action(stringResource(R.string.framekit_overlay_smaller)) { actions.scaleOverlay(id, 1 / SCALE_STEP) })
+    }
+}
+
+// 사용자 지정 동작 한 번에 옮기는 거리(정규화 단위)와 바꾸는 배율.
+private const val NUDGE_STEP = 0.02
+private const val SCALE_STEP = 1.1
 
 // 문서 모서리를 잡는 반경(손잡이 반경의 배수). 모서리가 손가락보다 작아 보여 넉넉히 잡는다.
 private const val DOCUMENT_REACH = 1.8

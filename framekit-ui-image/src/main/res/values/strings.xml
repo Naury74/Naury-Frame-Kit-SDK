@@ -85,4 +85,14 @@
     <string name="framekit_page_remove_message">The edits on this photo will be lost.</string>
     <string name="framekit_page_remove_confirm">Remove</string>
     <string name="framekit_document_quad_invalid">Move the corners so the edges don\'t cross.</string>
+    <string name="framekit_overlay_select_next">Select next item</string>
+    <string name="framekit_overlay_edit_text">Edit text</string>
+    <string name="framekit_overlay_bring_forward">Bring forward</string>
+    <string name="framekit_overlay_send_backward">Send backward</string>
+    <string name="framekit_overlay_move_left">Move left</string>
+    <string name="framekit_overlay_move_right">Move right</string>
+    <string name="framekit_overlay_move_up">Move up</string>
+    <string name="framekit_overlay_move_down">Move down</string>
+    <string name="framekit_overlay_larger">Make larger</string>
+    <string name="framekit_overlay_smaller">Make smaller</string>
 </resources>

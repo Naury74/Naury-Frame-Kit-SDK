@@ -29,6 +29,22 @@ internal object OverlayEditing {
         return project.copy(overlays = project.overlays + copy)
     }
 
+    /** [id]를 목록에서 [delta]칸 옮긴다. 뒤쪽일수록 위에 그려진다. 끝을 넘으면 끝에 둔다. */
+    fun reorder(project: ImageProject, id: String, delta: Int): ImageProject {
+        val index = project.overlays.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return project
+        val target = (index + delta).coerceIn(0, project.overlays.lastIndex)
+        if (target == index) return project
+        val list = project.overlays.toMutableList()
+        list.add(target, list.removeAt(index))
+        return project.copy(overlays = list)
+    }
+
+    /** [id]를 ([dx], [dy])만큼 옮기고 크기를 [factor]배로 바꾼다. 캔버스 밖이나 허용 배율을 넘지 않는다. */
+    fun adjust(project: ImageProject, id: String, dx: Double = 0.0, dy: Double = 0.0, factor: Double = 1.0): ImageProject {
+        val overlay = project.overlays.firstOrNull { it.id == id } ?: return project
+        return replace(project, overlay.withTransform(OverlayGestures.transform(overlay.transform, dx, dy, factor, 0.0, 0.0, 0.0)))
+    }
+
     fun transform(
         start: OverlayTransform,
         panX: Double,

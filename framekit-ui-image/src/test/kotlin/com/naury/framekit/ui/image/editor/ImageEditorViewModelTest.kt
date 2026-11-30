@@ -651,6 +651,29 @@ class ImageEditorViewModelTest {
     }
 
     @Test
+    fun `overlay order nudge and size change are single undo steps`() {
+        val viewModel = viewModel(EditorInput.FileSource(sourceFile.absolutePath))
+        viewModel.addSticker(EmojiCatalog.assetId("😀"))
+        val first = ready(viewModel).selectedOverlayId!!
+        viewModel.addSticker(EmojiCatalog.assetId("🎉"))
+
+        viewModel.reorderOverlay(first, 1)
+        assertThat(ready(viewModel).displayed.overlays.last().id).isEqualTo(first)
+        // 맨 앞에서 더 앞으로는 가지 않고 기록도 남기지 않는다.
+        val steps = ready(viewModel).transaction.history.past.size
+        viewModel.reorderOverlay(first, 1)
+        assertThat(ready(viewModel).transaction.history.past).hasSize(steps)
+
+        viewModel.nudgeOverlay(first, 0.02, -0.02)
+        viewModel.scaleOverlay(first, 1.1)
+        val moved = ready(viewModel).displayed.overlays.first { it.id == first }.transform
+        assertThat(moved.center.x).isWithin(1e-9).of(0.52)
+        assertThat(moved.center.y).isWithin(1e-9).of(0.48)
+        assertThat(moved.scale).isWithin(1e-9).of(1.1)
+        assertThat(ready(viewModel).transaction.history.past).hasSize(steps + 2)
+    }
+
+    @Test
     fun `duplicate and delete edit the overlay list`() {
         val viewModel = viewModel(EditorInput.FileSource(sourceFile.absolutePath))
         viewModel.selectTool(ImageTool.STICKER)

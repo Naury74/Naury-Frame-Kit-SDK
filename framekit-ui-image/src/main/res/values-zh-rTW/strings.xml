@@ -84,4 +84,14 @@
     <string name="framekit_page_remove_message">這張照片的編輯內容也會遺失。</string>
     <string name="framekit_page_remove_confirm">移除</string>
     <string name="framekit_document_quad_invalid">請移動角點，讓邊線不要交叉。</string>
+    <string name="framekit_overlay_select_next">選取下一個項目</string>
+    <string name="framekit_overlay_edit_text">編輯文字</string>
+    <string name="framekit_overlay_bring_forward">上移一層</string>
+    <string name="framekit_overlay_send_backward">下移一層</string>
+    <string name="framekit_overlay_move_left">向左移動</string>
+    <string name="framekit_overlay_move_right">向右移動</string>
+    <string name="framekit_overlay_move_up">向上移動</string>
+    <string name="framekit_overlay_move_down">向下移動</string>
+    <string name="framekit_overlay_larger">放大</string>
+    <string name="framekit_overlay_smaller">縮小</string>
 </resources>

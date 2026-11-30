@@ -774,6 +774,12 @@ internal class ImageEditorViewModel(
         updateReady { it.copy(selectedOverlayId = copyId) }
     }
 
+    override fun reorderOverlay(id: String, delta: Int) = commitImmediate { OverlayEditing.reorder(it, id, delta) }
+
+    override fun nudgeOverlay(id: String, dx: Double, dy: Double) = commitImmediate { OverlayEditing.adjust(it, id, dx = dx, dy = dy) }
+
+    override fun scaleOverlay(id: String, factor: Double) = commitImmediate { OverlayEditing.adjust(it, id, factor = factor) }
+
     override fun beginOverlayGesture(id: String) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         overlayGestureStart = ready.displayed.overlays.firstOrNull { it.id == id }

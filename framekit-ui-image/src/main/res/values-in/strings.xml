@@ -84,4 +84,14 @@
     <string name="framekit_page_remove_message">Hasil edit pada foto ini akan hilang.</string>
     <string name="framekit_page_remove_confirm">Keluarkan</string>
     <string name="framekit_document_quad_invalid">Geser sudutnya agar sisi-sisinya tidak bersilangan.</string>
+    <string name="framekit_overlay_select_next">Pilih item berikutnya</string>
+    <string name="framekit_overlay_edit_text">Edit teks</string>
+    <string name="framekit_overlay_bring_forward">Majukan</string>
+    <string name="framekit_overlay_send_backward">Mundurkan</string>
+    <string name="framekit_overlay_move_left">Geser ke kiri</string>
+    <string name="framekit_overlay_move_right">Geser ke kanan</string>
+    <string name="framekit_overlay_move_up">Geser ke atas</string>
+    <string name="framekit_overlay_move_down">Geser ke bawah</string>
+    <string name="framekit_overlay_larger">Perbesar</string>
+    <string name="framekit_overlay_smaller">Perkecil</string>
 </resources>

@@ -87,4 +87,14 @@
     <string name="framekit_page_remove_message">Правки этого фото будут потеряны.</string>
     <string name="framekit_page_remove_confirm">Убрать</string>
     <string name="framekit_document_quad_invalid">Переместите углы так, чтобы края не пересекались.</string>
+    <string name="framekit_overlay_select_next">Выбрать следующий элемент</string>
+    <string name="framekit_overlay_edit_text">Изменить текст</string>
+    <string name="framekit_overlay_bring_forward">Переместить вперёд</string>
+    <string name="framekit_overlay_send_backward">Переместить назад</string>
+    <string name="framekit_overlay_move_left">Сдвинуть влево</string>
+    <string name="framekit_overlay_move_right">Сдвинуть вправо</string>
+    <string name="framekit_overlay_move_up">Сдвинуть вверх</string>
+    <string name="framekit_overlay_move_down">Сдвинуть вниз</string>
+    <string name="framekit_overlay_larger">Увеличить</string>
+    <string name="framekit_overlay_smaller">Уменьшить</string>
 </resources>
