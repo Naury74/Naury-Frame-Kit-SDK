@@ -209,4 +209,5 @@
     <string name="framekit_watermark_bottom_start">Kiri bawah</string>
     <string name="framekit_watermark_bottom_center">Tengah bawah</string>
     <string name="framekit_watermark_bottom_end">Kanan bawah</string>
+    <string name="framekit_ratio_invalid">Minimal 1</string>
 </resources>

@@ -212,4 +212,5 @@
     <string name="framekit_watermark_bottom_start">Abajo a la izquierda</string>
     <string name="framekit_watermark_bottom_center">Abajo en el centro</string>
     <string name="framekit_watermark_bottom_end">Abajo a la derecha</string>
+    <string name="framekit_ratio_invalid">Mínimo 1</string>
 </resources>

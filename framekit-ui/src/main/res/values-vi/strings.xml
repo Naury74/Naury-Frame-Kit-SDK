@@ -209,4 +209,5 @@
     <string name="framekit_watermark_bottom_start">Dưới bên trái</string>
     <string name="framekit_watermark_bottom_center">Dưới giữa</string>
     <string name="framekit_watermark_bottom_end">Dưới bên phải</string>
+    <string name="framekit_ratio_invalid">Tối thiểu 1</string>
 </resources>

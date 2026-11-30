@@ -24,10 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.getValue
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.Alignment
@@ -45,6 +41,8 @@ import com.naury.framekit.core.effect.FilterSelection
 import com.naury.framekit.ui.component.DialSlider
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.R
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.naury.kinetica.ui.KSelectionBadge
 
 /**
  * 선택한 프리셋의 강도 다이얼과 프리셋 썸네일 목록. 원본을 고르면 다이얼 자리에 안내 문구를 보여 줘
@@ -113,17 +111,12 @@ public fun FilterToolPanel(
                             )
                         }
                         if (isSelected) {
-                            // 색만으로 선택을 알리지 않도록 오른쪽 아래에 체크 배지를 단다.
-                            Box(
-                                Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(5.dp)
-                                    .size(18.dp)
-                                    .background(colors.accent, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(12.dp))
-                            }
+                            // 색만으로 선택을 알리지 않도록 오른쪽 아래에 체크 배지를 단다. 선택 상태는 썸네일이 읽어 주므로 배지는 읽지 않는다.
+                            KSelectionBadge(
+                                selected = true,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).clearAndSetSemantics {},
+                                size = 18.dp,
+                            )
                         }
                     }
                     Text(

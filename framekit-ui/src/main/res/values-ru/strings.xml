@@ -212,4 +212,5 @@
     <string name="framekit_watermark_bottom_start">Слева внизу</string>
     <string name="framekit_watermark_bottom_center">Внизу по центру</string>
     <string name="framekit_watermark_bottom_end">Справа внизу</string>
+    <string name="framekit_ratio_invalid">Не меньше 1</string>
 </resources>

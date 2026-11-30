@@ -212,4 +212,5 @@
     <string name="framekit_watermark_bottom_start">왼쪽 아래</string>
     <string name="framekit_watermark_bottom_center">아래 가운데</string>
     <string name="framekit_watermark_bottom_end">오른쪽 아래</string>
+    <string name="framekit_ratio_invalid">1 이상</string>
 </resources>

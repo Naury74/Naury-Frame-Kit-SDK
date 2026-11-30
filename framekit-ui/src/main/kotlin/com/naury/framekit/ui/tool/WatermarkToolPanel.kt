@@ -21,14 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,6 +51,8 @@ import com.naury.framekit.ui.component.horizontalFadingEdges
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KButtonSize
+import com.naury.kinetica.ui.KFilterChip
+import com.naury.kinetica.ui.KTextField
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import kotlin.math.roundToInt
@@ -78,22 +74,14 @@ public fun WatermarkToolPanel(
     modifier: Modifier = Modifier,
     onRemove: (() -> Unit)? = null,
 ) {
-    val colors = FrameKitTheme.colors
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            KTextField(
                 value = watermark.text,
                 onValueChange = { value -> onChange { it.copy(text = value.replace('\n', ' ').take(Watermark.MAX_TEXT_LENGTH)) } },
-                placeholder = { Text(stringResource(R.string.framekit_watermark_hint)) },
-                singleLine = true,
+                label = stringResource(R.string.framekit_tool_watermark),
+                placeholder = stringResource(R.string.framekit_watermark_hint),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.foreground,
-                    unfocusedTextColor = colors.foreground,
-                    focusedBorderColor = colors.accent,
-                    unfocusedBorderColor = colors.raised,
-                    cursorColor = colors.accent,
-                ),
                 modifier = Modifier.weight(1f),
             )
             if (onRemove != null) {
@@ -185,7 +173,6 @@ public fun WatermarkToolPanel(
 
 @Composable
 private fun SuggestionRow(suggestions: List<String>, current: String, onPick: (String) -> Unit) {
-    val colors = FrameKitTheme.colors
     val scroll = rememberScrollState()
     Row(
         Modifier.horizontalFadingEdges(scroll).horizontalScroll(scroll).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -193,18 +180,7 @@ private fun SuggestionRow(suggestions: List<String>, current: String, onPick: (S
     ) {
         suggestions.forEach { text ->
             val picked = text.trim() == current.trim()
-            FilterChip(
-                selected = picked,
-                onClick = { onPick(text.trim()) },
-                label = { Text(text) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.surface,
-                    labelColor = colors.foregroundMuted,
-                    selectedContainerColor = colors.raised,
-                    selectedLabelColor = colors.foreground,
-                ),
-                border = null,
-            )
+            KFilterChip(text, selected = picked, onSelectedChange = { onPick(text.trim()) }, minTouchTarget = true)
         }
     }
 }
@@ -319,26 +295,7 @@ private fun PositionPicker(selected: WatermarkPosition, rows: List<Int>, onSelec
 
 @Composable
 private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    val colors = FrameKitTheme.colors
-    FilterChip(
-        selected = on,
-        onClick = { onChange(!on) },
-        label = { Text(label) },
-        leadingIcon = if (on) {
-            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-        } else {
-            null
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surface,
-            labelColor = colors.foregroundMuted,
-            selectedContainerColor = colors.raised,
-            selectedLabelColor = colors.foreground,
-            selectedLeadingIconColor = colors.accent,
-        ),
-        border = null,
-        modifier = Modifier.semantics { role = Role.Checkbox },
-    )
+    KFilterChip(label, selected = on, onSelectedChange = onChange, minTouchTarget = true)
 }
 
 @Composable

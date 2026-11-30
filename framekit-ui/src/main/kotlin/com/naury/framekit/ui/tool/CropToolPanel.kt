@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import com.naury.framekit.ui.component.FrameKitDialog
 import com.naury.framekit.ui.component.DialogActionStyle
 import com.naury.framekit.ui.component.DialogAction
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +33,7 @@ import com.naury.framekit.ui.R
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.kinetica.ui.KIconButton
+import com.naury.kinetica.ui.KTextField
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 
@@ -143,24 +142,13 @@ private fun CustomRatioDialog(initial: CropAspectRatio.Fixed?, onConfirm: (Int, 
 
 @Composable
 private fun RatioField(value: String, onChange: (String) -> Unit, label: String, isError: Boolean, modifier: Modifier) {
-    val colors = FrameKitTheme.colors
-    OutlinedTextField(
+    KTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label) },
-        isError = isError,
-        singleLine = true,
+        label = label,
+        error = if (isError) stringResource(R.string.framekit_ratio_invalid) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = MaterialTheme.shapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.foreground,
-            unfocusedTextColor = colors.foreground,
-            focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.raised,
-            focusedLabelColor = colors.accent,
-            unfocusedLabelColor = colors.foregroundMuted,
-            cursorColor = colors.accent,
-        ),
+        clearable = false,
         modifier = modifier,
     )
 }

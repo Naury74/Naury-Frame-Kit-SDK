@@ -6,16 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import com.naury.framekit.ui.component.ValueSlider
 import java.util.Locale
 import kotlin.math.atan2
@@ -25,8 +16,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +35,8 @@ import com.naury.framekit.core.overlay.TextStyleSpec
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.R
+import com.naury.kinetica.ui.KFilterChip
+import com.naury.kinetica.ui.KTextArea
 
 /**
  * 글꼴, 글자 색, 정렬, 꾸밈(외곽선·배경·그림자), 불투명도, 자간, 행간을 지정하는 텍스트 입력.
@@ -62,23 +53,17 @@ public fun TextToolPanel(
     modifier: Modifier = Modifier,
     onOpacity: ((Double) -> Unit)? = null,
 ) {
-    val colors = FrameKitTheme.colors
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val style = text.style
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        OutlinedTextField(
+        KTextArea(
             value = text.text,
             onValueChange = onText,
-            placeholder = { Text(stringResource(R.string.framekit_text_hint)) },
+            label = stringResource(R.string.framekit_tool_text),
+            placeholder = stringResource(R.string.framekit_text_hint),
+            minLines = 1,
             maxLines = 4,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.foreground,
-                unfocusedTextColor = colors.foreground,
-                focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.raised,
-                cursorColor = colors.accent,
-            ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
         )
         val catalog = LocalCatalogUi.current
@@ -107,25 +92,7 @@ public fun TextToolPanel(
         ) {
             Decoration.entries.forEach { decoration ->
                 val on = decoration.isOn(style)
-                FilterChip(
-                    selected = on,
-                    onClick = { onStyle(decoration::toggle) },
-                    label = { Text(stringResource(decoration.label)) },
-                    leadingIcon = if (on) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else {
-                        null
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = colors.surface,
-                        labelColor = colors.foregroundMuted,
-                        selectedContainerColor = colors.raised,
-                        selectedLabelColor = colors.foreground,
-                        selectedLeadingIconColor = colors.accent,
-                    ),
-                    border = null,
-                    modifier = Modifier.semantics { role = Role.Checkbox },
-                )
+                KFilterChip(stringResource(decoration.label), selected = on, onSelectedChange = { onStyle(decoration::toggle) }, minTouchTarget = true)
             }
         }
         style.stroke?.let { stroke -> OutlineSettings(stroke, onStyle) }

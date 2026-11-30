@@ -209,4 +209,5 @@
     <string name="framekit_watermark_bottom_start">ซ้ายล่าง</string>
     <string name="framekit_watermark_bottom_center">กลางล่าง</string>
     <string name="framekit_watermark_bottom_end">ขวาล่าง</string>
+    <string name="framekit_ratio_invalid">อย่างน้อย 1</string>
 </resources>

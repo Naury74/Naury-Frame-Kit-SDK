@@ -209,4 +209,5 @@
     <string name="framekit_watermark_bottom_start">左下</string>
     <string name="framekit_watermark_bottom_center">下方居中</string>
     <string name="framekit_watermark_bottom_end">右下</string>
+    <string name="framekit_ratio_invalid">至少为 1</string>
 </resources>
