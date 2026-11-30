@@ -569,13 +569,14 @@ final class AudioEditorModel: ObservableObject {
         exportTask = Task {
             defer { IdleTimerHold.release() }
             do {
-                let media = try await Task.detached(priority: .userInitiated) {
+                let media = try await BackgroundExport.run {
                     try await AudioExporter.export(project, sources: sources, bitrate: bitrate) { fraction in
                         Task { @MainActor in if case .running = self.export { self.export = .running(nil, fraction) } }
                     }
-                }.value
+                }
                 finish(.success(output: media, outputs: [media]))
-            } catch is CancellationError {
+            } catch where error is CancellationError || Task.isCancelled {
+                // 취소 중 저장기가 다른 오류로 끝나도 편집기로 돌아간다.
                 export = nil
             } catch {
                 export = .failed((error as? EditorError) ?? .logged(.unknown, "audio export: \(error)"))

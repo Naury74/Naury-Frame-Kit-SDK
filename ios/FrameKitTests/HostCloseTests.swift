@@ -29,6 +29,13 @@ private func imageEditor(_ control: FrameKitEditorControl, _ sink: Sink, files: 
     return model!
 }
 
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var raised = false
+    var value: Bool { lock.withLock { raised } }
+    func set() { lock.withLock { raised = true } }
+}
+
 @MainActor
 struct HostCloseTests {
     @Test func requestBeforeAttachDoesNothing() async throws {
@@ -190,6 +197,44 @@ struct HostCloseTests {
         model.hostRequestClose()
         #expect(sink.results.count == 1 && sink.succeeded == 1)
         if case .success(let output, _) = sink.results.first { FrameKitOutputs.delete(output.url) }
+    }
+
+    @Test func cancelledExportDeliversNothing() async throws {
+        let sink = Sink()
+        let audio = AudioEditorModel(request: AudioEditorRequest(input: .file(try makeTestAudio(seconds: 3)))) { sink.results.append($0) }
+        audio.start()
+        try await waitFor { audio.phase == .ready }
+        audio.save()
+        audio.cancelExport()
+        try await waitFor { audio.export == nil }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(audio.export == nil && sink.results.isEmpty)
+
+        let motion = MotionEditorModel(request: MotionEditorRequest(input: .files([stillFile(0xFF00_FF00), stillFile(0xFF00_00FF)]))) {
+            sink.results.append($0)
+        }
+        motion.start()
+        try await waitFor { motion.phase == .ready }
+        motion.save()
+        motion.cancelExport()
+        try await waitFor { motion.export == nil }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(motion.export == nil && sink.results.isEmpty)
+    }
+
+    @Test func backgroundExportSeesCancellation() async throws {
+        let sawCancel = Flag()
+        let task = Task {
+            try await BackgroundExport.run {
+                while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000) }
+                sawCancel.set()
+                throw CancellationError()
+            }
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(sawCancel.value)
     }
 
     @Test func videoAndMotionFollowSameRules() async throws {

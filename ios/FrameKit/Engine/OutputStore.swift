@@ -192,6 +192,20 @@ public enum FrameKitOutputs {
     }
 }
 
+/// 주 스레드 밖에서 저장한다. 부른 작업이 취소되면 저장 작업도 취소한다.
+enum BackgroundExport {
+    /// 취소된 뒤 끝난 결과는 버리고 `CancellationError`를 던진다.
+    static func run(_ work: @escaping @Sendable () async throws -> EditedMedia) async throws -> EditedMedia {
+        let task = Task.detached(priority: .userInitiated, operation: work)
+        let media = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        if Task.isCancelled {
+            FrameKitOutputs.delete(media.url)
+            throw CancellationError()
+        }
+        return media
+    }
+}
+
 /// AVFoundation 저장 오류를 오류 코드로 바꾼다.
 enum ExportErrors {
     static func map(_ error: Error?, context: String) -> EditorError {

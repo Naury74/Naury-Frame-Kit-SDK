@@ -831,13 +831,14 @@ final class MotionEditorModel: ObservableObject {
         exportTask = Task {
             defer { IdleTimerHold.release() }
             do {
-                let output = try await Task.detached(priority: .userInitiated) {
+                let output = try await BackgroundExport.run {
                     try await MotionExporter.export(project, media: exportMedia, audio: audio, settings: settings) { fraction in
                         Task { @MainActor in if case .running = self.export { self.export = .running(nil, fraction) } }
                     }
-                }.value
+                }
                 finish(.success(output: output, outputs: [output]))
-            } catch is CancellationError {
+            } catch where error is CancellationError || Task.isCancelled {
+                // 취소 중 저장기가 다른 오류로 끝나도 편집기로 돌아간다.
                 export = nil
             } catch {
                 export = .failed((error as? EditorError) ?? .logged(.unknown, "motion export: \(error)"))
