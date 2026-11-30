@@ -18,6 +18,10 @@ protocol LayerToolHost: AnyObject, ObservableObject {
     /// 이미지 스티커를 그림 비율에 맞는 크기로 넣고 고른다.
     func placeImageSticker(_ assetId: String)
     func showLayerNotice(_ key: String)
+    /// 얼굴 찾기 단추를 보일지.
+    var canFindFaces: Bool { get }
+    var findingFaces: Bool { get }
+    func findFaces()
     var privacy: PrivacySettings { get set }
     var privacyModes: [PrivacySettings.Mode] { get }
     var watermarkDraft: WatermarkSpec? { get }
@@ -47,6 +51,9 @@ protocol LayerToolHost: AnyObject, ObservableObject {
 
 extension LayerToolHost {
     var imageStickerIds: [String] { [] }
+    var canFindFaces: Bool { false }
+    var findingFaces: Bool { false }
+    func findFaces() {}
 
     /// 사진 선택기에서 고른 그림을 줄여 임시 폴더에 남기고 스티커로 넣는다. 읽지 못하면 안내만 띄운다.
     func addImageSticker(from provider: NSItemProvider) {
@@ -530,6 +537,18 @@ struct PrivacyPanel<Host: LayerToolHost>: View {
                 ValueSlider(label: strings("privacy_brush_size"), value: settings.brushRatio * 1000, range: 20...150, format: { "\(Int($0.rounded()))" }) {
                     model.privacy.brushRatio = $0 / 1000
                 }
+            }
+            if model.canFindFaces {
+                HStack(spacing: 8) {
+                    if model.findingFaces {
+                        ProgressView().tint(theme.accent)
+                        Text(strings("privacy_finding_faces")).scaledFont(14).foregroundStyle(theme.foreground)
+                    } else {
+                        EditorButton(title: strings("privacy_find_faces"), systemImage: "person.crop.square", kind: .tonal) { model.findFaces() }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .accessibilityElement(children: .combine)
             }
             if !settings.mosaic {
                 Text(strings("privacy_help")).scaledFont(13).foregroundStyle(theme.foregroundMuted).padding(.horizontal, 16)

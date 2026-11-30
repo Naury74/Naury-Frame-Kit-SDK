@@ -92,6 +92,8 @@ final class EditorModel: ObservableObject {
     @Published var makingSubjectSticker = false
     /// 이 편집기에서 만든 이미지 스티커(오려 낸 피사체). 어느 장에든 붙일 수 있다.
     @Published var imageStickerIds: [String] = [] { didSet { persistSession() } }
+    /// 얼굴을 찾는 중.
+    @Published var findingFaces = false
 
     /// 미리 보기 결과(현재 편집, 출력 화면 크기).
     @Published var rendered: CGImage?

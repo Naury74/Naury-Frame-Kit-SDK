@@ -21,6 +21,44 @@ private func mask(width: Int, height: Int, rect: CGRect) -> CGImage {
 struct ImageStickerTests {
     private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-6 }
 
+    @Test func faceRectFollowsRotationAndCrop() throws {
+        let face = NRect(left: 0.1, top: 0.1, right: 0.2, bottom: 0.2)
+        let upright = PixelSizeValue(width: 100, height: 100)
+        // 키운 상자: 좌우 0.02, 위 0.035, 아래 0.015.
+        let plain = try #require(FaceFinder.canvasRects([face], upright: upright, geometry: GeometryState()).first)
+        #expect(near(plain.left, 0.08) && near(plain.right, 0.22) && near(plain.top, 0.065) && near(plain.bottom, 0.215))
+
+        // 시계 방향 90°: x' = 1 - y, y' = x.
+        var turned = GeometryState()
+        turned.quarterTurns = 1
+        let rotated = try #require(FaceFinder.canvasRects([face], upright: upright, geometry: turned).first)
+        #expect(near(rotated.left, 0.785) && near(rotated.right, 0.935) && near(rotated.top, 0.08) && near(rotated.bottom, 0.22))
+
+        // 오른쪽 절반만 남기면 왼쪽 얼굴은 빠지고 오른쪽 얼굴은 자른 영역 기준이 된다.
+        var cropped = GeometryState()
+        cropped.crop = NRect(left: 0.5, top: 0, right: 1, bottom: 1)
+        let right = NRect(left: 0.6, top: 0.4, right: 0.7, bottom: 0.5)
+        let rects = FaceFinder.canvasRects([face, right], upright: upright, geometry: cropped)
+        #expect(rects.count == 1)
+        #expect(near(rects[0].left, 0.16) && near(rects[0].right, 0.44))
+    }
+
+    @Test func foundFacesAreOneUndoStep() async throws {
+        let model = EditorModel(request: ImageEditorRequest(input: .file(stillFile(0xFF80_8080, width: 80, height: 80)))) { _ in }
+        model.start()
+        try await waitUntil { model.phase == .ready }
+        model.privacy.mode = .rectangle
+        let added = model.addFaceMasks([NRect(left: 0.1, top: 0.3, right: 0.3, bottom: 0.5), NRect(left: 0.6, top: 0.3, right: 0.8, bottom: 0.5)])
+        #expect(added == 2)
+        #expect(model.history.current.privacyMasks.count == 2)
+        #expect(model.history.current.privacyMasks.allSatisfy { if case .rectangle = $0.shape { true } else { false } })
+        model.undo()
+        #expect(model.history.current.privacyMasks.isEmpty)
+        #expect(model.addFaceMasks([]) == 0)
+        #expect(model.notice == "privacy_no_faces")
+        model.finish(.cancelled)
+    }
+
     @Test func imageStickerIdIsValidated() {
         #expect(ImageStickers.name(of: "image:fk-image-ABC-1.png") == "fk-image-ABC-1.png")
         #expect(ImageStickers.name(of: "image:../secret.png") == nil)

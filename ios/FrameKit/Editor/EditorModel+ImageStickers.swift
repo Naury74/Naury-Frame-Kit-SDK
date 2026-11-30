@@ -98,4 +98,41 @@ extension EditorModel {
         // 그린 비트맵의 첫 줄이 그림의 위다.
         return NRect(left: Double(minX) / Double(w), top: Double(minY) / Double(h), right: Double(maxX + 1) / Double(w), bottom: Double(maxY + 1) / Double(h))
     }
+
+    // MARK: - 얼굴 가리기
+
+    var canFindFaces: Bool { activeTool == .privacy && preview != nil && FaceFinder.isSupported }
+
+    /// 얼굴을 찾아 지금 고른 가리기 방식(사각형, 그 밖은 타원)과 강도로 덮는다. 찾은 얼굴 모두가 실행 취소 한 단계다.
+    func findFaces() {
+        guard canFindFaces, !findingFaces, working == nil, let preview else { return }
+        findingFaces = true
+        Task.detached(priority: .userInitiated) {
+            let result = Result { () throws(EditorError) -> [NRect] in try FaceFinder.faces(in: preview.cgImage) }
+            await MainActor.run {
+                self.findingFaces = false
+                guard !self.isFinished, self.preview?.cgImage === preview.cgImage else { return }
+                switch result {
+                case .success(let faces): self.addFaceMasks(faces)
+                case .failure: self.showNotice("privacy_faces_failed")
+                }
+            }
+        }
+    }
+
+    /// 얼굴 상자(업라이트 원본 기준 0...1)를 가리기 영역으로 넣는다. 넣은 수를 돌려준다.
+    @discardableResult
+    func addFaceMasks(_ faces: [NRect]) -> Int {
+        var edit = history.current
+        let rects = FaceFinder.canvasRects(faces, upright: uprightSize, geometry: edit.geometry)
+        guard !rects.isEmpty else { showNotice("privacy_no_faces"); return 0 }
+        let effect = privacy.effect
+        let rectangle = privacy.mode == .rectangle
+        edit.privacyMasks += rects.map { rect in
+            PrivacyMask(id: makeId("mask"), shape: rectangle ? .rectangle(rect) : .ellipse(rect), effect: effect)
+        }
+        history.commit(edit)
+        requestRender()
+        return rects.count
+    }
 }
