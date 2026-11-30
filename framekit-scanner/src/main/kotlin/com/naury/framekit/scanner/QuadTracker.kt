@@ -16,7 +16,7 @@ import kotlin.math.max
  * @param smoothing 새 값의 비중, `0..1`. 클수록 빠르게 따라가고 덜 부드럽다.
  */
 internal class QuadTracker(
-    private val stableMs: Long = STABLE_MS,
+    private val stableMs: Long = AUTO_CAPTURE_MS,
     private val moveTolerance: Double = MOVE_TOLERANCE,
     private val lostGraceMs: Long = LOST_GRACE_MS,
     private val rearmShift: Double = REARM_SHIFT,
@@ -86,10 +86,12 @@ internal class QuadTracker(
         a.corners.zip(b.corners).maxOf { (p, q) -> max(abs(p.x - q.x), abs(p.y - q.y)) }
 
     private companion object {
-        const val STABLE_MS = 1200L
         const val MOVE_TOLERANCE = 0.025
         const val LOST_GRACE_MS = 400L
         const val REARM_SHIFT = 0.12
         const val SMOOTHING = 0.45
     }
 }
+
+/** 문서가 멈춘 뒤 자동으로 찍기까지 걸리는 시간(ms). */
+internal const val AUTO_CAPTURE_MS = 1200L

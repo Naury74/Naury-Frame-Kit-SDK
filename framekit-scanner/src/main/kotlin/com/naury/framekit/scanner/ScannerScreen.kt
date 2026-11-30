@@ -23,7 +23,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +55,10 @@ import com.naury.kinetica.ui.KProgressRing
 import com.naury.kinetica.ui.KQuad
 import com.naury.kinetica.ui.KScannerOverlay
 import com.naury.kinetica.ui.KScannerScale
+import com.naury.kinetica.ui.KChipColors
+import com.naury.kinetica.ui.KShutterButton
+import com.naury.kinetica.ui.KShutterPhase
+import com.naury.kinetica.ui.KToggleChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,9 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -83,8 +84,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -272,7 +271,6 @@ private fun ShutterFlash(shots: Int) {
 /** 찍은 쪽·셔터·자동 촬영·플래시. [vertical]이면 미리보기 오른쪽에 세로로 놓는다. */
 @Composable
 private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel, vertical: Boolean) {
-    val colors = FrameKitTheme.colors
     val area = if (vertical) {
         Modifier.fillMaxHeight().width(CONTROLS_HEIGHT).background(Color.Black).padding(vertical = 24.dp)
     } else {
@@ -280,50 +278,34 @@ private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel, vertica
     }
     Box(area) {
         PagesStack(state.pages, onRemoveLast = viewModel::removeLast, modifier = Modifier.align(if (vertical) Alignment.BottomCenter else Alignment.CenterStart))
-        Shutter(state.progress, enabled = !state.busy, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
+        Shutter(state, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
         Column(Modifier.align(if (vertical) Alignment.TopCenter else Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            ToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, colors.accent, viewModel::toggleAuto)
+            KToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, { viewModel.toggleAuto() }, colors = AUTO_CHIP)
             // 플래시가 없는 카메라에서는 켤 수 없으므로 보이지 않는다.
-            if (state.hasFlash) ToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, Color(0xFFFFC94D), viewModel::toggleTorch)
+            if (state.hasFlash) KToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, { viewModel.toggleTorch() }, colors = TORCH_CHIP)
         }
     }
 }
 
-/** 켜고 끄는 칩. 누르는 영역은 48dp 이상이고, TalkBack은 켜짐·꺼짐을 스위치 상태로 읽는다. */
+/**
+ * 셔터. 자동 촬영을 기다리는 동안 [ScannerUiState.progress]만큼 둘레가 차고, TalkBack은 남은 초를 알린다.
+ * 찍은 쪽을 펴는 동안에는 누를 수 없다.
+ */
 @Composable
-private fun ToggleChip(label: String, on: Boolean, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.sizeIn(minWidth = MIN_TOUCH, minHeight = MIN_TOUCH).toggleable(value = on, role = Role.Switch, onValueChange = { onClick() }),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = if (on) Color.Black else Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(CircleShape)
-                .background(if (on) tint else Color.White.copy(alpha = 0.14f))
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-        )
-    }
-}
-
-/** 셔터 버튼. [progress]는 자동 촬영까지의 진행이다. */
-@Composable
-private fun Shutter(progress: Float, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val accent = FrameKitTheme.colors.accent
-    val label = stringResource(R.string.framekit_scan_shutter)
-    Box(
-        modifier.size(78.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 4.dp.toPx()
-            drawCircle(Color.White.copy(alpha = 0.35f), size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
-            if (progress > 0f) drawArc(accent, -90f, 360f * progress, false, style = Stroke(stroke, cap = StrokeCap.Round), topLeft = Offset(stroke / 2, stroke / 2), size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke))
-        }
-        Box(Modifier.size(62.dp).clip(CircleShape).background(if (enabled) Color.White else Color.White.copy(alpha = 0.4f)))
-    }
+private fun Shutter(state: ScannerUiState, onClick: () -> Unit, modifier: Modifier) {
+    val progress by rememberUpdatedState(state.progress)
+    KShutterButton(
+        onClick = onClick,
+        modifier = modifier.size(SHUTTER_SIZE),
+        phase = when {
+            state.busy -> KShutterPhase.Capturing
+            progress > 0f -> KShutterPhase.Countdown
+            else -> KShutterPhase.Idle
+        },
+        progress = { progress },
+        remainingMillis = { ((1f - progress) * AUTO_CAPTURE_MS).toLong() },
+        label = stringResource(R.string.framekit_scan_shutter),
+    )
 }
 
 /** 찍은 쪽 수와 마지막 쪽. 누르면 마지막 쪽을 빼고 다시 찍는다(잠깐 되돌릴 수 있다). */
@@ -496,7 +478,11 @@ private fun analyze(proxy: ImageProxy): Pair<DocumentQuad?, Float> = try {
 }
 
 private val CONTROLS_HEIGHT = 132.dp
-private val MIN_TOUCH = 48.dp
+private val SHUTTER_SIZE = 78.dp
+
+// 카메라 미리보기 위에서 꺼진 칩도 보이도록 흰 바탕을 옅게 깐다.
+private val AUTO_CHIP = KChipColors(unselected = Color.White.copy(alpha = 0.14f), onUnselected = Color.White)
+private val TORCH_CHIP = KChipColors(Color(0xFFFFC94D), Color.Black, Color.White.copy(alpha = 0.14f), Color.White)
 private const val THUMBNAIL_PX = 160
 private const val JPEG_QUALITY = 95
 private const val ANALYSIS_WIDTH = 640
