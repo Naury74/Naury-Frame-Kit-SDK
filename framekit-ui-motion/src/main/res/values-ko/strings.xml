@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">페이드 아웃</string>
     <string name="framekit_motion_audio_help">넣은 소리는 재생 줄 아래에 나타나요. 조각을 눌러 나누기·옮기기·자르기·페이드를 할 수 있어요.</string>
     <string name="framekit_motion_audio_select">%1$s 고르기</string>
+    <string name="framekit_motion_loudness_match">음량 맞추기</string>
+    <string name="framekit_motion_loudness_matched">음량을 맞췄어요.</string>
+    <string name="framekit_motion_loudness_unavailable">아직 소리 크기를 읽지 못했어요. 잠시 뒤 다시 해 보세요.</string>
+    <string name="framekit_motion_duck_music">음성 나올 때 음악 줄이기</string>
+    <string name="framekit_motion_duck_music_help">음성이나 녹음이 나오는 동안 배경 음악을 작게 해요. 미리보기와 저장한 파일에 모두 적용돼요.</string>
 </resources>

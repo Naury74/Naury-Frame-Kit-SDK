@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Ausblenden</string>
     <string name="framekit_motion_audio_help">Hinzugefügte Töne erscheinen unter dem Player. Tippe auf ein Stück, um es zu teilen, zu verschieben, zu kürzen oder einzublenden.</string>
     <string name="framekit_motion_audio_select">%1$s auswählen</string>
+    <string name="framekit_motion_loudness_match">Lautstärke angleichen</string>
+    <string name="framekit_motion_loudness_matched">Lautstärke angeglichen.</string>
+    <string name="framekit_motion_loudness_unavailable">Die Lautheit konnte noch nicht gelesen werden. Versuche es gleich noch einmal.</string>
+    <string name="framekit_motion_duck_music">Musik bei Sprache leiser</string>
+    <string name="framekit_motion_duck_music_help">Die Musik wird leiser, solange Sprache oder eine Aufnahme läuft – in der Vorschau und in der gespeicherten Datei.</string>
 </resources>

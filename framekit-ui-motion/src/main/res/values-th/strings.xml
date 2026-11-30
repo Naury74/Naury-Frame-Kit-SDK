@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">เฟดออก</string>
     <string name="framekit_motion_audio_help">เสียงที่เพิ่มจะแสดงใต้แถบเล่น แตะชิ้นเสียงเพื่อแยก ย้าย ตัด หรือเฟด</string>
     <string name="framekit_motion_audio_select">เลือก %1$s</string>
+    <string name="framekit_motion_loudness_match">ปรับระดับเสียงให้เท่ากัน</string>
+    <string name="framekit_motion_loudness_matched">ปรับระดับเสียงแล้ว</string>
+    <string name="framekit_motion_loudness_unavailable">ยังอ่านความดังของเสียงไม่ได้ ลองอีกครั้งในอีกสักครู่</string>
+    <string name="framekit_motion_duck_music">ลดเสียงเพลงเมื่อมีเสียงพูด</string>
+    <string name="framekit_motion_duck_music_help">ลดเสียงเพลงประกอบขณะมีเสียงพูดหรือเสียงบันทึก ทั้งในตัวอย่างและไฟล์ที่บันทึก</string>
 </resources>

@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Tắt dần</string>
     <string name="framekit_motion_audio_help">Âm thanh đã thêm hiển thị bên dưới thanh phát. Chạm vào một đoạn để tách, di chuyển, cắt hoặc làm mờ dần.</string>
     <string name="framekit_motion_audio_select">Chọn %1$s</string>
+    <string name="framekit_motion_loudness_match">Cân bằng âm lượng</string>
+    <string name="framekit_motion_loudness_matched">Đã cân bằng âm lượng.</string>
+    <string name="framekit_motion_loudness_unavailable">Chưa đọc được độ lớn âm thanh. Hãy thử lại sau giây lát.</string>
+    <string name="framekit_motion_duck_music">Giảm nhạc khi có giọng nói</string>
+    <string name="framekit_motion_duck_music_help">Nhạc nền nhỏ lại khi có giọng nói hoặc bản ghi âm, cả khi xem trước và trong tệp đã lưu.</string>
 </resources>

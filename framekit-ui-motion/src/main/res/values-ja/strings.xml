@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">フェードアウト</string>
     <string name="framekit_motion_audio_help">追加した音声はプレーヤーの下に表示されます。タップして分割・移動・カット・フェードができます。</string>
     <string name="framekit_motion_audio_select">%1$sを選択</string>
+    <string name="framekit_motion_loudness_match">音量をそろえる</string>
+    <string name="framekit_motion_loudness_matched">音量をそろえました。</string>
+    <string name="framekit_motion_loudness_unavailable">まだ音の大きさを読み取れていません。少し待ってからもう一度お試しください。</string>
+    <string name="framekit_motion_duck_music">声が流れるときに音楽を下げる</string>
+    <string name="framekit_motion_duck_music_help">声や録音が流れる間、BGMを小さくします。プレビューと保存したファイルの両方に反映されます。</string>
 </resources>

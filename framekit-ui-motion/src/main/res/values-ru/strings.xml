@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Затухание</string>
     <string name="framekit_motion_audio_help">Добавленные звуки показаны под проигрывателем. Нажмите на фрагмент, чтобы разделить, переместить, обрезать или задать затухание.</string>
     <string name="framekit_motion_audio_select">Выбрать: %1$s</string>
+    <string name="framekit_motion_loudness_match">Выровнять громкость</string>
+    <string name="framekit_motion_loudness_matched">Громкость выровнена.</string>
+    <string name="framekit_motion_loudness_unavailable">Пока не удалось определить громкость. Повторите чуть позже.</string>
+    <string name="framekit_motion_duck_music">Тише музыка под голос</string>
+    <string name="framekit_motion_duck_music_help">Музыка становится тише, пока звучит голос или запись, — в предпросмотре и в сохранённом файле.</string>
 </resources>

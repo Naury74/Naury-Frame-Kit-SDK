@@ -164,6 +164,7 @@ class MotionEditorViewModelTest {
         assertThat(ready(viewModel).displayed.audio.count { it.role == AudioRole.MUSIC }).isEqualTo(2)
         viewModel.undo()
         viewModel.commit { it.copy(cameraMotion = CameraMotion.ZOOM_OUT, loop = LoopMode.BOOMERANG) }
+        viewModel.setDuckMusic(true)
         val audio = ready(viewModel).displayed.audio
         assertThat(audio.map { it.role }).containsExactly(AudioRole.MUSIC, AudioRole.VOICE)
         assertThat(audio.first { it.role == AudioRole.MUSIC }.volume).isWithin(1e-9).of(0.5)
@@ -173,6 +174,7 @@ class MotionEditorViewModelTest {
         val project = ready(restored).displayed
         assertThat(project.cameraMotion).isEqualTo(CameraMotion.ZOOM_OUT)
         assertThat(project.loop).isEqualTo(LoopMode.BOOMERANG)
+        assertThat(project.duckMusic).isTrue()
         assertThat(project.audio.map { it.role }).containsExactly(AudioRole.MUSIC, AudioRole.VOICE)
         assertThat(project.audio.first { it.role == AudioRole.MUSIC }.volume).isWithin(1e-9).of(0.5)
         assertThat(restored.uriOf(project.audio.first { it.role == AudioRole.VOICE }.sourceId)?.path).isEqualTo(voice.absolutePath)

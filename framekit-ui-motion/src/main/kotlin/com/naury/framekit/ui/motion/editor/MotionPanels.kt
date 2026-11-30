@@ -44,6 +44,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.naury.kinetica.ui.KSwitch
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KIconButton
 import com.naury.kinetica.ui.KLabeledIconButton
@@ -266,6 +270,8 @@ internal fun AudioPanel(state: MotionEditorUiState.Ready, viewModel: MotionEdito
                     onRecord = if (role == AudioRole.VOICE && canRecord) ({ recording = true }) else null,
                 )
             }
+            SwitchRow(stringResource(R.string.framekit_motion_duck_music), state.displayed.duckMusic, viewModel::setDuckMusic)
+            Help(stringResource(R.string.framekit_motion_duck_music_help))
         }
     }
     if (recording) {
@@ -279,7 +285,7 @@ internal fun AudioPanel(state: MotionEditorUiState.Ready, viewModel: MotionEdito
     }
 }
 
-/** 고른 소리 조각: 나누기·반복·삭제와 볼륨·페이드. */
+/** 고른 소리 조각: 나누기·음량 맞추기·반복·삭제와 볼륨·페이드. */
 @Composable
 private fun SelectedAudioControls(audio: MotionAudio, viewModel: MotionEditorViewModel) {
     val colors = FrameKitTheme.colors
@@ -291,6 +297,7 @@ private fun SelectedAudioControls(audio: MotionAudio, viewModel: MotionEditorVie
             modifier = Modifier.padding(start = 12.dp).weight(1f),
         )
         SmallAction(painterResource(UiR.drawable.framekit_ic_trim), stringResource(R.string.framekit_motion_audio_split), colors.foreground, viewModel::splitSelectedAudio)
+        SmallAction(painterResource(R.drawable.framekit_ic_loudness), stringResource(R.string.framekit_motion_loudness_match), colors.foreground, viewModel::matchSelectedAudioLoudness)
         SmallAction(rememberVectorPainter(Icons.Filled.Refresh), stringResource(UiR.string.framekit_track_loop), if (audio.loop) colors.accent else colors.foregroundMuted) { viewModel.setSelectedAudioLoop(!audio.loop) }
         SmallAction(rememberVectorPainter(Icons.Filled.Delete), stringResource(UiR.string.framekit_track_remove), colors.foreground, viewModel::deleteSelectedAudio)
         SmallAction(rememberVectorPainter(Icons.Filled.Close), stringResource(UiR.string.framekit_action_close), colors.foregroundMuted) { viewModel.selectAudio(null) }
@@ -535,6 +542,24 @@ private fun SizeOption(size: MotionSize, format: MotionFormat, selected: Boolean
             style = MaterialTheme.typography.labelLarge,
         )
         Text(stringResource(R.string.framekit_motion_size_px, size.longEdge(format)), color = colors.foregroundMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = FrameKitTheme.colors
+    // 줄 전체를 하나의 스위치로 묶어 라벨을 눌러도 바뀌고 화면 읽기 프로그램도 라벨과 상태를 함께 읽는다.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = colors.foreground, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        // 줄이 이미 스위치 역할을 하므로 안쪽 스위치는 화면 읽기 프로그램에 따로 드러내지 않는다.
+        KSwitch(checked = checked, onCheckedChange = onChange, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 

@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Fundido de salida</string>
     <string name="framekit_motion_audio_help">Los sonidos añadidos aparecen bajo el reproductor. Toca un fragmento para dividirlo, moverlo, recortarlo o añadir fundidos.</string>
     <string name="framekit_motion_audio_select">Seleccionar %1$s</string>
+    <string name="framekit_motion_loudness_match">Igualar volumen</string>
+    <string name="framekit_motion_loudness_matched">Volumen igualado.</string>
+    <string name="framekit_motion_loudness_unavailable">Aún no se pudo leer el volumen. Inténtalo de nuevo en un momento.</string>
+    <string name="framekit_motion_duck_music">Bajar la música con voz</string>
+    <string name="framekit_motion_duck_music_help">La música baja mientras suena una voz o grabación, en la vista previa y en el archivo guardado.</string>
 </resources>

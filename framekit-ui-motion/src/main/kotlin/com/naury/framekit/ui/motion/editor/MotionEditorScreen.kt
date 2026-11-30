@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -147,13 +148,18 @@ private fun ReadyContent(state: MotionEditorUiState.Ready, viewModel: MotionEdit
                 MotionNotice.FRAMES_TRIMMED -> R.string.framekit_motion_notice_frames_trimmed
                 MotionNotice.AUDIO_FAILED -> R.string.framekit_motion_notice_audio_failed
                 MotionNotice.RESTORED -> R.string.framekit_motion_notice_restored
+                MotionNotice.LOUDNESS_MATCHED -> R.string.framekit_motion_loudness_matched
+                MotionNotice.LOUDNESS_UNAVAILABLE -> R.string.framekit_motion_loudness_unavailable
             },
         )
     }
+    val undoLabel = stringResource(UiR.string.framekit_action_undo)
     LaunchedEffect(state.notice) {
         if (noticeText != null) {
-            snackbar.showSnackbar(noticeText)
+            val offerUndo = state.notice == MotionNotice.LOUDNESS_MATCHED
             viewModel.dismissNotice()
+            val result = snackbar.showSnackbar(noticeText, actionLabel = if (offerUndo) undoLabel else null)
+            if (offerUndo && result == SnackbarResult.ActionPerformed) viewModel.undo()
         }
     }
     val topBar = @Composable {

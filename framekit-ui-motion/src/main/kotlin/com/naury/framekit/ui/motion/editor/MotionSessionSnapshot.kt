@@ -42,6 +42,7 @@ internal data class MotionSessionSnapshot(
     val overlays: List<OverlayItem>,
     val audio: List<AudioItem>,
     val grainSeed: Long,
+    val duckMusic: Boolean = false,
 ) {
     @Serializable
     data class OverlayItem(val overlay: OverlaySnapshot, val animation: String)
@@ -87,6 +88,7 @@ internal data class MotionSessionSnapshot(
             )
         },
         grainSeed = grainSeed,
+        duckMusic = duckMusic,
     )
 
     fun encode(): String = JSON.encodeToString(serializer(), this)
@@ -122,6 +124,7 @@ internal data class MotionSessionSnapshot(
                     )
                 },
                 grainSeed = project.grainSeed,
+                duckMusic = project.duckMusic,
             )
             return ids to snapshot
         }

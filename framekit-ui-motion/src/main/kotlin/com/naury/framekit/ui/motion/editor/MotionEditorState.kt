@@ -66,4 +66,10 @@ internal enum class MotionNotice {
 
     /** 프로세스가 끝났다가 돌아와 이전 편집을 이어 왔다. */
     RESTORED,
+
+    /** 고른 소리 조각의 음량을 맞췄다. 되돌리기를 함께 제안한다. */
+    LOUDNESS_MATCHED,
+
+    /** 파형을 아직 읽지 못했거나 소리가 거의 없어 음량을 잴 수 없다. */
+    LOUDNESS_UNAVAILABLE,
 }

@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Fade out</string>
     <string name="framekit_motion_audio_help">Os sons adicionados aparecem abaixo do player. Toque em um trecho para dividir, mover, cortar ou aplicar fade.</string>
     <string name="framekit_motion_audio_select">Selecionar %1$s</string>
+    <string name="framekit_motion_loudness_match">Igualar volume</string>
+    <string name="framekit_motion_loudness_matched">Volume igualado.</string>
+    <string name="framekit_motion_loudness_unavailable">Ainda não foi possível ler o volume. Tente de novo em instantes.</string>
+    <string name="framekit_motion_duck_music">Abaixar a música com voz</string>
+    <string name="framekit_motion_duck_music_help">A música fica mais baixa enquanto toca uma voz ou gravação, na prévia e no arquivo salvo.</string>
 </resources>

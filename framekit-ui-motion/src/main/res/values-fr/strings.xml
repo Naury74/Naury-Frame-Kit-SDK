@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Fondu de sortie</string>
     <string name="framekit_motion_audio_help">Les sons ajoutés apparaissent sous le lecteur. Touchez un morceau pour le diviser, le déplacer, le couper ou ajouter un fondu.</string>
     <string name="framekit_motion_audio_select">Sélectionner %1$s</string>
+    <string name="framekit_motion_loudness_match">Égaliser le volume</string>
+    <string name="framekit_motion_loudness_matched">Volume égalisé.</string>
+    <string name="framekit_motion_loudness_unavailable">Impossible de lire le niveau sonore pour l\'instant. Réessayez dans un instant.</string>
+    <string name="framekit_motion_duck_music">Baisser la musique sous la voix</string>
+    <string name="framekit_motion_duck_music_help">La musique baisse pendant qu\'une voix ou un enregistrement joue, dans l\'aperçu et le fichier enregistré.</string>
 </resources>

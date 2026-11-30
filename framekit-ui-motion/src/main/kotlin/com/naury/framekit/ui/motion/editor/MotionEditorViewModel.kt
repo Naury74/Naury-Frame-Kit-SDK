@@ -1,6 +1,7 @@
 package com.naury.framekit.ui.motion.editor
 
 import com.naury.framekit.video.audio.Waveform
+import com.naury.framekit.core.audio.AudioLoudness
 import com.naury.framekit.core.video.AudioEditing
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -347,7 +348,7 @@ internal class MotionEditorViewModel(
                 val position = (playStartPosition + SystemClock.elapsedRealtime() - playStartedAt) % duration
                 val started = SystemClock.elapsedRealtime()
                 updateReady { it.copy(positionMs = position) }
-                audioPlayer?.sync(current.displayed.audio, position, duration, playing = true)
+                audioPlayer?.sync(current.displayed.audio, position, duration, playing = true, duckMusic = current.displayed.duckMusic)
                 renderNow(current.displayed, position, animate = true)
                 delay((FRAME_MS - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(1))
             }
@@ -719,6 +720,19 @@ internal class MotionEditorViewModel(
         commit { project -> project.copy(audio = project.audio.flatMap { if (it.id == audio.id) pieces else listOf(it) }) }
         updateReady { it.copy(selectedAudioId = pieces.last().id) }
     }
+
+    /** 고른 조각을 [AudioLoudness.TARGET_DB]에 맞춘다(실행 취소 한 단계). 파형을 아직 읽지 못했으면 알리기만 한다. */
+    fun matchSelectedAudioLoudness() {
+        val ready = ready() ?: return
+        val audio = ready.displayed.audio.firstOrNull { it.id == ready.selectedAudioId } ?: return
+        val match = _waveforms.value[audio.sourceId]?.let { AudioLoudness.match(audio.toAudioClip(), it.levels(), durationUs(ready.displayed)) }
+            ?: return updateReady { it.copy(notice = MotionNotice.LOUDNESS_UNAVAILABLE) }
+        updateSelected(drag = false) { it.copy(volume = match.volume) }
+        updateReady { it.copy(notice = MotionNotice.LOUDNESS_MATCHED) }
+    }
+
+    /** 음성이 나오는 동안 배경 음악을 줄일지(실행 취소 한 단계). */
+    fun setDuckMusic(enabled: Boolean) = commit { it.copy(duckMusic = enabled) }
 
     fun deleteSelectedAudio() {
         val id = ready()?.selectedAudioId ?: return

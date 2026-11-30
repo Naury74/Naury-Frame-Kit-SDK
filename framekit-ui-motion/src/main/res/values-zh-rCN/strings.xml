@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">淡出</string>
     <string name="framekit_motion_audio_help">添加的声音会显示在播放条下方，点按片段即可分割、移动、裁剪或淡入淡出。</string>
     <string name="framekit_motion_audio_select">选择%1$s</string>
+    <string name="framekit_motion_loudness_match">统一音量</string>
+    <string name="framekit_motion_loudness_matched">已统一音量。</string>
+    <string name="framekit_motion_loudness_unavailable">尚未读取到响度，请稍后再试。</string>
+    <string name="framekit_motion_duck_music">人声出现时降低音乐</string>
+    <string name="framekit_motion_duck_music_help">播放人声或录音时调低背景音乐，预览和保存的文件都会生效。</string>
 </resources>

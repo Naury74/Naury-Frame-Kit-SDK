@@ -67,4 +67,9 @@
     <string name="framekit_motion_audio_fade_out">Fade out</string>
     <string name="framekit_motion_audio_help">Suara yang ditambahkan muncul di bawah pemutar. Ketuk potongan untuk memisahkan, memindahkan, memangkas, atau memberi fade.</string>
     <string name="framekit_motion_audio_select">Pilih %1$s</string>
+    <string name="framekit_motion_loudness_match">Samakan volume</string>
+    <string name="framekit_motion_loudness_matched">Volume disamakan.</string>
+    <string name="framekit_motion_loudness_unavailable">Belum bisa membaca kerasnya suara. Coba lagi sebentar lagi.</string>
+    <string name="framekit_motion_duck_music">Kecilkan musik saat ada suara</string>
+    <string name="framekit_motion_duck_music_help">Musik dikecilkan saat suara atau rekaman diputar, di pratinjau dan file yang disimpan.</string>
 </resources>
