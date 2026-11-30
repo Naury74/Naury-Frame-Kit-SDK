@@ -103,6 +103,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     @Published private(set) var notice: String?
     /// 화면이 준비되면 보일 알림.
     private var pendingNotice: String?
+    /// 영상 몇 개를 붙이지 못했을 때, 붙인 뒤 보일 알림.
+    private var pendingAddNotice: String?
+    /// 자동 보정을 계산하는 중이다.
+    private var autoRunning = false
     @Published var busy = false
     @Published private(set) var thumbnailer: VideoThumbnailer?
     /// 자르기·회전 도구에서 보여 줄 클립 프레임(똑바로 선 원본).
@@ -315,17 +319,24 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
                         source.close()
                         throw EditorError.logged(.invalidSource, "shorter than minimum clip")
                     }
+                    guard startGeometry(source.uprightSize) != nil else {
+                        source.close()
+                        throw EditorError.logged(.sourceTooSmall, "source smaller than the minimum crop")
+                    }
                     opened.append(source)
                 } catch {
                     failure = (error as? EditorError) ?? .logged(.unknown, "open video: \(error)")
                     if !append { break }
                 }
             }
+            // 최소 자르기 크기보다 작은 영상은 그 이유를 알린다.
+            let failureKey = failure?.code == .sourceTooSmall ? "video_too_small" : "add_failed"
             if let failure, !append || opened.isEmpty {
                 opened.forEach { $0.close() }
-                if append { busy = false; showNotice("add_failed") } else { phase = .failed(failure) }
+                if append { busy = false; showNotice(failureKey) } else { phase = .failed(failure) }
                 return
             }
+            if failure != nil { pendingAddNotice = failureKey }
             var edit = existing ?? VideoEdit(clips: [])
             var used = edit.duration
             var skipped = false
@@ -333,8 +344,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
                 let remaining = maxTimeline - used
                 guard edit.clips.count < limit, remaining >= minClip else { skipped = true; source.close(); continue }
                 let end = min(source.duration, remaining)
-                edit.clips.append(VideoClipState(id: "clip-\(UUID().uuidString.prefix(8))", source: baseIndex + offset,
-                                                 sourceRange: TimeRangeUs(start: 0, end: end)))
+                var clip = VideoClipState(id: "clip-\(UUID().uuidString.prefix(8))", source: baseIndex + offset,
+                                          sourceRange: TimeRangeUs(start: 0, end: end))
+                clip.effects.geometry = startGeometry(source.uprightSize) ?? GeometryState()
+                edit.clips.append(clip)
                 used += end
             }
             sources += opened
@@ -342,7 +355,12 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             if append {
                 busy = false
                 history.commit(edit)
-                if skipped { showNotice(edit.clips.count >= limit ? "clip_limit" : "timeline_full") }
+                if skipped {
+                    showNotice(edit.clips.count >= limit ? "clip_limit" : "timeline_full")
+                } else if let key = pendingAddNotice {
+                    showNotice(key)
+                }
+                pendingAddNotice = nil
             } else {
                 if let config = request.config.watermark, config.applyOnOpen, config.spec.isValid { edit.watermark = config.spec }
                 history = VideoHistory(edit)
@@ -388,6 +406,16 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             audioSources = audio
             thumbnailer = VideoThumbnailer(sources: sources)
             audioSources.indices.forEach(loadWave)
+            // 지금 자르기 제약에 맞지 않는 클립이 있으면 이어 열지 않는다.
+            let fits = state.current.clips.allSatisfy { clip in
+                opened.indices.contains(clip.source) && meetsCropConstraints(clip.effects.geometry, opened[clip.source].uprightSize)
+            }
+            guard fits else {
+                opened.forEach { $0.close() }
+                audio.forEach { $0.close() }
+                restoreFailed()
+                return
+            }
             var current = state.current, baseline = state.baseline
             current.pruneTransitions()
             baseline.pruneTransitions()
@@ -517,7 +545,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         if tool.isDraft || tool == .sticker || tool == .frame { pause() }
         activeTool = tool
         if tool.isDraft { working = history.current } else { toolEntry = history.current }
-        if tool == .crop { cropAspect = .free }
+        if tool == .crop { cropAspect = entryAspect(currentGeometry) }
         if tool == .filter { makeFilterThumbnails() }
         if tool.isGeometry { loadCropFrame() }
         clearSelection()
@@ -736,14 +764,22 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             let end = min(sources[clip.source].duration, Micros(Double(maxTimeline - (duration - clip.outputDuration)) * clip.speed))
             changeSelectedClip { $0.sourceRange = TimeRangeUs(start: 0, end: end) }
         case .crop:
-            cropAspect = .free
+            // 자유 비율을 허용하지 않으면 첫 비율로 되돌린다.
+            let aspect = cropConfig.allowsFree ? CropAspect.free : (cropConfig.aspects.first ?? .free)
+            cropAspect = aspect
             let size = selectedSource?.uprightSize.kotlin
             changeSelectedClip { clip in
                 guard let size else { return }
                 clip.effects.geometry = GeometryState(GeometryOperations.shared.withAspect(sourceSize: size, geometry: clip.effects.geometry.kotlin,
-                                                                                            aspect: CropAspect.free.kotlin))
+                                                                                            aspect: aspect.kotlin))
             }
-        case .rotate: changeSelectedClip { $0.effects.geometry = GeometryState() }
+        case .rotate:
+            let size = selectedSource?.uprightSize.kotlin
+            let aspect = cropConfig.allowsFree ? nil : cropConfig.aspects.first
+            changeSelectedClip { clip in
+                guard let size, let aspect else { clip.effects.geometry = GeometryState(); return }
+                clip.effects.geometry = GeometryState(GeometryOperations.shared.withAspect(sourceSize: size, geometry: GeometryState().kotlin, aspect: aspect.kotlin))
+            }
         case .speed: changeSelectedClip { $0.speed = 1 }
         case .adjust: changeSelectedClip { $0.effects.adjustments = [:] }
         case .filter: changeSelectedClip { $0.effects.filterId = "original"; $0.effects.filterIntensity = 0 }
@@ -896,6 +932,8 @@ extension VideoEditorModel {
     private var uprightKotlin: PixelSize? { selectedSource?.uprightSize.kotlin }
 
     func setAspect(_ aspect: CropAspect) {
+        // 자유 비율이 없으면 직접 입력도 없으므로 목록 밖 비율은 받지 않는다.
+        guard cropConfig.allowsFree || cropConfig.aspects.contains(aspect) else { return }
         cropAspect = aspect
         guard let size = uprightKotlin else { return }
         changeSelectedClip { clip in
@@ -905,12 +943,17 @@ extension VideoEditorModel {
     }
 
     func rotate(clockwise: Bool) {
-        guard let size = uprightKotlin else { return }
-        let aspect = cropAspect
+        guard let size = uprightKotlin, let upright = selectedSource?.uprightSize else { return }
+        // 자르기 도구의 고정 비율, 또는 자유 비율을 허용하지 않을 때 돌리기 전 비율을 유지한다.
+        var keep: CropAspect?
+        if activeTool == .crop, case .fixed = cropAspect { keep = cropAspect }
+        if keep == nil, !cropConfig.allowsFree {
+            keep = activeTool == .crop ? cropAspect : (cropConfig.aspects.first { matches($0, currentGeometry, upright) } ?? cropConfig.aspects.first)
+        }
         changeSelectedClip { clip in
             let ops = GeometryOperations.shared
             var g = clockwise ? ops.rotateClockwise(geometry: clip.effects.geometry.kotlin) : ops.rotateCounterClockwise(geometry: clip.effects.geometry.kotlin)
-            if case .fixed = aspect { g = ops.withAspect(sourceSize: size, geometry: g, aspect: aspect.kotlin) }
+            if let keep { g = ops.withAspect(sourceSize: size, geometry: g, aspect: keep.kotlin) }
             clip.effects.geometry = GeometryState(g)
         }
     }
@@ -927,8 +970,14 @@ extension VideoEditorModel {
         guard let size = uprightKotlin else { return }
         let start = straightenStart ?? currentGeometry
         straightenStart = start
+        let minW = Double(cropConfig.minWidthPx), minH = Double(cropConfig.minHeightPx)
         changeSelectedClip { clip in
-            clip.effects.geometry = GeometryState(GeometryOperations.shared.withStraighten(sourceSize: size, start: start.kotlin, degrees: degrees))
+            let next = GeometryOperations.shared.withStraighten(sourceSize: size, start: start.kotlin, degrees: degrees)
+            // 기울이면 자르기가 줄어든다. 최소 크기보다 작아지는 각도에서는 멈춘다.
+            let frame = GeometryFrame(sourceSize: size, geometry: next)
+            if CropBoundsCalculator.shared.meetsSize(frame: frame, crop: next.crop, minWidthPx: minW, minHeightPx: minH) {
+                clip.effects.geometry = GeometryState(next)
+            }
         }
     }
 
@@ -965,13 +1014,82 @@ extension VideoEditorModel {
         let math = GeometryMath(source: source.uprightSize, geometry: currentGeometry)
         let pixelAspect: KotlinDouble? = cropAspect == .free ? nil
             : KotlinDouble(double: CropBoundsCalculator.shared.resolvePixelAspect(frame: math.frame, aspect: cropAspect.kotlin))
-        let rect = CropHandleDrag.shared.drag(frame: math.frame, start: start.rect.kotlin, handle: start.handle, dx: dx, dy: dy, pixelAspect: pixelAspect)
+        let rect = CropHandleDrag.shared.drag(frame: math.frame, start: start.rect.kotlin, handle: start.handle, dx: dx, dy: dy, pixelAspect: pixelAspect,
+                                              minWidthPx: Double(cropConfig.minWidthPx), minHeightPx: Double(cropConfig.minHeightPx))
         changeSelectedClip { $0.effects.geometry.crop = NRect(rect) }
     }
 
     func endCropDrag() {
         cropDragStart = nil
         draggingCrop = false
+    }
+
+    // MARK: 자르기 제약
+
+    private var cropConfig: CropConfig { request.config.crop }
+
+    /// 비율이 [aspect]와 같은지. 자유 비율은 늘 맞는다.
+    private func matches(_ aspect: CropAspect, _ geometry: GeometryState, _ upright: PixelSizeValue) -> Bool {
+        if aspect == .free { return true }
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: geometry.kotlin)
+        let target = CropBoundsCalculator.shared.resolvePixelAspect(frame: frame, aspect: aspect.kotlin)
+        return abs(frame.pixelAspect(crop: geometry.crop.kotlin) / target - 1) < 1e-3
+    }
+
+    /// 새 클립의 처음 기하. 자유 비율이 없고 원본 비율이 맞지 않으면 첫 비율의 가장 큰 가운데 자르기다. 최소 크기를 채우지 못하면 `nil`.
+    func startGeometry(_ upright: PixelSizeValue) -> GeometryState? {
+        let config = cropConfig
+        let start: CropAspect? = config.allowsFree || config.aspects.contains(where: { matches($0, GeometryState(), upright) }) ? nil : config.aspects.first
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: GeometryState().kotlin)
+        guard CropBoundsCalculator.shared.canFit(frame: frame, aspect: (start ?? .free).kotlin,
+                                                  minWidthPx: Double(config.minWidthPx), minHeightPx: Double(config.minHeightPx)) else { return nil }
+        guard let start else { return GeometryState() }
+        return GeometryState(GeometryOperations.shared.withAspect(sourceSize: upright.kotlin, geometry: GeometryState().kotlin, aspect: start.kotlin))
+    }
+
+    func meetsCropConstraints(_ geometry: GeometryState, _ upright: PixelSizeValue) -> Bool {
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: geometry.kotlin)
+        return (cropConfig.allowsFree || cropConfig.aspects.contains { matches($0, geometry, upright) })
+            && CropBoundsCalculator.shared.meetsSize(frame: frame, crop: geometry.crop.kotlin,
+                                                     minWidthPx: Double(cropConfig.minWidthPx), minHeightPx: Double(cropConfig.minHeightPx))
+    }
+
+    /// 자르기 도구를 열 때 고를 비율.
+    private func entryAspect(_ geometry: GeometryState) -> CropAspect {
+        if cropConfig.allowsFree { return .free }
+        guard let upright = selectedSource?.uprightSize else { return cropConfig.aspects.first ?? .free }
+        return cropConfig.aspects.first { matches($0, geometry, upright) } ?? cropConfig.aspects.first ?? .free
+    }
+
+    var cropAspectOptions: [CropAspect] { cropConfig.aspects }
+    var allowsCustomAspect: Bool { cropConfig.allowsFree }
+    var cropMinimumSize: (width: Int, height: Int)? { cropConfig.hasMinimumSize ? (cropConfig.minWidthPx, cropConfig.minHeightPx) : nil }
+
+    // MARK: 자동 보정
+
+    var supportsAutoAdjust: Bool { true }
+
+    /// 선택한 클립의 재생 위치 프레임(위치가 클립 밖이면 첫 프레임)을 자르기·회전대로 그려, 밝기 분포로 노출·대비·밝은/어두운 영역·채도·
+    /// 색온도·색조를 정해 실행 취소 한 단계로 넣는다. 다른 보정 값은 그대로 둔다.
+    func autoAdjust() {
+        guard activeTool == .adjust, working == nil, export == nil, !autoRunning, let clip = selectedClip, let source = selectedSource else { return }
+        let found = displayed.locate(position)
+        let time = found?.index == selectedIndex ? found?.sourceTime ?? clip.sourceRange.start : clip.sourceRange.start
+        let upright = source.uprightSize
+        let plain = { var e = PhotoEdit(grainSeed: 0); e.geometry = clip.effects.geometry; return e }()
+        let base = { var e = PhotoEdit(grainSeed: 0); e.adjustments = clip.effects.adjustments; return e }()
+        let before = history.current
+        autoRunning = true
+        Task {
+            defer { autoRunning = false }
+            guard let frame = await source.frame(at: time, maxSide: CGFloat(EditorModel.autoSamplePx * 2)) else { return }
+            let values = await Task.detached(priority: .userInitiated) {
+                EditorModel.autoValues(preview: frame, upright: upright, plain: plain, base: base)
+            }.value
+            // 계산하는 사이 도구를 닫거나 다른 편집을 했으면 넣지 않는다.
+            guard let values, activeTool == .adjust, working == nil, history.current == before, values != clip.effects.adjustments else { return }
+            changeSelectedClip { $0.effects.adjustments = values }
+        }
     }
 
     /// 자르기 화면에 쓸 지금 위치의 클립 프레임.

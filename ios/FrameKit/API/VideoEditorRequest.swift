@@ -63,6 +63,10 @@ public struct VideoEditorConfig: Sendable, Hashable {
     public var saveOptions: VideoSaveOptions?
     /// 프레임 도구로 사진을 저장할 수 있는 수, 0...20. 0이면 사진 저장이 숨는다.
     public var maxFrameGrabs: Int
+    /// 자르기 비율·원 안내선·최소 크기 제약. 클립마다 따로 지키며, 최소 크기는 각 클립의 자른 영역(원본 px)이다.
+    /// 처음 영상이 최소 크기를 채우지 못하면 `sourceTooSmall`로 끝나고, 나중에 붙이는 영상은 붙이지 않고 알린다.
+    /// `export.maxShortSide`가 최소 너비·높이 중 큰 값보다 작으면 검증에 실패한다.
+    public var crop: CropConfig
 
     public static let maxClips = 20
     public static let maxFrameGrabsLimit = 20
@@ -77,6 +81,14 @@ public struct VideoEditorConfig: Sendable, Hashable {
     public init(enabledTools: [VideoTool] = VideoTool.defaults, allowUndo: Bool = true, allowRedo: Bool = true,
                 minClipDuration: TimeInterval = 1, maxTimelineDuration: TimeInterval = 600, maxClipCount: Int = 10,
                 watermark: WatermarkConfig? = nil, saveOptions: VideoSaveOptions? = nil, maxFrameGrabs: Int = 10) {
+        self.init(enabledTools: enabledTools, allowUndo: allowUndo, allowRedo: allowRedo, minClipDuration: minClipDuration,
+                  maxTimelineDuration: maxTimelineDuration, maxClipCount: maxClipCount, watermark: watermark, saveOptions: saveOptions,
+                  maxFrameGrabs: maxFrameGrabs, crop: CropConfig())
+    }
+
+    public init(enabledTools: [VideoTool] = VideoTool.defaults, allowUndo: Bool = true, allowRedo: Bool = true,
+                minClipDuration: TimeInterval = 1, maxTimelineDuration: TimeInterval = 600, maxClipCount: Int = 10,
+                watermark: WatermarkConfig? = nil, saveOptions: VideoSaveOptions? = nil, maxFrameGrabs: Int = 10, crop: CropConfig = CropConfig()) {
         self.enabledTools = enabledTools
         self.allowUndo = allowUndo
         self.allowRedo = allowRedo
@@ -86,6 +98,7 @@ public struct VideoEditorConfig: Sendable, Hashable {
         self.watermark = watermark
         self.saveOptions = saveOptions
         self.maxFrameGrabs = maxFrameGrabs
+        self.crop = crop
     }
 }
 
@@ -188,6 +201,11 @@ public struct VideoEditorRequest: Sendable, Hashable {
             if options.qualities.isEmpty { issues.append(.init(path: "config.saveOptions.qualities", reason: .invalidValue)) }
         }
         if !(144...2160).contains(export.maxShortSide) { issues.append(.init(path: "export.maxShortSide", reason: .outOfRange)) }
+        issues += config.crop.issues(path: "config.crop")
+        // 저장할 때 짧은 변 상한으로 줄이면 최소 자르기 크기를 지킬 수 없다.
+        if config.crop.hasMinimumSize && export.maxShortSide < max(config.crop.minWidthPx, config.crop.minHeightPx) {
+            issues.append(.init(path: "config.crop.minWidthPx", reason: .requiresOther))
+        }
         if !(1...60).contains(export.maxFrameRate) { issues.append(.init(path: "export.maxFrameRate", reason: .outOfRange)) }
         if let bitrate = export.maxVideoBitrate, bitrate < VideoBitrateMath.minVideoBitrate {
             issues.append(.init(path: "export.maxVideoBitrate", reason: .outOfRange))

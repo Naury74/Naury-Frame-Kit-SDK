@@ -111,12 +111,15 @@ struct VideoResolutionChoice: Hashable {
 }
 
 extension VideoEditorModel {
-    /// 같은 결과 크기가 되는 선택지는 하나만 남긴다. 호스트 `maxShortSide`보다 큰 값은 뺀다.
+    /// 같은 결과 크기가 되는 선택지는 하나만 남긴다. 호스트 `maxShortSide`보다 큰 값과 최소 자르기 크기보다 작아지는 값은 뺀다.
     var resolutionChoices: [VideoResolutionChoice] {
         let host = request.export.maxShortSide
         var result: [VideoResolutionChoice] = []
+        let crop = request.config.crop
         for side in (request.config.saveOptions?.resolutions ?? []).sorted() where side <= host {
             let size = VideoCompositionBuilder.canvasSize(history.current, sources: sources, maxShortSide: side)
+            // 호스트 기본 해상도가 아니면서 최소 자르기 크기보다 작게 줄이는 선택지는 뺀다.
+            if side != host && (Int(size.width) < crop.minWidthPx || Int(size.height) < crop.minHeightPx) { continue }
             if !result.contains(where: { $0.size == size }) { result.append(VideoResolutionChoice(shortSide: side, size: size)) }
         }
         if result.isEmpty {

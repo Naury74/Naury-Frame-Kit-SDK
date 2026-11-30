@@ -31,7 +31,9 @@ struct VideoEditorRoot: View {
             case .failed(let error):
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle").font(.system(size: 36)).foregroundStyle(theme.error)
-                    Text(Strings(localeIdentifier: ui.localeIdentifier)(errorKey(error.code))).multilineTextAlignment(.center).padding(.horizontal, 32)
+                    // 공통 문구는 사진 기준이므로 최소 크기 실패는 영상 문구로 보인다.
+                    Text(Strings(localeIdentifier: ui.localeIdentifier)(error.code == .sourceTooSmall ? "video_too_small" : errorKey(error.code)))
+                        .multilineTextAlignment(.center).padding(.horizontal, 32)
                         .foregroundStyle(theme.foreground)
                     EditorButton(title: Strings(localeIdentifier: ui.localeIdentifier)("action_close"), kind: .tonal) { model.finish(.failure(error)) }
                 }
@@ -512,6 +514,7 @@ struct VideoCropCanvas: View {
                     }
                     CropFrameShape(outer: CGRect(x: -2000, y: -2000, width: 6000, height: 6000), inner: cropRect)
                         .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+                    if model.activeTool == .crop && model.request.config.crop.circleGuide { circleGuide(cropRect) }
                     Path(cropRect).stroke(Color.white, lineWidth: 1).allowsHitTesting(false)
                     if model.activeTool == .crop {
                         ForEach(0..<4, id: \.self) { i in
@@ -546,7 +549,20 @@ struct VideoCropCanvas: View {
         }
     }
 
-    private struct RenderKey: Hashable {
+    // 자르기 틀에 내접하는 원 안내선. 원 밖은 호스트가 원으로 오릴 때 잘리는 곳이다. 결과는 사각형 그대로다.
+    private func circleGuide(_ r: CGRect) -> some View {
+        let side = min(r.width, r.height)
+        let circle = CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side)
+        return Canvas { context, _ in
+            var outside = Path(r)
+            outside.addEllipse(in: circle)
+            context.fill(outside, with: .color(.black.opacity(0.45)), style: FillStyle(eoFill: true))
+            context.stroke(Path(ellipseIn: circle), with: .color(.white), lineWidth: 1.5)
+        }
+        .allowsHitTesting(false)
+    }
+
+        private struct RenderKey: Hashable {
         let frame: ObjectIdentifier?
         let geometry: GeometryState
         let width: Int
