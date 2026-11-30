@@ -1159,7 +1159,7 @@ class ImageEditorViewModelTest {
     fun `pages can be reordered removed and combined into one pdf`() {
         val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
         val viewModel = viewModel(inputs, export = ImageExportConfig(format = ImageFormat.PDF))
-        viewModel.moveCurrentPage(1)
+        viewModel.movePage(viewModel.pageIds[0], 1)
         assertThat(ready(viewModel).pageIndex).isEqualTo(1)
 
         viewModel.save()
@@ -1170,6 +1170,22 @@ class ImageEditorViewModelTest {
         assertThat(result.output.mimeType).isEqualTo("application/pdf")
         // 순서를 바꿔 세로 사진(120×240)이 첫 쪽이므로 A4 세로다.
         assertThat(result.output.height).isGreaterThan(result.output.width)
+    }
+
+    @Test
+    fun `moving another page keeps the open page selected`() {
+        val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
+        val viewModel = viewModel(inputs)
+        val first = viewModel.pageIds[0]
+        val second = viewModel.pageIds[1]
+
+        viewModel.movePage(second, 0)
+
+        assertThat(viewModel.pageIds).containsExactly(second, first).inOrder()
+        assertThat(ready(viewModel).pageIndex).isEqualTo(1)
+        viewModel.movePage(second, 5)
+        viewModel.movePage("missing", 1)
+        assertThat(viewModel.pageIds).containsExactly(second, first).inOrder()
     }
 
     @Test

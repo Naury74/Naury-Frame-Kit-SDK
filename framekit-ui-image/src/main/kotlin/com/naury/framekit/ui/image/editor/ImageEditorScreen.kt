@@ -574,7 +574,7 @@ private fun PagesRow(state: ImageEditorUiState.Ready, viewModel: ImageEditorView
         enabled = state.export == null && !state.transaction.isActive,
         onSelect = viewModel::selectPage,
         onAdd = { adder.pick(MediaKind.IMAGE, viewModel.pageLimit - state.pageCount) },
-        onMove = viewModel::moveCurrentPage,
+        onMove = viewModel::movePage,
         onRemove = viewModel::removeCurrentPage,
     )
 }

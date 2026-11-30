@@ -718,18 +718,17 @@ internal class ImageEditorViewModel(
         loadPageThumbnails()
     }
 
-    /** 지금 사진을 앞(-1)이나 뒤(+1)로 옮긴다. PDF와 결과 순서가 바뀐다. */
-    fun moveCurrentPage(delta: Int) {
-        val target = pageIndex + delta
+    /** [id] 사진을 [to] 자리(0부터)로 옮긴다. 열린 사진은 그대로이고, PDF와 결과 순서가 바뀐다. 없는 사진이나 범위 밖 자리면 무시한다. */
+    fun movePage(id: String, to: Int) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
-        if (target !in pages.indices || ready.export != null) return
-        val page = pages.removeAt(pageIndex)
-        pages.add(target, page)
-        pageIndex = target
+        val from = pages.indexOfFirst { it.id == id }
+        if (from < 0 || from == to || to !in pages.indices || ready.export != null) return
+        val current = pages[pageIndex]
+        pages.add(to, pages.removeAt(from))
+        pageIndex = pages.indexOf(current)
         pagesChanged = true
         persistPages()
-        updateReady { it.copy(pageIndex = target) }
-        _pageThumbnails.value = _pageThumbnails.value.toMap()
+        updateReady { it.copy(pageIndex = pageIndex) }
     }
 
     /** 지금 사진을 빼고 이웃 사진을 연다. 편집한 사진이면 먼저 묻는다. 마지막 한 장은 뺄 수 없다. */
