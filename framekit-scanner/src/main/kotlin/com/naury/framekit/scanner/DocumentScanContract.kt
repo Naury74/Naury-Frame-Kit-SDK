@@ -48,8 +48,8 @@ public data class DocumentScanRequest(
  * 결과는 [FrameKitResult]다. 성공하면 [FrameKitResult.Success.outputs]에 찍은 순서대로 쪽이 담기며(`mediaType = IMAGE`),
  * 파일은 다른 결과와 같이 앱 내부 저장소에 있고 필요 없으면 `FrameKitOutputs.deleteOutput`으로 지운다.
  *
- * 앱 안 카메라는 호스트가 `CAMERA` 권한을 선언한 경우에만 쓴다. 선언하지 않았거나 사용자가 거부하면 기기 카메라 앱으로 한 장을
- * 찍어 같은 방식으로 펴서 돌려준다.
+ * 앱 안 카메라는 호스트가 `CAMERA` 권한을 선언한 경우에만 쓴다. 사용자가 거부하면 `PERMISSION_DENIED`로 실패한다(권한을
+ * 선언한 앱은 기기 카메라 앱도 열 수 없다). 선언하지 않았으면 기기 카메라 앱으로 한 장을 찍어 같은 방식으로 펴서 돌려준다.
  */
 public class DocumentScanContract : ActivityResultContract<DocumentScanRequest, FrameKitResult>() {
 

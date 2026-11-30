@@ -42,8 +42,8 @@ import java.io.File
 /**
  * 카메라 문서 스캐너. [DocumentScanContract]로 열며 exported되지 않는다.
  *
- * 호스트가 `CAMERA` 권한을 선언했으면 권한을 받아 앱 안 카메라로 찍는다. 선언하지 않았거나 거부되면 기기 카메라 앱으로 한 장을
- * 찍어 같은 방식으로 편 뒤 바로 돌려준다.
+ * 호스트가 `CAMERA` 권한을 선언했으면 권한을 받아 앱 안 카메라로 찍고, 거부되면 `PERMISSION_DENIED`로 실패한다(권한을
+ * 선언한 앱은 기기 카메라 앱도 열 수 없다). 선언하지 않았으면 기기 카메라 앱으로 한 장을 찍어 같은 방식으로 편 뒤 바로 돌려준다.
  */
 internal class DocumentScannerActivity : ComponentActivity() {
 
@@ -61,7 +61,8 @@ internal class DocumentScannerActivity : ComponentActivity() {
     }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) showCamera() else openSystemCamera()
+        // CAMERA를 선언한 앱은 거부되면 기기 카메라 앱도 열 수 없다.
+        if (granted) showCamera() else deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.PERMISSION_DENIED)))
     }
 
     private val systemCamera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -147,6 +148,10 @@ internal class DocumentScannerActivity : ComponentActivity() {
         } catch (_: ActivityNotFoundException) {
             file.delete()
             deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.CAMERA_UNAVAILABLE)))
+        } catch (_: SecurityException) {
+            // 선언 여부를 읽지 못했지만 실제로는 CAMERA를 선언했고 허용되지 않은 경우.
+            file.delete()
+            deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.PERMISSION_DENIED)))
         }
     }
 

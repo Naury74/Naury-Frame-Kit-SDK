@@ -99,7 +99,7 @@ Button(onClick = { editor.launch(FrameKitRequest(EditorInput.Pick(MediaKind.ANY)
 `EditorInput.Capture`는 기기의 카메라 앱(`ACTION_IMAGE_CAPTURE`/`ACTION_VIDEO_CAPTURE`)을 띄웁니다. SDK가 카메라를 직접 다루지 않으므로 별도 카메라 라이브러리가 필요 없습니다.
 
 - 촬영 파일은 `cache/framekit/captures/`에 만들고 SDK FileProvider로 카메라 앱에 쓰기 권한을 줍니다. 편집이 끝나면(성공·취소·실패) 지우고, 남은 파일은 다음 실행 때 정리합니다.
-- **호스트 manifest에 `CAMERA` 권한이 선언되어 있으면** Android는 카메라 앱 호출에도 그 권한을 요구합니다. 이때 SDK가 실행 중에 권한을 요청하고, 거부하면 `PERMISSION_DENIED`로 실패합니다. 권한을 선언하지 않은 앱은 요청 없이 바로 카메라가 열립니다.
+- **호스트 manifest에 `CAMERA` 권한이 선언되어 있으면** Android는 카메라 앱 호출에도 그 권한을 요구합니다. 이때 SDK가 실행 중에 권한을 요청하고, 거부하면 `PERMISSION_DENIED`로 실패합니다. 사진을 찍어 PDF로 저장하는 요청([카메라 문서 스캐너](#카메라-문서-스캐너))도 같습니다. 권한을 선언하지 않은 앱은 요청 없이 바로 카메라가 열립니다.
 - 카메라 앱이 없는 기기(일부 태블릿·에뮬레이터)는 `CAMERA_UNAVAILABLE`로 실패합니다.
 - 촬영을 취소하면 `Cancelled`입니다.
 - 회전·재생성 중에도 카메라를 두 번 띄우지 않으며, 프로세스가 종료돼도 찍은 파일 경로를 기억해 이어서 엽니다.
@@ -498,7 +498,7 @@ scanner.launch(DocumentScanRequest(maxPages = 10, scanMode = ScanMode.GRAYSCALE)
 
 - 화면에서 자동 촬영과 플래시를 켜고 끌 수 있고, 마지막 쪽을 눌러 지우고 다시 찍을 수 있습니다.
 - 결과 파일은 다른 결과와 같이 앱 내부 저장소에 있으며, 필요 없으면 `FrameKitOutputs.deleteOutput`으로 지웁니다.
-- 앱 안 카메라는 호스트가 `CAMERA` 권한을 선언했을 때만 씁니다. 처음 열 때 권한을 묻고, 선언하지 않았거나 거부하면 기기 카메라 앱으로 한 장을 찍어 같은 방식으로 펴서 돌려줍니다.
+- 앱 안 카메라는 호스트가 `CAMERA` 권한을 선언했을 때만 씁니다. 처음 열 때 권한을 묻고, 거부하면 `PERMISSION_DENIED`로 실패합니다(권한을 선언한 앱은 기기 카메라 앱도 열 수 없습니다). 선언하지 않은 앱은 기기 카메라 앱으로 한 장을 찍어 같은 방식으로 펴서 돌려줍니다.
 
 ## 배경 제거 선택 모듈
 
