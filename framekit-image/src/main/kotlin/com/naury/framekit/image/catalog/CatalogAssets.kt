@@ -11,6 +11,8 @@ import com.naury.framekit.android.catalog.EditorCatalog
 import com.naury.framekit.core.effect.FilterCatalog
 import com.naury.framekit.core.overlay.FontCatalog
 import com.naury.framekit.core.overlay.StickerCatalog
+import com.naury.framekit.image.overlay.CatalogContext
+import com.naury.framekit.image.overlay.OverlayImages
 import java.io.File
 import java.io.InputStream
 
@@ -41,6 +43,7 @@ public object CatalogAssets {
      */
     public fun install(context: Context, catalog: EditorCatalog) {
         require(catalog.validate().isValid) { "Invalid editor catalog" }
+        CatalogContext.set(context)
         synchronized(lock) {
             appContext = context.applicationContext
             if (catalog != this.catalog) {
@@ -57,11 +60,16 @@ public object CatalogAssets {
 
     /** 등록된 카탈로그는 그대로 두고 파일을 읽을 [Context]만 연결한다. */
     public fun attach(context: Context) {
+        CatalogContext.set(context)
         synchronized(lock) { if (appContext == null) appContext = context.applicationContext }
     }
 
-    /** 등록한 스티커 에셋 id([StickerCatalog.assetId])의 이미지. 없거나 읽지 못하면 `null`. */
+    /**
+     * 등록한 스티커 에셋 id([StickerCatalog.assetId])나 사용자 이미지 스티커([StickerCatalog.imageAssetId])의 이미지.
+     * 없거나 읽지 못하면 `null`.
+     */
     public fun sticker(assetId: String): Bitmap? {
+        if (StickerCatalog.imageFileOf(assetId) != null) return OverlayImages.bitmap(assetId)
         if (!assetId.startsWith(StickerCatalog.ASSET_PREFIX)) return null
         stickers.get(assetId)?.takeIf { !it.isRecycled }?.let { return it }
         val (context, entry) = synchronized(lock) {
