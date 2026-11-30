@@ -47,6 +47,9 @@ public object OverlayImages {
     }
     private var sessions: Pair<Context, EditorSessionStore>? = null
 
+    // 찾지 못한 id. 그릴 때마다 세션 폴더를 다시 뒤지지 않게 하고, 새 파일을 쓰거나 저장소를 붙이면 비운다.
+    private val missing = HashSet<String>()
+
     /**
      * 저장소에 넣은 이미지.
      *
@@ -61,6 +64,7 @@ public object OverlayImages {
             stores.remove(assets.directory)
             stores[assets.directory] = assets
             while (stores.size > MAX_STORES) stores.remove(stores.keys.first())
+            missing.clear()
         }
     }
 
@@ -139,7 +143,8 @@ public object OverlayImages {
     /** 이미지 스티커 비트맵. 찾지 못하거나 읽지 못하면 `null`. 반환한 비트맵은 공유되므로 recycle하지 않는다. */
     public fun bitmap(assetId: String): Bitmap? {
         cache.get(assetId)?.takeIf { !it.isRecycled }?.let { return it }
-        val file = file(assetId) ?: return null
+        if (synchronized(lock) { assetId in missing }) return null
+        val file = file(assetId) ?: return null.also { synchronized(lock) { missing += assetId } }
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
         return runCatching { BitmapFactory.decodeFile(file.absolutePath, options) }
             .onFailure { Log.w(TAG, "image sticker load failed: ${it.javaClass.simpleName}") }
