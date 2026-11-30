@@ -353,8 +353,7 @@ struct ClipPanel: View {
                     Spacer()
                     IconButton(icon: Icons.image("trim"), label: strings("audio_tool_split")) { model.splitAtPlayhead() }
                     if clip.role != .voice {
-                        IconButton(icon: Image(systemName: "repeat"), label: strings("audio_loop")) { model.toggleLoop() }
-                            .foregroundStyle(clip.loop ? theme.accent : theme.foreground)
+                        IconButton(icon: Image(systemName: "repeat"), label: strings("audio_loop"), selected: clip.loop) { model.toggleLoop() }
                             .accessibilityAddTraits(clip.loop ? .isSelected : [])
                     }
                     IconButton(icon: Image(systemName: "trash"), label: strings("audio_delete_clip")) { model.deleteSelectedClip() }

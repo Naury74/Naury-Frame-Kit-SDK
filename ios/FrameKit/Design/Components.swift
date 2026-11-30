@@ -55,13 +55,15 @@ struct IconButton: View {
     let label: String
     var size: CGFloat = 24
     var enabled = true
+    /// 켜진 상태면 강조색으로 그린다.
+    var selected = false
     let action: () -> Void
     @Environment(\.editorTheme) private var theme
 
     var body: some View {
         Button(action: action) {
             icon.resizable().scaledToFit().frame(width: size, height: size)
-                .foregroundStyle(theme.foreground.opacity(enabled ? 1 : 0.35))
+                .foregroundStyle((selected ? theme.accent : theme.foreground).opacity(enabled ? 1 : 0.35))
                 .frame(minWidth: 48, minHeight: 48)
                 .contentShape(Rectangle())
         }
