@@ -30,6 +30,8 @@ internal enum class ScannerMessage { FAILED, LIMIT, CAMERA_UNAVAILABLE }
  * @property quad 화면에 그릴 문서 모서리(정규화, 똑바로 선 프레임 기준). 문서가 없으면 `null`.
  * @property frameAspect 카메라 프레임의 가로/세로 비. 미리보기 위에 테두리를 맞추는 데 쓴다.
  * @property progress 자동 촬영까지의 진행, `0..1`.
+ * @property torch 카메라가 알려 준 플래시 상태. 화면이 백그라운드로 가면 카메라가 끄므로 요청한 값과 다를 수 있다.
+ * @property hasFlash 카메라에 플래시가 있으면 `true`. 카메라가 열리기 전에는 `false`.
  * @property busy 찍은 쪽을 펴는 중이면 `true`.
  * @property shots 셔터를 누른 횟수. 화면의 촬영 효과를 다시 띄우는 데 쓴다.
  * @property removed 방금 지워 아직 되돌릴 수 있는 마지막 쪽. 파일은 되돌릴 수 없게 된 뒤에 지운다.
@@ -40,6 +42,7 @@ internal data class ScannerUiState(
     val progress: Float = 0f,
     val autoCapture: Boolean = true,
     val torch: Boolean = false,
+    val hasFlash: Boolean = false,
     val pages: List<EditedMedia> = emptyList(),
     val busy: Boolean = false,
     val shots: Int = 0,
@@ -76,6 +79,11 @@ internal class ScannerViewModel(
     val state: StateFlow<ScannerUiState> = _state.asStateFlow()
 
     private val captures = Channel<Unit>(Channel.CONFLATED)
+
+    private val torches = Channel<Boolean>(Channel.CONFLATED)
+
+    /** 카메라에 플래시를 켜거나(`true`) 끄라는 요청. 실제 상태는 [onTorchState]로 돌아온다. */
+    val torchRequests: Flow<Boolean> = torches.receiveAsFlow()
 
     /** 카메라에 촬영을 요청하는 신호. 카메라 화면이 받아 사진을 찍고 [onPhoto]로 돌려준다. */
     val captureRequests: Flow<Unit> = captures.receiveAsFlow()
@@ -173,7 +181,16 @@ internal class ScannerViewModel(
         persist()
     }
 
-    fun toggleTorch() = _state.update { it.copy(torch = !it.torch) }
+    fun toggleTorch() {
+        val current = _state.value
+        if (current.hasFlash) torches.trySend(!current.torch)
+    }
+
+    /** 카메라의 플래시 상태가 바뀌었다. */
+    fun onTorchState(on: Boolean) = _state.update { it.copy(torch = on) }
+
+    /** 카메라가 열렸다. [hasFlash]가 `false`면 플래시 버튼을 숨긴다. */
+    fun onFlashUnit(hasFlash: Boolean) = _state.update { it.copy(hasFlash = hasFlash, torch = it.torch && hasFlash) }
 
     /** 마지막 쪽을 뺀다(다시 찍기). [undoRemoval]로 되돌릴 수 있고, [commitRemoval] 때 파일을 지운다. */
     fun removeLast() {

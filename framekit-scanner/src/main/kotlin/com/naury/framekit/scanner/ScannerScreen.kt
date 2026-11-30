@@ -11,6 +11,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.TorchState
+import androidx.lifecycle.Observer
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -150,7 +152,9 @@ internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int) {
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 CameraLayer(
-                    torch = state.torch,
+                    torchRequests = viewModel.torchRequests,
+                    onTorchState = viewModel::onTorchState,
+                    onFlashUnit = viewModel::onFlashUnit,
                     captureRequests = viewModel.captureRequests,
                     onFrame = viewModel::onFrame,
                     onPhoto = viewModel::onPhoto,
@@ -256,7 +260,8 @@ private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel) {
         Shutter(state.progress, enabled = !state.busy, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, colors.accent, viewModel::toggleAuto)
-            ToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, Color(0xFFFFC94D), viewModel::toggleTorch)
+            // 플래시가 없는 카메라에서는 켤 수 없으므로 보이지 않는다.
+            if (state.hasFlash) ToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, Color(0xFFFFC94D), viewModel::toggleTorch)
         }
     }
 }
@@ -334,7 +339,9 @@ private fun loadThumbnail(context: Context, page: EditedMedia): Bitmap? = runCat
  */
 @Composable
 private fun CameraLayer(
-    torch: Boolean,
+    torchRequests: Flow<Boolean>,
+    onTorchState: (Boolean) -> Unit,
+    onFlashUnit: (Boolean) -> Unit,
     captureRequests: Flow<Unit>,
     onFrame: (DocumentQuad?, Float, Long) -> Unit,
     onPhoto: (File) -> Unit,
@@ -397,7 +404,20 @@ private fun CameraLayer(
             executor.shutdown()
         }
     }
-    LaunchedEffect(torch, camera) { camera?.cameraControl?.enableTorch(torch) }
+    val torchState by rememberUpdatedState(onTorchState)
+    val flashUnit by rememberUpdatedState(onFlashUnit)
+    // 화면이 백그라운드로 가면 카메라가 플래시를 끄므로, 버튼은 요청한 값이 아니라 카메라가 알려 준 상태를 따른다.
+    DisposableEffect(camera, lifecycleOwner) {
+        val current = camera ?: return@DisposableEffect onDispose { }
+        flashUnit(current.cameraInfo.hasFlashUnit())
+        val observer = Observer<Int> { torchState(it == TorchState.ON) }
+        current.cameraInfo.torchState.observe(lifecycleOwner, observer)
+        onDispose { current.cameraInfo.torchState.removeObserver(observer) }
+    }
+    LaunchedEffect(camera, torchRequests) {
+        val current = camera ?: return@LaunchedEffect
+        torchRequests.collect { on -> current.cameraControl.enableTorch(on) }
+    }
     LaunchedEffect(captureRequests) {
         captureRequests.collect {
             val file = try {

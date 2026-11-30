@@ -108,6 +108,24 @@ class ScannerViewModelTest {
     }
 
     @Test
+    fun `the torch follows the camera and is not requested without a flash`() = runBlocking {
+        val vm = viewModel()
+        vm.toggleTorch()
+        assertThat(withTimeoutOrNull(200) { vm.torchRequests.first() }).isNull()
+
+        vm.onFlashUnit(true)
+        vm.toggleTorch()
+        assertThat(withTimeoutOrNull(500) { vm.torchRequests.first() }).isTrue()
+        vm.onTorchState(true)
+        assertThat(vm.state.value.torch).isTrue()
+        // 백그라운드에서 돌아오면 카메라가 끈 상태를 알려 준다.
+        vm.onTorchState(false)
+        assertThat(vm.state.value.torch).isFalse()
+        vm.onFlashUnit(false)
+        assertThat(vm.state.value.hasFlash).isFalse()
+    }
+
+    @Test
     fun `scanned pages come back after the process restarts and missing files are dropped`() {
         val saved = SavedStateHandle()
         val first = ScannerViewModel(DocumentScanRequest(), { _, q -> made += q; page(made.size) }, { discarded += it }, Dispatchers.Unconfined, saved)
