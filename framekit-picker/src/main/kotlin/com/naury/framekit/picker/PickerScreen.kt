@@ -30,10 +30,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +90,7 @@ import com.naury.kinetica.ui.KVariant
 import com.naury.kinetica.ui.KMediaGrid
 import com.naury.kinetica.ui.KMediaGridCell
 import com.naury.kinetica.ui.KMediaSection
+import com.naury.kinetica.ui.KFilmStrip
 import com.naury.kinetica.ui.KPermissionPrompt
 import com.naury.kinetica.ui.KPermissionPromptDefaults
 import com.naury.kinetica.ui.KPermissionStatus
@@ -114,6 +111,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -833,55 +831,31 @@ private fun ZoomableMedia(item: MediaItem, loader: ThumbnailLoader, fullPx: Int,
 /** 크게 보기 아래의 썸네일 줄. 지금 사진을 가운데로 옮기고, 누르면 그 사진으로 넘어간다. 고른 것은 순서 번호가 보인다. */
 @Composable
 private fun Filmstrip(items: List<MediaItem>, current: Int, state: PickerUiState, loader: ThumbnailLoader, onSelect: (Int) -> Unit) {
-    val colors = FrameKitTheme.colors
-    val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val sizePx = with(density) { FILM_CURRENT.roundToPx() }
+    val sizePx = with(LocalDensity.current) { FILM_ITEM.roundToPx() }
+    val photo = stringResource(R.string.framekit_picker_photo_cd)
+    val resources = LocalResources.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sidePadding = (maxWidth - FILM_CURRENT) / 2
-        LaunchedEffect(current) {
-            listState.animateScrollToItem(current)
-        }
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = sidePadding),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(FILM_CURRENT + 8.dp),
-        ) {
-            items(items.size, key = { "${items[it].isVideo}:${items[it].id}" }) { index ->
+        // 첫 항목과 끝 항목도 가운데에 올 수 있게 양옆을 비운다.
+        val side = ((maxWidth - FILM_ITEM) / 2).coerceAtLeast(0.dp)
+        KFilmStrip(
+            count = items.size,
+            currentIndex = current,
+            onIndexClick = onSelect,
+            modifier = Modifier.fillMaxWidth().height(FILM_ITEM + 8.dp),
+            key = { "${items[it].isVideo}:${items[it].id}" },
+            contentDescription = { index ->
                 val item = items[index]
-                val isCurrent = index == current
-                val side by androidx.compose.animation.core.animateDpAsState(if (isCurrent) FILM_CURRENT else FILM_OTHER, tween(180), label = "film-size")
-                val order = state.orderOf(item.id)
-                val kind = if (item.isVideo) stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else stringResource(R.string.framekit_picker_photo_cd)
-                val label = buildString {
-                    append(stringResource(R.string.framekit_picker_position_cd, kind, index + 1, items.size))
-                    if (order > 0) append(", ").append(stringResource(R.string.framekit_picker_selected_cd, order))
-                }
-                Box(
-                    Modifier.size(side)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.raised)
-                        .then(if (isCurrent) Modifier.border(2.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier)
-                        .clickable { onSelect(index) }
-                        // 순서 번호 글자는 설명에 이미 들어 있어 따로 읽지 않는다.
-                        .clearAndSetSemantics {
-                            contentDescription = label
-                            selected = isCurrent
-                        },
-                ) {
-                    Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
-                    if (!isCurrent) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
-                    if (order > 0) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(3.dp).size(16.dp).clip(CircleShape).background(colors.accent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("$order", color = colors.onAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold, style = CenteredDigits)
-                        }
-                    }
-                }
+                if (item.isVideo) resources.getString(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else photo
+            },
+            selectionOrder = { index -> state.orderOf(items[index].id).takeIf { it > 0 } },
+            itemSize = FILM_ITEM,
+            spacing = 6.dp,
+            contentPadding = PaddingValues(horizontal = side),
+            shape = RoundedCornerShape(10.dp),
+            highlightColor = Color.White,
+        ) { index ->
+            Box(Modifier.fillMaxSize().background(FrameKitTheme.colors.raised)) {
+                Thumbnail(items[index], loader, sizePx, Modifier.fillMaxSize())
             }
         }
     }
@@ -929,8 +903,7 @@ private val TRAY_MAX_WIDTH = 600.dp
 private const val PREVIEW_MAX_PX = 2560
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 5f
-private val FILM_CURRENT = 50.dp
-private val FILM_OTHER = 40.dp
+private val FILM_ITEM = 48.dp
 private val LOADING_ROOM = 56.dp
 private const val MIN_COLUMNS = 3
 private const val MAX_COLUMNS = 8
@@ -941,9 +914,3 @@ private const val THUMB_STEP_PX = 64
 // 움직이는 GIF는 형식 이름을 칸에 표시한다. 형식 이름이라 번역하지 않는다.
 private const val GIF_MIME = "image/gif"
 private const val GIF_LABEL = "GIF"
-
-// 작은 원 안의 숫자가 글꼴 위아래 여백 때문에 가운데에서 벗어나지 않도록 여백을 뺀다.
-private val CenteredDigits = TextStyle(
-    platformStyle = PlatformTextStyle(includeFontPadding = false),
-    lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.Both),
-)

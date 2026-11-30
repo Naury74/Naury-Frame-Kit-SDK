@@ -18,11 +18,9 @@
     <string name="framekit_picker_open_system">Chọn bằng trình chọn của hệ thống</string>
     <string name="framekit_picker_preview">Xem trước</string>
     <string name="framekit_picker_select_cd">Chọn</string>
-    <string name="framekit_picker_selected_cd">Đã chọn, thứ %1$d</string>
     <string name="framekit_picker_remove_cd">Bỏ chọn</string>
     <string name="framekit_picker_video_cd">Video, %1$s</string>
     <string name="framekit_picker_no_access_title">Quyền truy cập ảnh đang tắt</string>
     <string name="framekit_picker_no_access_body">Cho phép truy cập ảnh và video để chọn tại đây.</string>
     <string name="framekit_picker_photo_cd">Ảnh</string>
-    <string name="framekit_picker_position_cd">%1$s, %2$d trên %3$d</string>
 </resources>

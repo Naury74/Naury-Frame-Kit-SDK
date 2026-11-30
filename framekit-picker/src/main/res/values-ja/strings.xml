@@ -18,11 +18,9 @@
     <string name="framekit_picker_open_system">システムの選択画面で選ぶ</string>
     <string name="framekit_picker_preview">プレビュー</string>
     <string name="framekit_picker_select_cd">選択</string>
-    <string name="framekit_picker_selected_cd">%1$d番目に選択</string>
     <string name="framekit_picker_remove_cd">選択を解除</string>
     <string name="framekit_picker_video_cd">動画、%1$s</string>
     <string name="framekit_picker_no_access_title">写真へのアクセスがオフです</string>
     <string name="framekit_picker_no_access_body">ここで選ぶには、写真と動画へのアクセスを許可してください。</string>
     <string name="framekit_picker_photo_cd">写真</string>
-    <string name="framekit_picker_position_cd">%1$s、%3$d件中%2$d件目</string>
 </resources>

@@ -18,11 +18,9 @@
     <string name="framekit_picker_open_system">시스템 선택기에서 고르기</string>
     <string name="framekit_picker_preview">미리보기</string>
     <string name="framekit_picker_select_cd">선택</string>
-    <string name="framekit_picker_selected_cd">%1$d번째로 선택됨</string>
     <string name="framekit_picker_remove_cd">선택 해제</string>
     <string name="framekit_picker_video_cd">동영상, %1$s</string>
     <string name="framekit_picker_no_access_title">사진 접근이 꺼져 있어요</string>
     <string name="framekit_picker_no_access_body">여기서 고르려면 사진·동영상 접근을 허용해 주세요.</string>
     <string name="framekit_picker_photo_cd">사진</string>
-    <string name="framekit_picker_position_cd">%1$s, %3$d개 중 %2$d번째</string>
 </resources>

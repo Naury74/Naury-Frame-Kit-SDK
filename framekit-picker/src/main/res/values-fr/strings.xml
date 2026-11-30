@@ -22,11 +22,9 @@
     <string name="framekit_picker_open_system">Choisir avec le sélecteur du système</string>
     <string name="framekit_picker_preview">Aperçu</string>
     <string name="framekit_picker_select_cd">Sélectionner</string>
-    <string name="framekit_picker_selected_cd">Sélectionné, numéro %1$d</string>
     <string name="framekit_picker_remove_cd">Retirer de la sélection</string>
     <string name="framekit_picker_video_cd">Vidéo, %1$s</string>
     <string name="framekit_picker_no_access_title">L\'accès aux photos est désactivé</string>
     <string name="framekit_picker_no_access_body">Autorisez l\'accès aux photos et vidéos pour les choisir ici.</string>
     <string name="framekit_picker_photo_cd">Photo</string>
-    <string name="framekit_picker_position_cd">%1$s, %2$d sur %3$d</string>
 </resources>

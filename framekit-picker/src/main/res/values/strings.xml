@@ -20,11 +20,9 @@
     <string name="framekit_picker_open_system">Choose with the system picker</string>
     <string name="framekit_picker_preview">Preview</string>
     <string name="framekit_picker_select_cd">Select</string>
-    <string name="framekit_picker_selected_cd">Selected, number %1$d</string>
     <string name="framekit_picker_remove_cd">Remove from selection</string>
     <string name="framekit_picker_video_cd">Video, %1$s</string>
     <string name="framekit_picker_no_access_title">Photo access is off</string>
     <string name="framekit_picker_no_access_body">Allow access to photos and videos to choose them here.</string>
     <string name="framekit_picker_photo_cd">Photo</string>
-    <string name="framekit_picker_position_cd">%1$s, %2$d of %3$d</string>
 </resources>

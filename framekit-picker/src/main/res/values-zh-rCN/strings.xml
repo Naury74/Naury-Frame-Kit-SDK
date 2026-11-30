@@ -18,11 +18,9 @@
     <string name="framekit_picker_open_system">使用系统选择器选择</string>
     <string name="framekit_picker_preview">预览</string>
     <string name="framekit_picker_select_cd">选择</string>
-    <string name="framekit_picker_selected_cd">第 %1$d 个已选</string>
     <string name="framekit_picker_remove_cd">取消选择</string>
     <string name="framekit_picker_video_cd">视频，%1$s</string>
     <string name="framekit_picker_no_access_title">照片访问权限已关闭</string>
     <string name="framekit_picker_no_access_body">要在这里选择，请允许访问照片和视频。</string>
     <string name="framekit_picker_photo_cd">照片</string>
-    <string name="framekit_picker_position_cd">%1$s，第 %2$d 项，共 %3$d 项</string>
 </resources>
