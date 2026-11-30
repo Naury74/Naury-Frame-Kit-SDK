@@ -64,7 +64,7 @@ internal class ScannerViewModel(
     private val makePage: (File, DocumentQuad?) -> EditedMedia,
     private val discardPage: (EditedMedia) -> Unit,
     private val ioDispatcher: CoroutineDispatcher,
-    private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val savedState: SavedStateHandle,
     pageExists: (EditedMedia) -> Boolean = { true },
 ) : ViewModel() {
 

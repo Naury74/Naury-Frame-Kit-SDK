@@ -37,6 +37,7 @@ class ScannerViewModelTest {
         { _, q -> made += q; page(made.size) },
         { discarded += it },
         Dispatchers.Unconfined,
+        SavedStateHandle(),
     )
 
     @Before
@@ -152,7 +153,7 @@ class ScannerViewModelTest {
 
     @Test
     fun `a system camera photo that cannot be straightened fails with DECODE_FAILED`() {
-        val vm = ScannerViewModel(DocumentScanRequest(), { _, _ -> error("bad") }, {}, Dispatchers.Unconfined)
+        val vm = ScannerViewModel(DocumentScanRequest(), { _, _ -> error("bad") }, {}, Dispatchers.Unconfined, SavedStateHandle())
         vm.processSingle(File.createTempFile("scan", ".jpg"))
         assertThat((vm.result.value as FrameKitResult.Failure).error.code).isEqualTo(com.naury.framekit.android.result.EditorErrorCode.DECODE_FAILED)
     }
