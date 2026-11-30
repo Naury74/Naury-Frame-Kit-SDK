@@ -111,6 +111,9 @@ import com.naury.framekit.ui.tool.PrivacyToolPanel
 import com.naury.framekit.ui.tool.StickerToolPanel
 import com.naury.framekit.ui.tool.TextToolPanel
 import com.naury.framekit.ui.tool.RotateToolPanel
+import com.naury.framekit.ui.tool.LocalPaletteColors
+import com.naury.framekit.ui.tool.PaletteColors
+import com.naury.framekit.ui.image.tool.PhotoCanvasToolPanel
 import com.naury.framekit.ui.R as UiR
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KButtonSize
@@ -184,7 +187,9 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                 SessionNotice.DOCUMENT_QUAD_INVALID -> R.string.framekit_document_quad_invalid
                 SessionNotice.DOCUMENT_BATCH_SKIPPED -> R.string.framekit_document_batch_skipped
                 SessionNotice.CUTOUT_MODEL_READY -> R.string.framekit_cutout_model_ready
+                SessionNotice.OVERLAY_LIMIT -> UiR.string.framekit_overlay_limit
             },
+            viewModel.config.toolOptions.maxOverlayCount ?: 0,
         )
     }
     LaunchedEffect(state.notice) {
@@ -325,11 +330,14 @@ private fun CanvasArea(state: ImageEditorUiState.Ready, viewModel: ImageEditorVi
     Box(modifier) {
         val rendered by viewModel.renderedPreview.collectAsStateWithLifecycle()
         val masks by viewModel.cutoutMasks.collectAsStateWithLifecycle()
+        val backdrop by viewModel.canvasBackdrop.collectAsStateWithLifecycle()
         ImageCanvas(
             state = state,
             rendered = rendered,
             cutoutMask = state.displayed.cutout?.let { masks[it.maskAssetId] },
             actions = viewModel,
+            canvasBackdrop = backdrop?.bitmap,
+            circleGuide = viewModel.config.crop.circleGuide,
         )
         if (state.activeTool?.isDraft != true) {
             val history = state.transaction.history
@@ -408,6 +416,9 @@ private fun ToolArea(
                         onRotateLeft = viewModel::rotateLeft,
                         onRotateRight = viewModel::rotateRight,
                         onFlipHorizontal = viewModel::flipHorizontal,
+                        aspects = viewModel.cropAspectOptions,
+                        minWidthPx = viewModel.config.crop.minWidthPx,
+                        minHeightPx = viewModel.config.crop.minHeightPx,
                     )
                 }
                 ImageTool.ROTATE -> ToolPanelWithActions(viewModel, isDraft = true, scrollPanel, wide, resettable = true) {
@@ -428,19 +439,27 @@ private fun ToolArea(
                         onSelect = viewModel::selectAdjustment,
                         onChange = viewModel::changeAdjustment,
                         onChangeFinished = viewModel::finishGesture,
+                        onAuto = viewModel::autoAdjust,
                     )
+                }
+                ImageTool.CANVAS -> ToolPanelWithActions(viewModel, isDraft = true, scrollPanel, wide, resettable = true) {
+                    PhotoCanvasToolPanel(canvas = state.displayed.canvas, onChange = viewModel::updateCanvas)
                 }
                 ImageTool.TEXT -> ToolPanelWithActions(viewModel, isDraft = true, scrollPanel, wide) {
                     val editing = state.displayed.overlays.firstOrNull { it.id == state.editingTextId } as? ImageOverlay.Text
                     if (editing != null) {
-                        TextToolPanel(text = editing, onText = viewModel::updateText, onStyle = viewModel::updateTextStyle, onOpacity = viewModel::updateTextOpacity)
+                        CompositionLocalProvider(LocalPaletteColors provides (viewModel.swatches ?: PaletteColors)) {
+                            TextToolPanel(text = editing, onText = viewModel::updateText, onStyle = viewModel::updateTextStyle, onOpacity = viewModel::updateTextOpacity)
+                        }
                     }
                 }
                 ImageTool.STICKER -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
                     StickerToolPanel(category = state.stickerCategory, onCategory = viewModel::selectStickerCategory, onAdd = viewModel::addSticker)
                 }
                 ImageTool.DRAW -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
-                    DrawToolPanel(brush = state.brush, onBrush = viewModel::updateBrush, onBrushFinished = viewModel::finishBrushChange)
+                    CompositionLocalProvider(LocalPaletteColors provides (viewModel.swatches ?: PaletteColors)) {
+                        DrawToolPanel(brush = state.brush, onBrush = viewModel::updateBrush, onBrushFinished = viewModel::finishBrushChange)
+                    }
                 }
                 // 문서 펴기는 적용해야 원본이 바뀐다. 뒤로 가면 아무것도 바뀌지 않는다.
                 ImageTool.DOCUMENT -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide, onApply = viewModel::applyDocument) {
@@ -576,6 +595,7 @@ private fun ImageTool.railItem(): ToolRailItem<ImageTool> = when (this) {
     ImageTool.DOCUMENT -> ToolRailItem(this, stringResource(R.string.framekit_tool_document), painterResource(UiR.drawable.framekit_ic_document))
     ImageTool.PRIVACY -> ToolRailItem(this, stringResource(UiR.string.framekit_tool_privacy), painterResource(UiR.drawable.framekit_ic_privacy))
     ImageTool.WATERMARK -> ToolRailItem(this, stringResource(UiR.string.framekit_tool_watermark), painterResource(UiR.drawable.framekit_ic_watermark))
+    ImageTool.CANVAS -> ToolRailItem(this, stringResource(R.string.framekit_tool_photo_canvas), painterResource(UiR.drawable.framekit_ic_aspect))
 }
 
 private const val TOOL_TRANSITION_MS = 200

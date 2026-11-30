@@ -89,12 +89,18 @@ import com.naury.framekit.ui.canvas.ZoomResetButton
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.image.contract.ImageTool
 import com.naury.framekit.ui.R as UiR
+import com.naury.framekit.core.canvas.PhotoCanvasLayout
+import com.naury.framekit.core.model.PixelSize
+import com.naury.framekit.image.render.PhotoCanvasRenderer
 
 /**
  * 공용 렌더러로 프로젝트를 그리고 캔버스 제스처를 처리한다.
  *
  * 도구 밖에서는 편집 결과를 보여주고, 길게 누르면 원본을 보여준다. 기하 도구가 열려 있는 동안에는
- * 회전된 이미지 전체 위에 자르기 프레임을 표시한다.
+ * 회전된 이미지 전체 위에 자르기 프레임을 표시한다. 틀이 있으면 결과 화면에서 바탕을 먼저 그리고 그 안에 사진을 놓는다.
+ *
+ * @param canvasBackdrop 틀의 흐린 바탕. 아직 없으면 바탕을 비워 둔다.
+ * @param circleGuide 자르기 도구에서 틀 안에 원 안내선을 그린다.
  */
 @Composable
 internal fun ImageCanvas(
@@ -103,6 +109,8 @@ internal fun ImageCanvas(
     cutoutMask: Bitmap?,
     actions: ImageCanvasActions,
     modifier: Modifier = Modifier,
+    canvasBackdrop: Bitmap? = null,
+    circleGuide: Boolean = false,
 ) {
     val colors = FrameKitTheme.colors
     val density = LocalDensity.current
@@ -168,12 +176,21 @@ internal fun ImageCanvas(
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val padding = with(density) { (if (toolMode || documentMode) 28.dp else 16.dp).toPx().toDouble() }
-                val viewport = ViewportTransform(
-                    contentSize = Size2D(plan.outputSize.width.toDouble(), plan.outputSize.height.toDouble()),
-                    viewportWidth = constraints.maxWidth.toDouble().coerceAtLeast(1.0),
-                    viewportHeight = constraints.maxHeight.toDouble().coerceAtLeast(1.0),
-                    padding = padding,
-                )
+                val viewportWidthPx = constraints.maxWidth.toDouble().coerceAtLeast(1.0)
+                val viewportHeightPx = constraints.maxHeight.toDouble().coerceAtLeast(1.0)
+                val contentSize = Size2D(plan.outputSize.width.toDouble(), plan.outputSize.height.toDouble())
+                // 틀은 결과 화면에서만 보인다. 자르기·회전·문서 보정·원본 보기에서는 사진만 보인다.
+                val photoCanvas = project.canvas?.takeIf { !toolMode && !documentMode && !state.showingOriginal }
+                val canvasLayout = photoCanvas?.let { PhotoCanvasLayout.of(contentSize, it) }
+                val canvasViewport = canvasLayout?.let { ViewportTransform(it.canvasSize, viewportWidthPx, viewportHeightPx, padding) }
+                val viewport = if (canvasLayout == null || canvasViewport == null) {
+                    ViewportTransform(contentSize, viewportWidthPx, viewportHeightPx, padding)
+                } else {
+                    // 사진은 바탕 가운데에 있으므로, 바탕과 같은 배율이 되도록 여백을 잡으면 사진 영역에 그대로 맞는다.
+                    val scale = canvasViewport.fittedSize.width / canvasLayout.canvasSize.width
+                    val inset = maxOf((viewportWidthPx - scale * contentSize.width) / 2.0, (viewportHeightPx - scale * contentSize.height) / 2.0)
+                    ViewportTransform(contentSize, viewportWidthPx, viewportHeightPx, inset)
+                }
                 val outputToViewport = viewport.contentToViewport *
                     Affine2D.scale(1.0 / plan.outputSize.width, 1.0 / plan.outputSize.height)
                 val cropFrame = viewport.toViewport(project.geometry.crop)
@@ -308,7 +325,7 @@ internal fun ImageCanvas(
                                 draggingCorner = null
                             }
                         }
-                    ImageTool.ROTATE, ImageTool.TEXT -> Modifier
+                    ImageTool.ROTATE, ImageTool.TEXT, ImageTool.CANVAS -> Modifier
                     ImageTool.DRAW, ImageTool.PRIVACY -> Modifier.pointerInput(Unit) {
                         val minDistance = 2.dp.toPx().toDouble()
                         val snap = 6.dp.toPx().toDouble()
@@ -445,6 +462,17 @@ internal fun ImageCanvas(
                         .then(gestures)
                         .then(if (overlayActions.isNotEmpty()) Modifier.semantics { customActions = overlayActions } else Modifier),
                 ) {
+                    if (photoCanvas != null && canvasViewport != null) {
+                        drawIntoCanvas { canvas ->
+                            val area = canvasViewport.toViewport(RectN.Full)
+                            PhotoCanvasRenderer.drawBackground(
+                                canvas.nativeCanvas,
+                                RectF(area.left.toFloat(), area.top.toFloat(), area.right.toFloat(), area.bottom.toFloat()),
+                                photoCanvas.background,
+                                canvasBackdrop,
+                            )
+                        }
+                    }
                     drawIntoCanvas { canvas ->
                         if (effectedBitmap != null && !effectedBitmap.isRecycled) {
                             val target = RectF(contentRect.left.toFloat(), contentRect.top.toFloat(), contentRect.right.toFloat(), contentRect.bottom.toFloat())
@@ -461,11 +489,14 @@ internal fun ImageCanvas(
                         }
                     }
                     if (showOverlays && project.watermark != null) {
+                        // 틀이 있으면 저장할 때처럼 바탕 전체 기준으로 그린다.
+                        val markSize = canvasLayout?.let { PixelSize(maxOf(1, Math.round(it.canvasSize.width).toInt()), maxOf(1, Math.round(it.canvasSize.height).toInt())) } ?: plan.outputSize
+                        val markToViewport = canvasViewport?.let { it.contentToViewport * Affine2D.scale(1.0 / markSize.width, 1.0 / markSize.height) } ?: outputToViewport
                         drawIntoCanvas { canvas ->
-                            canvas.nativeCanvas.withMatrix(outputToViewport.toAndroidMatrix()) {
+                            canvas.nativeCanvas.withMatrix(markToViewport.toAndroidMatrix()) {
                                 // 반복·대각선 무늬가 사진 밖 화면으로 번지지 않게 출력 영역으로 자른다.
-                                clipRect(0f, 0f, plan.outputSize.width.toFloat(), plan.outputSize.height.toFloat())
-                                watermarkRenderer.draw(this, plan.outputSize, project.watermark)
+                                clipRect(0f, 0f, markSize.width.toFloat(), markSize.height.toFloat())
+                                watermarkRenderer.draw(this, markSize, project.watermark)
                             }
                         }
                     }
@@ -482,6 +513,7 @@ internal fun ImageCanvas(
                             showHandles = state.activeTool == ImageTool.CROP,
                             zoom = zoomState.zoom,
                         )
+                        if (circleGuide && state.activeTool == ImageTool.CROP) drawCircleGuide(cropFrame, zoomState.zoom)
                     }
                 }
 
@@ -512,6 +544,20 @@ internal fun ImageCanvas(
 }
 
 private val PREVIEW_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
+
+// 자르기 틀에 내접하는 원 안내선. 원 밖은 호스트가 원으로 오릴 때 잘리는 곳이다. 결과는 사각형 그대로다.
+private fun DrawScope.drawCircleGuide(frame: RectN, zoom: Float) {
+    val unit = 1f / zoom.coerceAtLeast(1f)
+    val center = Offset(frame.centerX.toFloat(), frame.centerY.toFloat())
+    val radius = (minOf(frame.width, frame.height) / 2.0).toFloat()
+    val corners = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(frame.left.toFloat(), frame.top.toFloat(), frame.right.toFloat(), frame.bottom.toFloat()))
+        addOval(Rect(center, radius))
+    }
+    drawPath(corners, Color.Black.copy(alpha = 0.45f))
+    drawCircle(Color.White, radius, center, style = Stroke(1.5.dp.toPx() * unit))
+}
 
 /**
  * 손으로 끌지 않고도 오버레이를 다룰 수 있게 TalkBack 사용자 지정 동작을 만든다. 고른 것이 없으면 다음 항목 고르기만 둔다.

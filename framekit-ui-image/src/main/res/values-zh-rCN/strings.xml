@@ -94,4 +94,12 @@
     <string name="framekit_overlay_move_down">向下移动</string>
     <string name="framekit_overlay_larger">放大</string>
     <string name="framekit_overlay_smaller">缩小</string>
+    <string name="framekit_tool_photo_canvas">画布</string>
+    <string name="framekit_photo_canvas_none">无</string>
+    <string name="framekit_photo_canvas_original">原始</string>
+    <string name="framekit_photo_canvas_color">颜色</string>
+    <string name="framekit_photo_canvas_blur">模糊</string>
+    <string name="framekit_photo_canvas_blur_strength">模糊程度</string>
+    <string name="framekit_photo_canvas_margin">边距</string>
+    <string name="framekit_photo_canvas_help">照片不会被裁剪，而是放入所选比例中。</string>
 </resources>

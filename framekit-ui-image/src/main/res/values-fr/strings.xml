@@ -96,4 +96,12 @@
     <string name="framekit_overlay_move_down">Déplacer vers le bas</string>
     <string name="framekit_overlay_larger">Agrandir</string>
     <string name="framekit_overlay_smaller">Réduire</string>
+    <string name="framekit_tool_photo_canvas">Canevas</string>
+    <string name="framekit_photo_canvas_none">Aucun</string>
+    <string name="framekit_photo_canvas_original">Original</string>
+    <string name="framekit_photo_canvas_color">Couleur</string>
+    <string name="framekit_photo_canvas_blur">Flou</string>
+    <string name="framekit_photo_canvas_blur_strength">Intensité du flou</string>
+    <string name="framekit_photo_canvas_margin">Bordure</string>
+    <string name="framekit_photo_canvas_help">La photo est placée dans le format choisi sans être recadrée.</string>
 </resources>

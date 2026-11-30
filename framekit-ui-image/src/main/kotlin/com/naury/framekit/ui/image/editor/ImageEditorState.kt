@@ -169,6 +169,9 @@ internal enum class SessionNotice {
 
     /** 배경 제거 도구를 닫은 사이에 모델을 다 받았다. */
     CUTOUT_MODEL_READY,
+
+    /** 호스트가 정한 텍스트·스티커·도형 수가 다 차서 더 넣지 않았다. */
+    OVERLAY_LIMIT,
 }
 
 internal sealed interface ExportUiState {

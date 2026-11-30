@@ -55,6 +55,16 @@ public data class ImageEditorRequest(
         listOf(config.validate(), export.validate(), ui.validate(), catalog.validate()).forEach { result ->
             if (result is ValidationResult.Invalid) issues += result.issues
         }
+        // 저장 크기 한도가 최소 자르기 크기보다 작으면 그 크기를 지킬 수 없다.
+        val crop = config.crop
+        if (crop.hasMinimumSize && (
+                (export.maxWidth ?: Int.MAX_VALUE) < crop.minWidthPx ||
+                    (export.maxHeight ?: Int.MAX_VALUE) < crop.minHeightPx ||
+                    export.maxOutputPixels < crop.minWidthPx.toLong() * crop.minHeightPx
+                )
+        ) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "image.crop.minWidthPx", "The export size limits are smaller than the minimum crop")
+        }
         if (ui.uiFontId != null && catalog.fonts.none { it.id == ui.uiFontId }) {
             issues += ValidationIssue(ValidationCode.UNKNOWN_REFERENCE, "ui.uiFontId", "Font is not in the catalog")
         }

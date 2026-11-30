@@ -96,4 +96,12 @@
     <string name="framekit_overlay_move_down">Mover hacia abajo</string>
     <string name="framekit_overlay_larger">Agrandar</string>
     <string name="framekit_overlay_smaller">Achicar</string>
+    <string name="framekit_tool_photo_canvas">Lienzo</string>
+    <string name="framekit_photo_canvas_none">Ninguno</string>
+    <string name="framekit_photo_canvas_original">Original</string>
+    <string name="framekit_photo_canvas_color">Color</string>
+    <string name="framekit_photo_canvas_blur">Desenfoque</string>
+    <string name="framekit_photo_canvas_blur_strength">Intensidad del desenfoque</string>
+    <string name="framekit_photo_canvas_margin">Borde</string>
+    <string name="framekit_photo_canvas_help">La foto se ajusta a la proporción elegida sin recortarse.</string>
 </resources>

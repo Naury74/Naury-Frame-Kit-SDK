@@ -97,4 +97,12 @@
     <string name="framekit_overlay_move_down">Сдвинуть вниз</string>
     <string name="framekit_overlay_larger">Увеличить</string>
     <string name="framekit_overlay_smaller">Уменьшить</string>
+    <string name="framekit_tool_photo_canvas">Холст</string>
+    <string name="framekit_photo_canvas_none">Нет</string>
+    <string name="framekit_photo_canvas_original">Исходное</string>
+    <string name="framekit_photo_canvas_color">Цвет</string>
+    <string name="framekit_photo_canvas_blur">Размытие</string>
+    <string name="framekit_photo_canvas_blur_strength">Сила размытия</string>
+    <string name="framekit_photo_canvas_margin">Поля</string>
+    <string name="framekit_photo_canvas_help">Фото вписывается в выбранные пропорции без обрезки.</string>
 </resources>

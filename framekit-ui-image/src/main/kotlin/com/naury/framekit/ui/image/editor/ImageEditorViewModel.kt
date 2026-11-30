@@ -102,6 +102,13 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.random.Random
+import com.naury.framekit.core.canvas.CanvasBackground
+import com.naury.framekit.core.canvas.PhotoCanvas
+import com.naury.framekit.core.effect.AutoEnhance
+import com.naury.framekit.core.model.PixelSize as UprightSize
+import com.naury.framekit.image.render.ImageRenderPlanFactory
+import com.naury.framekit.image.render.PhotoCanvasRenderer
+import com.naury.framekit.ui.config.toCore
 
 /**
  * 이미지 편집 세션 하나의 상태 홀더.
@@ -191,6 +198,18 @@ internal class ImageEditorViewModel(
         }
 
     private val previewController = ImagePreviewController(viewModelScope, colorRenderer, renderDispatcher)
+    private val workDispatcher = renderDispatcher
+
+    private val _canvasBackdrop = MutableStateFlow<CanvasBackdropImage?>(null)
+
+    /** 틀의 흐린 바탕. 흐린 바탕을 쓰지 않거나 아직 만들지 못했으면 `null`. */
+    val canvasBackdrop: StateFlow<CanvasBackdropImage?> = _canvasBackdrop.asStateFlow()
+    private val canvasBackdropRequests = MutableStateFlow<CanvasBackdropRequest?>(null)
+
+    // 호스트가 허용한 자르기 비율(core 값)과 최소 크기(원본 px).
+    private val cropAspects: List<CropAspectRatio> = request.config.crop.aspects.map { it.toCore() }
+    private val minCropWidth = request.config.crop.minWidthPx.toDouble()
+    private val minCropHeight = request.config.crop.minHeightPx.toDouble()
 
     /** 표시 중인 프로젝트의 색상 효과 미리보기. 캔버스가 직접 그리면 `null`. */
     val renderedPreview: StateFlow<RenderedPreview?> = previewController.rendered
@@ -237,6 +256,7 @@ internal class ImageEditorViewModel(
                     ensureCutoutMask(current.displayed.cutout?.maskAssetId)
                     requestPreview(current)
                     requestPageThumbnail(current)
+                    requestCanvasBackdrop(current)
                     ensureCutoutModelChecked(current)
                 }
             }
@@ -249,6 +269,55 @@ internal class ImageEditorViewModel(
             }
         }
         viewModelScope.launch { cutoutMasks.collect { (state.value as? ImageEditorUiState.Ready)?.let(::requestPreview) } }
+        viewModelScope.launch {
+            canvasBackdropRequests.collectLatest { request ->
+                if (request == null) {
+                    _canvasBackdrop.value = null
+                    return@collectLatest
+                }
+                if (_canvasBackdrop.value?.request == request) return@collectLatest
+                delay(PAGE_THUMBNAIL_DEBOUNCE_MILLIS)
+                val image = withContext(workDispatcher) { renderBackdrop(request) } ?: return@collectLatest
+                _canvasBackdrop.value = CanvasBackdropImage(request, image)
+            }
+        }
+    }
+
+    // 흐린 바탕은 텍스트·스티커·그리기·워터마크를 빼고 그린 결과로 만든다. 저장할 때와 같은 작은 크기로 흐린다.
+    private fun requestCanvasBackdrop(ready: ImageEditorUiState.Ready) {
+        val project = ready.displayed
+        val blur = project.canvas?.background as? CanvasBackground.Blur
+        if (blur == null) {
+            canvasBackdropRequests.value = null
+            return
+        }
+        if (ready.activeTool?.isGeometry == true || ready.activeTool == ImageTool.DOCUMENT || ready.showingOriginal) return
+        // 여백·바탕 색은 흐린 바탕의 모양에 영향이 없으므로 요청에서 빼서, 그 값을 바꿀 때 다시 만들지 않는다.
+        val base = project.copy(overlays = emptyList(), drawing = emptyList(), watermark = null, revision = 0L, canvas = project.canvas?.copy(margin = 0.0))
+        canvasBackdropRequests.value = CanvasBackdropRequest(ready.preview, base, ready.source.metadata, project.cutout?.let { _cutoutMasks.value[it.maskAssetId] })
+    }
+
+    private fun renderBackdrop(request: CanvasBackdropRequest): Bitmap? = try {
+        val layout = ImageRenderPlanFactory.canvasLayout(request.project, request.metadata)
+        val blur = request.project.canvas?.background as? CanvasBackground.Blur
+        if (layout == null || blur == null) {
+            null
+        } else {
+            val content = pageThumbnailRenderer.render(
+                request.source, request.project.copy(canvas = null), request.metadata, PreviewMode.RESULT, BACKDROP_SOURCE_PX, BACKDROP_SOURCE_PX, request.cutoutMask,
+            )
+            try {
+                PhotoCanvasRenderer.backdrop(content, layout, blur)
+            } finally {
+                content.recycle()
+            }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
     private fun requestPreview(ready: ImageEditorUiState.Ready) {
@@ -519,7 +588,7 @@ internal class ImageEditorViewModel(
                     val preview = BitmapDecoder(registry, contentResolver).decode(info, sample)
                     val existing = page.transaction
                     if (existing != null) {
-                        ImageEditorUiState.Ready(preview, info, existing)
+                        ImageEditorUiState.Ready(preview, info, existing, brush = initialBrush())
                     } else {
                         val restored = session.attach(pendingRestore, page.input, info)
                         pendingRestore = null
@@ -539,6 +608,7 @@ internal class ImageEditorViewModel(
                     notice = pendingNotice ?: ready.notice,
                 )
                 pendingNotice = null
+                openInitialTool()
                 checkDocument(page, ready.preview.bitmap)
                 if (page.recognizeAfterLoad) {
                     page.recognizeAfterLoad = false
@@ -557,6 +627,15 @@ internal class ImageEditorViewModel(
                 _state.value = ImageEditorUiState.LoadFailed(EditorErrorCode.INSUFFICIENT_MEMORY, canChooseAnother = request.input is EditorInput.Pick)
             }
         }
+    }
+
+    // 호스트가 정한 첫 도구는 첫 사진을 처음 열 때 한 번만 연다. 다시 만들어진 Activity에서는 다시 열지 않는다.
+    private fun openInitialTool() {
+        val tool = config.initialTool ?: return
+        if (savedState.get<Boolean>(KEY_INITIAL_TOOL_OPENED) == true || pageIndex != 0) return
+        savedState[KEY_INITIAL_TOOL_OPENED] = true
+        if (tool == ImageTool.CUTOUT && !cutoutAvailable) return
+        selectTool(tool)
     }
 
     // IO 스레드에서 쪽 원본을 한 번만 등록하고 읽는다. 프로젝트의 SourceId가 바뀌지 않게 다시 쓰지 않는다.
@@ -661,7 +740,7 @@ internal class ImageEditorViewModel(
         preview: DecodedImage,
     ): ImageEditorUiState.Ready {
         val (transaction, notice) = restoredTransaction(session, restored, sourceId, info)
-        return ImageEditorUiState.Ready(preview, info, transaction, notice = notice)
+        return ImageEditorUiState.Ready(preview, info, transaction, notice = notice, brush = initialBrush())
     }
 
     private fun restoredTransaction(
@@ -671,10 +750,23 @@ internal class ImageEditorViewModel(
         info: ImageSourceInfo,
     ): Pair<HistoryTransaction<ImageProject>, SessionNotice?> {
         val projectId = ProjectId(restored?.snapshot?.projectId ?: UUID.randomUUID().toString())
-        val baseline = ImageProject(projectId, sourceId, watermark = config.watermark?.initialWatermark, grainSeed = restored?.snapshot?.grainSeed ?: Random.nextLong())
-        // 저장된 값이 지금 원본에 맞지 않으면(예: crop 범위 밖) 복원하지 않고 처음부터 연다.
+        val upright = info.metadata.uprightSize
+        // 자유 비율을 허용하지 않으면 허용한 비율의 가장 큰 가운데 자르기로 시작한다. 원본 비율이 맞으면 그대로 둔다.
+        val startAspect = if (config.crop.allowsFree || cropAspects.any { matches(it, GeometryEdit(), upright) }) null else cropAspects.first()
+        val startGeometry = startAspect?.let { GeometryOperations.withAspect(upright, GeometryEdit(), it) } ?: GeometryEdit()
+        if (!CropBoundsCalculator.canFit(GeometryFrame(upright, GeometryEdit()), startAspect ?: CropAspectRatio.Free, minCropWidth, minCropHeight)) {
+            throw FrameKitException(EditorErrorCode.SOURCE_TOO_SMALL, "Source is smaller than the minimum crop")
+        }
+        val baseline = ImageProject(
+            projectId,
+            sourceId,
+            geometry = startGeometry,
+            watermark = config.watermark?.initialWatermark,
+            grainSeed = restored?.snapshot?.grainSeed ?: Random.nextLong(),
+        )
+        // 저장된 값이 지금 원본에 맞지 않으면(예: crop 범위 밖, 자르기 제약 위반) 복원하지 않고 처음부터 연다.
         val committed = restored?.snapshot?.toProject(sourceId)
-            ?.takeIf { ImageProjectValidator.validate(it, info.metadata).isValid }
+            ?.takeIf { ImageProjectValidator.validate(it, info.metadata).isValid && meetsCropConstraints(it.geometry, upright) }
         var transaction = if (committed != null) {
             HistoryTransaction(EditHistory.restore(baseline, committed))
         } else {
@@ -694,6 +786,31 @@ internal class ImageEditorViewModel(
     }
 
     fun dismissNotice() = updateReady { it.copy(notice = null) }
+
+    // ---- 자르기 제약 ----
+
+    // [geometry]의 자르기가 [aspect]와 같은 비율이면 `true`. 자유 비율은 늘 맞는다.
+    private fun matches(aspect: CropAspectRatio, geometry: GeometryEdit, upright: UprightSize): Boolean {
+        if (aspect == CropAspectRatio.Free) return true
+        val frame = GeometryFrame(upright, geometry)
+        val target = CropBoundsCalculator.resolvePixelAspect(frame, aspect)
+        return abs(frame.pixelAspect(geometry.crop) / target - 1.0) < ASPECT_TOLERANCE
+    }
+
+    private fun meetsCropConstraints(geometry: GeometryEdit, upright: UprightSize): Boolean =
+        (config.crop.allowsFree || cropAspects.any { matches(it, geometry, upright) }) &&
+            CropBoundsCalculator.meetsSize(GeometryFrame(upright, geometry), geometry.crop, minCropWidth, minCropHeight)
+
+    // 자르기 도구를 열 때 고를 비율. 자유 비율을 허용하면 자유, 아니면 지금 자르기와 맞는 비율(없으면 첫 비율)이다.
+    private fun entryAspect(ready: ImageEditorUiState.Ready, geometry: GeometryEdit): CropAspectRatio =
+        if (config.crop.allowsFree) {
+            CropAspectRatio.Free
+        } else {
+            cropAspects.firstOrNull { matches(it, geometry, ready.source.metadata.uprightSize) } ?: cropAspects.first()
+        }
+
+    /** 자르기 패널에 보일 비율. */
+    internal val cropAspectOptions: List<CropAspectRatio> get() = cropAspects
 
     fun selectTool(tool: ImageTool) {
         showChrome()
@@ -716,7 +833,13 @@ internal class ImageEditorViewModel(
                     selectedOverlayId = null,
                     documentSuggestionDismissed = true,
                 )
-                tool.isDraft -> ready.copy(activeTool = tool, cropAspect = matchingAspect(ready), transaction = ready.transaction.begin(), selectedOverlayId = null)
+                tool.isDraft -> ready.copy(
+                    activeTool = tool,
+                    // 자유 비율을 쓸 수 있으면 지금 자른 모양과 맞는 비율로, 아니면 허용한 비율 가운데서 고른다.
+                    cropAspect = if (config.crop.allowsFree) matchingAspect(ready) else entryAspect(ready, ready.transaction.history.current.geometry),
+                    transaction = ready.transaction.begin(),
+                    selectedOverlayId = null,
+                )
                 else -> ready.copy(activeTool = tool)
             }
         }
@@ -736,14 +859,27 @@ internal class ImageEditorViewModel(
     }
 
     private fun openText(ready: ImageEditorUiState.Ready, existingId: String?): ImageEditorUiState.Ready {
+        if (existingId == null && overlayLimitReached(ready.transaction.history.current)) return ready.copy(notice = SessionNotice.OVERLAY_LIMIT)
         val begun = ready.transaction.begin()
         val draft = checkNotNull(begun.draft)
         val id = existingId ?: newId()
-        val project = if (existingId != null) draft else draft.copy(overlays = draft.overlays + ImageOverlay.Text(id, ""))
+        // 호스트가 색 견본을 정했으면 새 텍스트는 첫 견본 색으로 시작한다.
+        val style = swatches?.let { TextStyleSpec(colorArgb = it.first()) } ?: TextStyleSpec()
+        val project = if (existingId != null) draft else draft.copy(overlays = draft.overlays + ImageOverlay.Text(id, "", style = style))
         return ready.copy(activeTool = ImageTool.TEXT, transaction = begun.update(project), editingTextId = id, selectedOverlayId = id)
     }
 
-    fun updateText(text: String) = updateEditingText { it.copy(text = text) }
+    fun updateText(text: String) = updateEditingText { it.copy(text = config.toolOptions.maxTextLength?.let(text::take) ?: text) }
+
+    // 호스트가 색 견본을 정했으면 그리기는 첫 견본 색으로 시작한다.
+    private fun initialBrush(): BrushSettings = swatches?.let { BrushSettings(colorArgb = it.first()) } ?: BrushSettings()
+
+    /** 호스트가 정한 텍스트·그리기 색 견본. 없으면 `null`. */
+    internal val swatches: List<Int>? get() = config.toolOptions.opaqueSwatches
+
+    // 텍스트·스티커·도형 수가 호스트 한도에 닿았으면 `true`.
+    private fun overlayLimitReached(project: ImageProject): Boolean =
+        config.toolOptions.maxOverlayCount?.let { project.overlays.size >= it } == true
 
     fun updateTextStyle(transform: (TextStyleSpec) -> TextStyleSpec) = updateEditingText { it.copy(style = transform(it.style)) }
 
@@ -769,6 +905,8 @@ internal class ImageEditorViewModel(
     }
 
     override fun duplicateOverlay(id: String) {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        if (overlayLimitReached(ready.transaction.history.current)) return updateReady { it.copy(notice = SessionNotice.OVERLAY_LIMIT) }
         val copyId = newId()
         commitImmediate { OverlayEditing.duplicate(it, id, copyId) }
         updateReady { it.copy(selectedOverlayId = copyId) }
@@ -803,6 +941,8 @@ internal class ImageEditorViewModel(
 
     /** 캔버스 중앙에 스티커(이모지나 호스트 이미지의 에셋 id)를 실행 취소 한 단계로 추가하고 선택한다. */
     fun addSticker(assetId: String) {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        if (overlayLimitReached(ready.transaction.history.current)) return updateReady { it.copy(notice = SessionNotice.OVERLAY_LIMIT) }
         val id = newId()
         commitImmediate { it.copy(overlays = it.overlays + ImageOverlay.Sticker(id, assetId)) }
         updateReady { it.copy(selectedOverlayId = id) }
@@ -833,6 +973,7 @@ internal class ImageEditorViewModel(
     override fun beginShape(x: Double, y: Double) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         if (ready.activeTool != ImageTool.DRAW) return
+        if (overlayLimitReached(ready.transaction.history.current)) return updateReady { it.copy(notice = SessionNotice.OVERLAY_LIMIT) }
         shapeAnchor = PointN(x, y)
         val brush = ready.brush
         val shape = ImageOverlay.Shape(
@@ -1347,13 +1488,16 @@ internal class ImageEditorViewModel(
         when ((_state.value as? ImageEditorUiState.Ready)?.activeTool) {
             ImageTool.ADJUST -> return commitImmediate { it.copy(adjustments = Adjustments()) }
             ImageTool.FILTER -> return commitImmediate { it.copy(filter = FilterSelection()) }
+            ImageTool.CANVAS -> return updateCanvas { null }
             else -> Unit
         }
-        updateReady { it.copy(cropAspect = CropAspectRatio.Free) }
+        // 자유 비율을 허용하지 않으면 첫 비율로 되돌린다.
+        val resetAspect = if (config.crop.allowsFree) CropAspectRatio.Free else cropAspects.first()
+        updateReady { it.copy(cropAspect = resetAspect) }
         updateDraft { ready, geometry ->
             when (ready.activeTool) {
-                ImageTool.CROP -> geometry.copy(crop = CropBoundsCalculator.maxCrop(frameOf(ready, geometry), CropAspectRatio.Free))
-                ImageTool.ROTATE -> GeometryEdit()
+                ImageTool.CROP -> geometry.copy(crop = CropBoundsCalculator.maxCrop(frameOf(ready, geometry), resetAspect))
+                ImageTool.ROTATE -> if (config.crop.allowsFree) GeometryEdit() else GeometryOperations.withAspect(ready.source.metadata.uprightSize, GeometryEdit(), resetAspect)
                 else -> geometry
             }
         }
@@ -1509,6 +1653,53 @@ internal class ImageEditorViewModel(
 
     fun selectAdjustment(kind: AdjustmentKind) = updateReady { it.copy(adjustKind = kind) }
 
+    private var autoJob: Job? = null
+
+    /**
+     * 보정 전 결과(자르기·배경 제거 반영)의 밝기 분포로 노출·대비·밝은/어두운 영역·채도·색온도·색조를 정해 실행 취소 한 단계로
+     * 넣는다. 다른 보정 값은 그대로 둔다.
+     */
+    fun autoAdjust() {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        if (ready.activeTool != ImageTool.ADJUST || ready.transaction.isActive || ready.export != null || autoJob?.isActive == true) return
+        val current = ready.transaction.history.current
+        val plain = current.copy(
+            adjustments = Adjustments(), filter = FilterSelection(), privacyMasks = emptyList(), overlays = emptyList(), drawing = emptyList(),
+            watermark = null, canvas = null,
+        )
+        val mask = current.cutout?.let { _cutoutMasks.value[it.maskAssetId] }
+        autoJob = viewModelScope.launch {
+            val adjustments = withContext(workDispatcher) {
+                try {
+                    val bitmap = pageThumbnailRenderer.render(ready.preview, plain, ready.source.metadata, PreviewMode.RESULT, AUTO_SAMPLE_PX, AUTO_SAMPLE_PX, mask)
+                    try {
+                        val pixels = IntArray(bitmap.width * bitmap.height)
+                        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        AutoEnhance.adjustments(pixels, current.adjustments)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+            } ?: return@launch
+            if (adjustments != current.adjustments) commitImmediate { it.copy(adjustments = adjustments) }
+        }
+    }
+
+    // ---- 틀 ----
+
+    /** 틀 도구에서 바꾼 값. `null`은 틀 없음이다. 적용하기 전까지는 초안이다. */
+    fun updateCanvas(transform: (PhotoCanvas?) -> PhotoCanvas?) = updateReady { ready ->
+        val draft = ready.transaction.draft ?: return@updateReady ready
+        if (ready.activeTool != ImageTool.CANVAS) return@updateReady ready
+        ready.copy(transaction = ready.transaction.update(draft.copy(canvas = transform(draft.canvas))))
+    }
+
     /** 선택한 보정 항목의 슬라이더 이동. 드래그의 첫 호출이 제스처를 시작한다. */
     fun changeAdjustment(display: Float) = updateGesture { ready, project ->
         val kind = ready.adjustKind
@@ -1559,13 +1750,15 @@ internal class ImageEditorViewModel(
         val geometry = ready.transaction.history.current.geometry
         val frame = frameOf(ready, geometry)
         val actual = frame.pixelAspect(geometry.crop).takeIf { it.isFinite() && it > 0.0 } ?: return CropAspectRatio.Free
-        val candidates = listOfNotNull(lastCropAspect) + if (geometry.crop == RectN.Full) emptyList() else CropAspectRatio.presets
+        val candidates = (listOfNotNull(lastCropAspect) + if (geometry.crop == RectN.Full) emptyList() else CropAspectRatio.presets).filter { it in cropAspects }
         return candidates.firstOrNull { aspect ->
             aspect != CropAspectRatio.Free && abs(CropBoundsCalculator.resolvePixelAspect(frame, aspect) / actual - 1.0) < ASPECT_MATCH_TOLERANCE
         } ?: CropAspectRatio.Free
     }
 
     fun selectAspect(aspect: CropAspectRatio) {
+        // 자유 비율이 없으면 직접 입력도 없으므로 목록 밖 비율은 받지 않는다.
+        if (!config.crop.allowsFree && aspect !in cropAspects) return
         lastCropAspect = aspect
         updateReady { it.copy(cropAspect = aspect) }
         updateDraft { ready, geometry -> GeometryOperations.withAspect(ready.source.metadata.uprightSize, geometry, aspect) }
@@ -1587,7 +1780,7 @@ internal class ImageEditorViewModel(
                 CropAspectRatio.Free -> null
                 else -> CropBoundsCalculator.resolvePixelAspect(frame, ratio)
             }
-            geometry.copy(crop = CropHandleDrag.drag(frame, start, handle, dx, dy, aspect))
+            geometry.copy(crop = CropHandleDrag.drag(frame, start, handle, dx, dy, aspect, minCropWidth, minCropHeight))
         }
     }
 
@@ -1601,12 +1794,19 @@ internal class ImageEditorViewModel(
     fun rotateRight() = updateDraft { ready, geometry -> keepAspect(ready, GeometryOperations.rotateClockwise(geometry)) }
 
     // 자르기 중 90° 회전하면 프레임의 가로세로가 뒤바뀐다. 고른 비율 칩과 실제 프레임이 어긋나지 않도록 다시 맞춘다.
-    private fun keepAspect(ready: ImageEditorUiState.Ready, geometry: GeometryEdit): GeometryEdit =
-        if (ready.activeTool == ImageTool.CROP && ready.cropAspect != CropAspectRatio.Free) {
-            GeometryOperations.withAspect(ready.source.metadata.uprightSize, geometry, ready.cropAspect)
-        } else {
-            geometry
+    // 자유 비율을 허용하지 않으면 회전 도구에서도 돌리기 전 비율을 유지한다.
+    private fun keepAspect(ready: ImageEditorUiState.Ready, geometry: GeometryEdit): GeometryEdit {
+        val upright = ready.source.metadata.uprightSize
+        return when {
+            ready.activeTool == ImageTool.CROP && ready.cropAspect != CropAspectRatio.Free -> GeometryOperations.withAspect(upright, geometry, ready.cropAspect)
+            !config.crop.allowsFree -> {
+                val before = ready.displayed.geometry
+                val aspect = cropAspects.firstOrNull { matches(it, before, upright) } ?: cropAspects.first()
+                GeometryOperations.withAspect(upright, geometry, aspect)
+            }
+            else -> geometry
         }
+    }
 
     fun flipHorizontal() = updateDraft { _, geometry -> GeometryOperations.flipHorizontal(geometry) }
 
@@ -1615,7 +1815,12 @@ internal class ImageEditorViewModel(
     fun changeStraighten(degrees: Double) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         val start = straightenStart ?: ready.displayed.geometry.also { straightenStart = it }
-        updateDraft { current, _ -> GeometryOperations.withStraighten(current.source.metadata.uprightSize, start, degrees) }
+        updateDraft { current, geometry ->
+            val upright = current.source.metadata.uprightSize
+            val next = GeometryOperations.withStraighten(upright, start, degrees)
+            // 기울이면 자르기가 줄어든다. 최소 크기보다 작아지는 각도에서는 멈춘다.
+            if (CropBoundsCalculator.meetsSize(GeometryFrame(upright, next), next.crop, minCropWidth, minCropHeight)) next else geometry
+        }
     }
 
     fun finishStraighten() {
@@ -1884,6 +2089,10 @@ internal class ImageEditorViewModel(
         const val KEY_PAGE_ORIGINAL_IDS = "framekit_page_original_ids"
         const val KEY_PAGE_ORIGINALS = "framekit_page_originals"
         const val KEY_SHARED_WATERMARK = "framekit_shared_watermark"
+        const val KEY_INITIAL_TOOL_OPENED = "framekit_initial_tool_opened"
+        const val ASPECT_TOLERANCE = 1e-3
+        const val AUTO_SAMPLE_PX = 256
+        const val BACKDROP_SOURCE_PX = 256
         const val DEFAULT_MEMORY_BUDGET = 256L * 1024 * 1024
         const val MIN_DOCUMENT_CHARACTERS = 20
         const val DOCUMENT_STALE_MILLIS = 7L * 24 * 60 * 60 * 1000
@@ -1903,6 +2112,17 @@ internal class ImageEditorViewModel(
         const val MIN_SHAPE_RATIO = 0.001
     }
 }
+
+/** 틀의 흐린 바탕을 만들 때 필요한 것. 같은 요청이면 다시 만들지 않는다. */
+internal data class CanvasBackdropRequest(
+    val source: DecodedImage,
+    val project: ImageProject,
+    val metadata: SourceMetadata,
+    val cutoutMask: Bitmap?,
+)
+
+/** [request]로 만든 흐린 바탕. */
+internal class CanvasBackdropImage(val request: CanvasBackdropRequest, val bitmap: Bitmap)
 
 /** 지금 쪽 미리보기를 편집 내용대로 다시 그릴 때 필요한 것. */
 private data class PageThumbnailRequest(

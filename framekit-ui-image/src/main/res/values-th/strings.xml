@@ -94,4 +94,12 @@
     <string name="framekit_overlay_move_down">เลื่อนลง</string>
     <string name="framekit_overlay_larger">ขยายให้ใหญ่ขึ้น</string>
     <string name="framekit_overlay_smaller">ย่อให้เล็กลง</string>
+    <string name="framekit_tool_photo_canvas">แคนวาส</string>
+    <string name="framekit_photo_canvas_none">ไม่มี</string>
+    <string name="framekit_photo_canvas_original">ต้นฉบับ</string>
+    <string name="framekit_photo_canvas_color">สี</string>
+    <string name="framekit_photo_canvas_blur">เบลอ</string>
+    <string name="framekit_photo_canvas_blur_strength">ระดับความเบลอ</string>
+    <string name="framekit_photo_canvas_margin">ขอบ</string>
+    <string name="framekit_photo_canvas_help">ใส่รูปลงในสัดส่วนที่เลือกโดยไม่ครอบตัด</string>
 </resources>

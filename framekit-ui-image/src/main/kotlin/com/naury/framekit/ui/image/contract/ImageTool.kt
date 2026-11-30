@@ -43,6 +43,12 @@ public enum class ImageTool(internal val isDraft: Boolean) {
      * 호스트가 [ImageEditorConfig.watermark]를 잠그면 숨겨진다.
      */
     WATERMARK(isDraft = true),
+
+    /**
+     * 사진을 고른 비율(원본·1:1·4:5·9:16·16:9)의 바탕에 자르지 않고 맞춰 넣고, 둘레를 색이나 흐린 사진으로 채운다. 여백도
+     * 줄 수 있다. 적용 전까지 변경은 초안이며, 저장 크기는 바탕 크기가 된다.
+     */
+    CANVAS(isDraft = true),
     ;
 
     /** 잘린 결과 대신 회전된 이미지 전체를 보여주는 도구. */
@@ -50,6 +56,6 @@ public enum class ImageTool(internal val isDraft: Boolean) {
 
     public companion object {
         /** 이 버전에서 사용할 수 있는 도구, 레일 순서대로. */
-        public val defaults: Set<ImageTool> = linkedSetOf(CROP, ROTATE, DOCUMENT, CUTOUT, ADJUST, FILTER, TEXT, STICKER, DRAW, PRIVACY, WATERMARK)
+        public val defaults: Set<ImageTool> = linkedSetOf(CROP, ROTATE, DOCUMENT, CUTOUT, ADJUST, FILTER, CANVAS, TEXT, STICKER, DRAW, PRIVACY, WATERMARK)
     }
 }
