@@ -10,12 +10,15 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import androidx.media3.common.MimeTypes
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.naury.framekit.android.output.AppFileOutputStore
 import com.naury.framekit.android.output.OutputTarget
 import com.naury.framekit.android.result.EditedMedia
@@ -28,6 +31,10 @@ import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.validation.ValidationResult
 import com.naury.framekit.core.validation.VideoProjectValidator
 import com.naury.framekit.core.video.TimelineTimeMapper
+import com.naury.framekit.core.video.VideoBitrates
+import com.naury.framekit.core.video.VideoCodec
+import com.naury.framekit.core.video.VideoQuality
+import com.naury.framekit.video.frame.StillFrameStore
 import com.naury.framekit.core.video.VideoProject
 import com.naury.framekit.video.VideoPlanFactory
 import com.naury.framekit.video.media3.Media3CompositionFactory
@@ -57,18 +64,30 @@ public sealed interface VideoExportProgress {
 }
 
 /**
- * Media3 Transformer로 [VideoProject]를 MP4(H.264/AAC)로 내보낸다.
+ * Media3 Transformer로 [VideoProject]를 MP4(H.264 또는 HEVC/AAC)로 내보낸다.
  *
  * Transformer의 생성·시작·polling·취소는 main looper에서 하고, 인코딩 자체는 Media3의 자체 thread에서
  * 실행된다. coroutine을 취소하면 Transformer를 취소하고 멈출 때까지 기다린 뒤 partial 파일을 지운다.
- * 결과물은 공개하기 전에 영상 트랙과 길이를 검사한다.
+ * 결과물은 공개하기 전에 영상 트랙과 길이를 검사한다. 화질·코덱·목표 크기는 [VideoExportEstimator]로 정한다.
+ *
+ * @param stillFrames 정지 화면 클립의 프레임 이미지를 만드는 곳.
  */
 public class VideoExportCoordinator(
     context: Context,
     private val outputStore: AppFileOutputStore = AppFileOutputStore(context),
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val stillFrames: StillFrameStore = StillFrameStore(context),
 ) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("stillFrames를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        context: Context,
+        outputStore: AppFileOutputStore = AppFileOutputStore(context),
+        mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) : this(context, outputStore, mainDispatcher, ioDispatcher, StillFrameStore(context))
+
     private val appContext = context.applicationContext
 
     /**
@@ -76,7 +95,7 @@ public class VideoExportCoordinator(
      * @param audioSources 배경 음악 원본 정보. [locations]에 음악 원본의 위치도 넣는다.
      * @throws FrameKitException `INVALID_PROJECT`, `INVALID_CONFIGURATION`, `INSUFFICIENT_STORAGE`,
      *   `DECODE_FAILED`, `UNSUPPORTED_FORMAT`, `ENCODE_FAILED`, `SOURCE_UNAVAILABLE` 또는
-     *   `OUTPUT_WRITE_FAILED`.
+     *   `OUTPUT_WRITE_FAILED`. [VideoExportConfig.maxFileSizeBytes]에 맞출 수 없으면 `UNSUPPORTED_OPERATION`이며 파일은 남지 않는다.
      */
     public suspend fun export(
         project: VideoProject,
@@ -101,20 +120,40 @@ public class VideoExportCoordinator(
         if (projectCheck is ValidationResult.Invalid) {
             throw FrameKitException(EditorErrorCode.INVALID_PROJECT, projectCheck.issues.joinToString { "${it.path}: ${it.code}" })
         }
-        val plan = VideoPlanFactory.create(project, sources, locations, config.maxShortSide, audioSources)
+        val plan = withContext(ioDispatcher) {
+            stillFrames.prepare(VideoPlanFactory.create(project, sources, locations, config.maxShortSide, audioSources))
+        }
         val durationUs = TimelineTimeMapper.durationUs(project.timeline)
+        val estimate = VideoExportEstimator.estimate(plan, config)
+        if (estimate.sizeLimitUnreachable) {
+            throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "File size limit unreachable, minimum ${estimate.minimumBytes} bytes")
+        }
         checkStorage(plan.canvasSize.width, plan.canvasSize.height, durationUs, config.maxFrameRate)
         val composition = Media3CompositionFactory.create(plan, config.maxFrameRate)
 
         val warnings = mutableListOf<ExportWarning>()
         if (plan.clips.any { it.source.isHdr }) warnings += ExportWarning.HDR_CONVERTED_TO_SDR
-        if (plan.clips.any { (it.source.frameRate ?: 0f) * it.clip.speed > config.maxFrameRate + 0.5f }) warnings += ExportWarning.FRAME_RATE_REDUCED
+        if (plan.clips.any { !it.clip.freezeFrame && (it.source.frameRate ?: 0f) * it.clip.speed > config.maxFrameRate + 0.5f }) warnings += ExportWarning.FRAME_RATE_REDUCED
+        if (config.codec == VideoCodec.HEVC && estimate.codec != VideoCodec.HEVC) warnings += ExportWarning.CODEC_FALLBACK
+        if (estimate.reducedForSize) warnings += ExportWarning.QUALITY_REDUCED_FOR_SIZE
 
         val partial = withContext(ioDispatcher) { outputStore.createPartial(EXTENSION) }
         var published: File? = null
         var delivered = false
         try {
-            withContext(mainDispatcher) { runTransformer(composition, partial, config, warnings, onProgress) }
+            withContext(mainDispatcher) { runTransformer(composition, partial, config, estimate.codec, estimate.videoBitrate, warnings, onProgress) }
+            val limit = config.maxFileSizeBytes
+            if (limit != null && partial.length() > limit) {
+                // 인코더가 목표 비트레이트를 넘겼다. 넘은 비율만큼 낮춰 한 번만 다시 만든다.
+                val used = estimate.videoBitrate ?: VideoBitrates.videoBitrate(estimate.width, estimate.height, estimate.frameRate, config.quality, estimate.codec)
+                val retry = (used * limit.toDouble() / partial.length() * VideoBitrates.SIZE_SAFETY).toLong()
+                val floor = VideoBitrates.videoBitrate(estimate.width, estimate.height, estimate.frameRate, VideoQuality.LOW, estimate.codec, config.maxVideoBitrate)
+                if (retry < floor) throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "File size limit exceeded")
+                warnings += ExportWarning.QUALITY_REDUCED_FOR_SIZE
+                withContext(ioDispatcher) { partial.delete() }
+                withContext(mainDispatcher) { runTransformer(composition, partial, config, estimate.codec, retry, warnings, onProgress) }
+                if (partial.length() > limit) throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "File size limit exceeded")
+            }
             onProgress(VideoExportProgress.Finalizing)
             val media = withContext(ioDispatcher + NonCancellable) {
                 val output = verify(partial)
@@ -143,6 +182,8 @@ public class VideoExportCoordinator(
         composition: Composition,
         output: File,
         config: VideoExportConfig,
+        codec: VideoCodec,
+        videoBitrate: Long?,
         warnings: MutableList<ExportWarning>,
         onProgress: (VideoExportProgress) -> Unit,
     ): ExportResult = coroutineScope {
@@ -161,8 +202,9 @@ public class VideoExportCoordinator(
         try {
             suspendCancellableCoroutine<ExportResult> { continuation ->
                 val transformer = Transformer.Builder(appContext)
-                    .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setVideoMimeType(if (codec == VideoCodec.HEVC) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                    .apply { encoderFactory(videoBitrate)?.let(::setEncoderFactory) }
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             if (continuation.isActive) continuation.resume(exportResult)
@@ -196,6 +238,15 @@ public class VideoExportCoordinator(
         } finally {
             poller.cancel()
         }
+    }
+
+    // 기본 설정(비트레이트 null)은 이전 판과 같도록 Media3 기본 인코더 설정을 그대로 둔다.
+    private fun encoderFactory(videoBitrate: Long?): DefaultEncoderFactory? {
+        videoBitrate ?: return null
+        return DefaultEncoderFactory.Builder(appContext)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(videoBitrate.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).build())
+            .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(VideoBitrates.AUDIO_BITRATE).build())
+            .build()
     }
 
     private class OutputInfo(val width: Int, val height: Int, val durationUs: Long)

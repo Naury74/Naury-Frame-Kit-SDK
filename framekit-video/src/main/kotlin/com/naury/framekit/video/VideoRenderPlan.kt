@@ -27,6 +27,8 @@ public data class ResolvedAudio(val clip: AudioClip, val source: AudioSourceInfo
  *
  * @property canvasSize 출력 프레임 크기. 첫 클립의 편집 후 크기를 [maxShortSide]로 제한하고,
  *   긴 변은 4096을 넘지 않게 줄이며, 인코더 요구에 맞춰 짝수로 반올림한다.
+ * @property stillFrames 정지 화면 클립 id별 원본 프레임 이미지. [com.naury.framekit.video.frame.StillFrameStore.prepare]가 채운다.
+ *   정지 화면 클립이 있는데 비어 있으면 미리보기·저장이 실패한다.
  */
 public data class VideoRenderPlan(
     val projectRevision: Long,
@@ -34,7 +36,18 @@ public data class VideoRenderPlan(
     val canvasSize: PixelSize,
     val clips: List<ResolvedClip>,
     val audio: List<ResolvedAudio> = emptyList(),
-)
+    val stillFrames: Map<String, SourceLocation> = emptyMap(),
+) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("stillFrames를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        projectRevision: Long,
+        project: VideoProject,
+        canvasSize: PixelSize,
+        clips: List<ResolvedClip>,
+        audio: List<ResolvedAudio> = emptyList(),
+    ) : this(projectRevision, project, canvasSize, clips, audio, emptyMap())
+}
 
 /** [VideoRenderPlan]을 만든다. */
 public object VideoPlanFactory {
