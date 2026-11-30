@@ -10,6 +10,8 @@ import com.naury.framekit.core.model.ProjectSnapshot
 import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.overlay.ImageOverlay
 import com.naury.framekit.core.overlay.PrivacyMask
+import com.naury.framekit.core.overlay.TextAnimation
+import com.naury.framekit.core.overlay.TextAnimations
 import kotlin.math.roundToLong
 
 /**
@@ -166,8 +168,29 @@ public object TimeRanges {
     )
 }
 
-/** 출력 타임라인의 [range] 동안 보이는 텍스트나 스티커. 출력 캔버스 기준으로 배치한다. */
-public data class TimedOverlay(val overlay: ImageOverlay, val range: TimeRangeUs)
+/**
+ * 출력 타임라인의 [range] 동안 보이는 텍스트나 스티커. 출력 캔버스 기준으로 배치한다.
+ *
+ * @property animation [range] 시작과 끝에 주는 등장·퇴장 효과([TextAnimations] 참고). 편집기는 텍스트에만 고르게 한다.
+ */
+public data class TimedOverlay(
+    val overlay: ImageOverlay,
+    val range: TimeRangeUs,
+    val animation: TextAnimation = TextAnimation.NONE,
+) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("animation을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(overlay: ImageOverlay, range: TimeRangeUs) : this(overlay, range, TextAnimation.NONE)
+
+    /** [timeUs](출력 시각, µs)에 보이는 모습. 등장·퇴장 효과의 불투명도·크기·이동을 적용한다. 글자 수는 [revealedLength]로 구한다. */
+    public fun overlayAt(timeUs: Long): ImageOverlay = TextAnimations.apply(overlay, TextAnimations.frame(animation, range, timeUs))
+
+    /** [timeUs]에 보일 글자 수(UTF-16 단위). 텍스트가 아니면 `null`, 모두 보이면 텍스트 길이다. */
+    public fun revealedLength(timeUs: Long): Int? {
+        val text = (overlay as? ImageOverlay.Text)?.text ?: return null
+        return TextAnimations.revealedLength(text, TextAnimations.frame(animation, range, timeUs).reveal)
+    }
+}
 
 /** 출력 타임라인의 [range] 동안 출력 캔버스 일부에 적용하는 모자이크 또는 블러. */
 public data class TimedPrivacyMask(val mask: PrivacyMask, val range: TimeRangeUs)

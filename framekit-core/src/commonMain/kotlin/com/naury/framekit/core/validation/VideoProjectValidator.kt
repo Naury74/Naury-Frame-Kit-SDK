@@ -4,6 +4,7 @@ import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.model.SourceMetadata
 import com.naury.framekit.core.overlay.MaskShape
+import com.naury.framekit.core.overlay.TextAnimation
 import com.naury.framekit.core.video.ClipTransition
 import com.naury.framekit.core.video.FreezeFrames
 import com.naury.framekit.core.video.TimeRangeUs
@@ -49,6 +50,13 @@ public object VideoProjectValidator {
         (timeline.overlays.map { it.range } + timeline.privacyMasks.map { it.range }).forEachIndexed { index, range ->
             if (range.isEmpty || range.startUs < 0 || range.endExclusiveUs > duration) {
                 issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "timeline.timed[$index].range", "Must lie inside the timeline")
+            }
+        }
+        timeline.overlays.forEachIndexed { index, timed ->
+            val animation = timed.animation
+            val range = TextAnimation.MIN_DURATION_US..TextAnimation.MAX_DURATION_US
+            if (animation.enterDurationUs !in range || animation.exitDurationUs !in range) {
+                issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "timeline.overlays[$index].animation", "Durations must be in $range µs")
             }
         }
         OverlayValidator.validate(timeline.overlays.map { it.overlay }, emptyList(), issues)
