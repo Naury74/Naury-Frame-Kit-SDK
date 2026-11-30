@@ -298,9 +298,16 @@ private fun SelectedAudioControls(audio: MotionAudio, viewModel: MotionEditorVie
         )
         SmallAction(painterResource(UiR.drawable.framekit_ic_trim), stringResource(R.string.framekit_motion_audio_split), colors.foreground, viewModel::splitSelectedAudio)
         SmallAction(painterResource(R.drawable.framekit_ic_loudness), stringResource(R.string.framekit_motion_loudness_match), colors.foreground, viewModel::matchSelectedAudioLoudness)
-        SmallAction(rememberVectorPainter(Icons.Filled.Refresh), stringResource(UiR.string.framekit_track_loop), if (audio.loop) colors.accent else colors.foregroundMuted) { viewModel.setSelectedAudioLoop(!audio.loop) }
+        // 켜짐은 색으로만 보이므로 TalkBack에는 켜짐 상태로 알린다.
+        SmallAction(
+            rememberVectorPainter(Icons.Filled.Refresh),
+            stringResource(UiR.string.framekit_track_loop),
+            if (audio.loop) colors.accent else colors.foregroundMuted,
+            onClick = { viewModel.setSelectedAudioLoop(!audio.loop) },
+            checked = audio.loop,
+        )
         SmallAction(rememberVectorPainter(Icons.Filled.Delete), stringResource(UiR.string.framekit_track_remove), colors.foreground, viewModel::deleteSelectedAudio)
-        SmallAction(rememberVectorPainter(Icons.Filled.Close), stringResource(UiR.string.framekit_action_close), colors.foregroundMuted) { viewModel.selectAudio(null) }
+        SmallAction(rememberVectorPainter(Icons.Filled.Close), stringResource(UiR.string.framekit_action_close), colors.foregroundMuted, { viewModel.selectAudio(null) })
     }
     ValueSlider(
         label = stringResource(UiR.string.framekit_track_volume),
@@ -326,8 +333,14 @@ private fun SelectedAudioControls(audio: MotionAudio, viewModel: MotionEditorVie
 }
 
 @Composable
-private fun SmallAction(icon: androidx.compose.ui.graphics.painter.Painter, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    KLabeledIconButton(icon, label, onClick, tint = tint)
+private fun SmallAction(
+    icon: androidx.compose.ui.graphics.painter.Painter,
+    label: String,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    checked: Boolean? = null,
+) {
+    KLabeledIconButton(icon, label, onClick, tint = tint, checked = checked)
 }
 
 /** 텍스트·스티커의 움직임 고르기. */

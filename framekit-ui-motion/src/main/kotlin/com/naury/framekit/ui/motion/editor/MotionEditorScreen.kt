@@ -33,9 +33,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.naury.kinetica.ui.KIconButton
+import com.naury.kinetica.ui.PlayPauseIcon
 import com.naury.kinetica.ui.KSeekBar
 import com.naury.kinetica.ui.KSeekChapter
 import com.naury.kinetica.ui.KTone
@@ -411,13 +413,12 @@ private fun PlaybackRow(state: MotionEditorUiState.Ready, viewModel: MotionEdito
     val duration = remember(state.displayed, state.sourceDurationMs) { durationOf(state) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         KIconButton(
-            painterResource(if (state.playing) UiR.drawable.framekit_ic_pause else UiR.drawable.framekit_ic_play),
             stringResource(if (state.playing) R.string.framekit_motion_pause else R.string.framekit_motion_play),
             viewModel::togglePlayback,
             variant = KVariant.Text,
             tone = KTone.Neutral,
             size = 48.dp,
-        )
+        ) { PlayPauseIcon(state.playing, Modifier.size(24.dp)) }
         // 슬라이드쇼는 사진마다 구간을 나눠 장면 경계를 보여 준다.
         val chapters = remember(state.displayed, duration) {
             val project = state.displayed

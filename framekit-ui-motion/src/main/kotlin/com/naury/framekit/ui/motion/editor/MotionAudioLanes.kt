@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -34,6 +32,7 @@ import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.motion.model.MotionAudio
 import com.naury.framekit.ui.motion.R
 import com.naury.framekit.video.audio.Waveform
+import com.naury.kinetica.ui.kCustomActions
 import kotlin.math.abs
 
 /**
@@ -62,7 +61,7 @@ internal fun MotionAudioLanes(
     val measurer = rememberTextMeasurer()
     val current by rememberUpdatedState(Lanes(audio, selectedId, durationMs.coerceAtLeast(1)))
     val actions by rememberUpdatedState(LaneActions(onSelect, onAdd, onBeginDrag, onDrag, onEndDrag, onSeek))
-    // 캔버스에 그린 조각은 TalkBack이 찾지 못하므로, 조각마다 고르기 동작을 붙인다.
+    // 캔버스에 그린 조각은 TalkBack이 찾지 못하므로, 조각마다 고르기 동작을 붙인다. 노드 하나가 받는 수를 넘으면 앞쪽 조각만 남는다.
     val selectLabel = stringResource(R.string.framekit_motion_audio_select)
     val pieceActions = audio.map { piece ->
         CustomAccessibilityAction(selectLabel.format(names[piece.sourceId] ?: labels[piece.role].orEmpty())) {
@@ -77,7 +76,7 @@ internal fun MotionAudioLanes(
             .height(LANE_HEIGHT * 2 + LANE_GAP)
             // 화면 가장자리 가까운 손잡이를 끌 때 뒤로 가기 몸짓이 먼저 반응하지 않게 한다.
             .systemGestureExclusion()
-            .semantics { customActions = pieceActions }
+            .kCustomActions(pieceActions)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
