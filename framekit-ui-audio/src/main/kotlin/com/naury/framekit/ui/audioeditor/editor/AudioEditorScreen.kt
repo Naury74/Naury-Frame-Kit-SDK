@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.naury.kinetica.ui.KSheet
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.heading
@@ -91,6 +93,8 @@ import com.naury.framekit.ui.R as UiR
 @Composable
 internal fun AudioEditorScreen(viewModel: AudioEditorViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 홈으로 나가도 소리가 이어지지 않게 한다.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
     var pickLaunched by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         pickLaunched = false

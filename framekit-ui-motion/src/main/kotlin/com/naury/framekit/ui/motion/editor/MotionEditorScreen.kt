@@ -1,5 +1,7 @@
 package com.naury.framekit.ui.motion.editor
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.naury.framekit.core.video.AudioRole
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -106,6 +108,8 @@ import com.naury.framekit.ui.R as UiR
 @Composable
 internal fun MotionEditorScreen(viewModel: MotionEditorViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 홈으로 나가도 소리와 그리기가 이어지지 않게 한다.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
     var pickerLaunched by rememberSaveable { mutableStateOf(false) }
     val ui = FrameKitTheme.config
     val picker = rememberLauncherForActivityResult(MediaPickerContract()) { result ->

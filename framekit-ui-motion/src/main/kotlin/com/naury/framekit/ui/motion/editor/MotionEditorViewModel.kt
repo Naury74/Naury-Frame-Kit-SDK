@@ -299,6 +299,11 @@ internal class MotionEditorViewModel(
         requestRender()
     }
 
+    /** 화면이 가려지면 미리보기를 멈춘다. */
+    fun onStop() {
+        if (ready()?.playing == true) pause()
+    }
+
     private fun pause() {
         playbackJob?.cancel()
         audioPlayer?.pauseAll()
