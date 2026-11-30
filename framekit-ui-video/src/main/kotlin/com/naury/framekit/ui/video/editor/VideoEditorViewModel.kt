@@ -68,6 +68,7 @@ import com.naury.framekit.ui.video.contract.VideoTool
 import com.naury.framekit.ui.video.editor.VideoSessionRecorder.Companion.toInput
 import com.naury.framekit.ui.video.editor.VideoSessionRecorder.Companion.toReference
 import com.naury.framekit.ui.video.editor.VideoTimelineEditing as Edit
+import com.naury.framekit.ui.video.timeline.TimelineItemKind
 import com.naury.framekit.video.VideoPlanFactory
 import com.naury.framekit.video.export.VideoExportProgress
 import com.naury.framekit.video.preview.VideoPlaybackState
@@ -1312,6 +1313,30 @@ internal class VideoEditorViewModel(
 
     override fun selectOverlay(id: String?) = updateReady { it.copy(selectedOverlayId = id) }
 
+    /**
+     * 타임라인에서 텍스트·스티커·가리기 항목을 눌렀다. 도구가 닫혀 있으면 그 항목의 도구를 열고 고른다.
+     * 텍스트 도구로 다른 텍스트를 고치는 중이면 무시한다.
+     */
+    fun openTimelineItem(kind: TimelineItemKind, id: String) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (ready.activeTool == VideoTool.TEXT) return
+        when (kind) {
+            TimelineItemKind.OVERLAY -> {
+                val overlay = ready.displayed.timeline.overlays.firstOrNull { it.overlay.id == id }?.overlay ?: return
+                if (ready.activeTool == null) {
+                    if (overlay is ImageOverlay.Text && VideoTool.TEXT in config.enabledTools) return editText(id)
+                    if (overlay is ImageOverlay.Sticker) selectTool(VideoTool.STICKER)
+                }
+                selectOverlay(id)
+            }
+            TimelineItemKind.MASK -> {
+                if (ready.activeTool == null) selectTool(VideoTool.PRIVACY)
+                selectMask(id)
+            }
+            TimelineItemKind.MUSIC -> Unit
+        }
+    }
+
     fun deleteOverlay(id: String) {
         commitImmediate { Edit.removeOverlay(it, id) }
         updateReady { if (it.selectedOverlayId == id) it.copy(selectedOverlayId = null) else it }
@@ -1471,13 +1496,25 @@ internal class VideoEditorViewModel(
         }
     }
 
-    /** 텍스트·스티커의 시작(또는 끝)을 재생 위치로 옮긴다. 최소 한 프레임은 남긴다. */
+    /** 텍스트·스티커의 시작(또는 끝)을 재생 위치로 옮긴다. 최소 한 프레임은 남긴다. 텍스트 도구에서는 초안을 고친다. */
     fun setOverlayEdge(id: String, start: Boolean) {
         val position = engine.state.value.positionUs
-        commitImmediate { project ->
+        val change: (VideoProject) -> VideoProject = { project ->
             val duration = TimelineTimeMapper.durationUs(project.timeline)
             Edit.updateOverlay(project, id) { it.copy(range = Edit.moveEdge(it.range, position, start, duration, FRAME_US)) }
         }
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (ready.activeTool == VideoTool.TEXT) {
+            updateReady { r -> r.transaction.draft?.let { r.copy(transaction = r.transaction.update(change(it))) } ?: r }
+        } else {
+            commitImmediate(change)
+        }
+    }
+
+    /** 텍스트 도구에서 고치던 텍스트를 지우고 도구를 닫는다. 새로 연 텍스트면 기록이 남지 않는다. */
+    fun deleteEditingText() {
+        updateEditingText { it.copy(text = "") }
+        applyTool()
     }
 
     // ---- 기록·저장·종료 ----

@@ -555,13 +555,7 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
             },
             onSelectOriginal = viewModel::selectOriginal,
             onSelectAudio = viewModel::selectAudio,
-            onSelectItem = { kind, id ->
-                when (kind) {
-                    TimelineItemKind.OVERLAY -> viewModel.selectOverlay(id)
-                    TimelineItemKind.MASK -> viewModel.selectMask(id)
-                    TimelineItemKind.MUSIC -> Unit
-                }
-            },
+            onSelectItem = viewModel::openTimelineItem,
             // 음악은 바로 고르고, 음성은 녹음도 할 수 있도록 소리 도구를 연다.
             onAddAudio = { role -> if (role == AudioRole.MUSIC) musicPicker.launch(arrayOf("audio/*")) else viewModel.selectTool(VideoTool.AUDIO) },
             onBeginClipEdge = viewModel::beginClipEdgeTrim,
@@ -711,7 +705,14 @@ private fun ToolArea(
                 VideoTool.TEXT -> ToolPanelWithActions(viewModel, isDraft = true, scrollPanel, wide) {
                     val editing = state.displayed.timeline.overlays.firstOrNull { it.overlay.id == state.editingTextId }
                     val text = editing?.overlay as? ImageOverlay.Text
-                    if (text != null) {
+                    if (editing != null && text != null) {
+                        TimedRangeRow(
+                            range = editing.range,
+                            hint = "",
+                            onStartHere = { viewModel.setOverlayEdge(text.id, start = true) },
+                            onEndHere = { viewModel.setOverlayEdge(text.id, start = false) },
+                            onDelete = viewModel::deleteEditingText,
+                        )
                         TextToolPanel(text = text, onText = viewModel::updateText, onStyle = viewModel::updateTextStyle, onOpacity = viewModel::updateTextOpacity)
                     }
                 }

@@ -599,6 +599,36 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `tapping timeline items opens their tool and text timing is part of the text draft`() {
+        val viewModel = viewModel(durationUs = 10_000_000)
+        viewModel.selectTool(VideoTool.TEXT)
+        viewModel.updateText("안녕")
+        viewModel.applyTool()
+        val textId = ready(viewModel).displayed.timeline.overlays.single().overlay.id
+
+        viewModel.openTimelineItem(com.naury.framekit.ui.video.timeline.TimelineItemKind.OVERLAY, textId)
+        assertThat(ready(viewModel).activeTool).isEqualTo(VideoTool.TEXT)
+        assertThat(ready(viewModel).editingTextId).isEqualTo(textId)
+        engine.seekTo(1_000_000)
+        viewModel.setOverlayEdge(textId, start = false)
+        assertThat(ready(viewModel).displayed.timeline.overlays.single().range).isEqualTo(TimeRangeUs(0, 1_033_333))
+        viewModel.deleteEditingText()
+        assertThat(ready(viewModel).activeTool).isNull()
+        assertThat(ready(viewModel).displayed.timeline.overlays).isEmpty()
+        assertThat(ready(viewModel).transaction.history.past).hasSize(2)
+
+        viewModel.selectTool(VideoTool.PRIVACY)
+        viewModel.beginMask(0.2, 0.2)
+        viewModel.extendMask(0.4, 0.4)
+        viewModel.finishMask()
+        val maskId = ready(viewModel).selectedMaskId!!
+        viewModel.closeTool()
+        viewModel.openTimelineItem(com.naury.framekit.ui.video.timeline.TimelineItemKind.MASK, maskId)
+        assertThat(ready(viewModel).activeTool).isEqualTo(VideoTool.PRIVACY)
+        assertThat(ready(viewModel).selectedMaskId).isEqualTo(maskId)
+    }
+
+    @Test
     fun `added clips and music come back after process death`() {
         val savedState = SavedStateHandle()
         val config = VideoEditorConfig(maxClipCount = 3)
