@@ -190,7 +190,7 @@ VideoEditorRequest(
 | `ADJUST` / `FILTER` | 사진과 같은 보정 값과 필터·템플릿. 선명도는 영상에 적용되지 않음 |
 | `CANVAS` | 결과 화면 비율(첫 클립·9:16·16:9·1:1·4:5·3:4)과 맞추기·채우기 |
 | `SPEED` | 0.25·0.5·1·1.5·2·4배, 적용·취소. 결과 길이가 제한을 벗어나는 배속은 선택되지 않음 |
-| `AUDIO` | 고른 클립의 음소거·볼륨 0~200%, 배경 음악(추가·볼륨·반복·시작 위치·곡 시작 위치). 재생 줄의 음소거 버튼도 이 도구가 켜져 있을 때만 표시 |
+| `AUDIO` | 고른 클립의 음소거·볼륨 0~200%, 배경 음악(추가·볼륨·반복·시작 위치·곡 시작 위치), 음성 나올 때 음악 줄이기([소리 다듬기](#소리-다듬기)). 타임라인에서 고른 소리 조각에는 음량 맞추기가 있음. 재생 줄의 음소거 버튼도 이 도구가 켜져 있을 때만 표시 |
 | `TEXT` / `STICKER` | 재생 위치부터 3초 동안 보이는 텍스트·이모지 스티커. 시작·끝을 재생 위치로 옮길 수 있음 |
 | `PRIVACY` | 사각형·원 모자이크·블러. 재생 위치부터 3초 동안 적용되고 시작·끝을 옮길 수 있음. 최대 8개 |
 
@@ -255,7 +255,24 @@ AudioEditorRequest(
 )
 ```
 
-`AudioEditorConfig`와 `AudioExportConfig`의 옵션은 [연동 가이드](integration.md#음성-편집기)의 표를 보세요. `allowRedo = true`이면 `allowUndo`도 `true`여야 합니다. `recorderPresentation = RecorderPresentation.SHEET`는 `Capture(MediaKind.AUDIO)`이고 `editAfterRecording = false`일 때만 쓰고, 그 밖에는 검증 오류 없이 무시합니다. 저장 크기는 비트레이트와 길이로 어림해 공간이 모자라면 저장을 시작하지 않고 `INSUFFICIENT_STORAGE`를 알립니다.
+`AudioEditorConfig`와 `AudioExportConfig`의 옵션은 [연동 가이드](integration.md#음성-편집기)의 표를 보세요. `AudioTool.CLEANUP`(다듬기)은 모든 조각 음량 맞추기와 긴 무음 구간 줄이기를 담고, 기본 `enabledTools`에 들어 있습니다. 빼면 다듬기 도구가 숨고, 고른 조각의 음량 맞추기(`VOLUME`)는 남습니다. `allowRedo = true`이면 `allowUndo`도 `true`여야 합니다. `recorderPresentation = RecorderPresentation.SHEET`는 `Capture(MediaKind.AUDIO)`이고 `editAfterRecording = false`일 때만 쓰고, 그 밖에는 검증 오류 없이 무시합니다. 저장 크기는 비트레이트와 길이로 어림해 공간이 모자라면 저장을 시작하지 않고 `INSUFFICIENT_STORAGE`를 알립니다.
+
+### 소리 다듬기
+
+음성 편집기·영상 편집기·움직이는 이미지 편집기에 같은 계산(`framekit-core`의 `AudioLoudness`·`SilenceTrimming`·`AudioDucking`)을 씁니다. 모두 보통 편집처럼 실행 취소 한 단계이고, 이어 편집(프로세스 종료 뒤 복원)에도 남습니다.
+
+| 기능 | 동작 |
+| --- | --- |
+| 음량 맞추기 | 조각에서 소리가 나는 부분(−45 dBFS 이상)의 20ms 봉우리 RMS를 재서 −14 dBFS가 되는 볼륨을 넣습니다(0~200%). 가장 큰 봉우리가 −1 dBFS를 넘지 않도록 덜 키워 소리가 깨지지 않습니다. 파형을 아직 읽지 못했거나 소리가 거의 없으면 바꾸지 않고 알립니다 |
+| 모두 음량 맞추기 | 음성 편집기 다듬기 도구. 잴 수 있는 모든 조각에 위 계산을 한 번에 적용합니다 |
+| 무음 구간 줄이기 | 음성 편집기 다듬기 도구. 들리는 모든 조각이 각자 크기보다 26 dB 이상 작은(아래 한계 −60 dBFS) 구간이 0.6초 이상 이어지면 앞뒤 0.15초를 남기고 지운 뒤 뒤를 당깁니다. 적용 전에 줄일 곳 수와 줄어드는 길이를 보여 줍니다. 파형이 닿지 않는 부분(아주 긴 파일의 20분 뒤 등)은 지우지 않습니다 |
+| 음성 나올 때 음악 줄이기 | 영상·움직이는 이미지 편집기 소리 도구의 스위치. 기본은 꺼짐(켜면 배경 음악 크기가 바뀌므로 사용자가 고르게 함). 켜면 음성 조각(`AudioRole.VOICE`, 녹음 포함)이 들리는 동안 배경 음악(`AudioRole.MUSIC`)을 12 dB 줄이고, 음성 앞뒤 0.3초 동안 서서히 줄였다가 되돌립니다. 음성 사이가 0.6초보다 짧으면 줄인 채로 둡니다. 미리보기와 저장 결과가 같습니다 |
+
+편집 내용을 직접 다루는 호스트용 공개 값:
+
+- `Timeline.duckMusic`, `MotionProject.duckMusic`(기본 `false`): 음악 줄이기 설정. `VideoProjectSnapshot.duckMusic`에 저장되고, 이 값이 없는 이전 저장본은 `false`로 읽힙니다.
+- `AudioTrackMixer.mix(..., duckMusic = true, ...)`: 직접 섞을 때 같은 줄이기를 적용합니다.
+- `Waveform.levels()`: 보기 좋게 키우기 전의 원래 진폭(`AudioLevels`). `AudioLoudness.match`·`SilenceTrimming.findSilences`에 넘깁니다.
 
 ## FrameKitRequest
 

@@ -388,7 +388,7 @@ audio.launch(AudioEditorRequest(EditorInput.UriSource(audioUri), export = AudioE
 | `maxRecordingMs` | 10분 | 한 번 녹음 최대 길이(1초..60분). 닿으면 저절로 멈춤 |
 | `editAfterRecording` | `true` | `Capture`로 시작했을 때 녹음 후 편집 화면으로 갈지. `false`면 녹음 파일을 바로 돌려줌 |
 | `recorderPresentation` | `FULL_SCREEN` | 녹음 화면을 띄우는 방식. `SHEET`면 호스트 화면 위에 아래쪽 시트로 띄움. `Capture(MediaKind.AUDIO)` + `editAfterRecording = false`일 때만 쓰고 그 밖에는 무시(검증 오류 아님) |
-| `enabledTools` | 전부 | `RECORD`(재생 위치에 끼워 넣기·겹쳐 넣기), `IMPORT`(파일 더하기), `SPLIT`, `RANGE`(구간 잘라 내기·그 구간만 남기기), `VOLUME`(볼륨·페이드) |
+| `enabledTools` | 전부 | `RECORD`(재생 위치에 끼워 넣기·겹쳐 넣기), `IMPORT`(파일 더하기), `SPLIT`, `RANGE`(구간 잘라 내기·그 구간만 남기기), `VOLUME`(볼륨·페이드·음량 맞추기), `CLEANUP`(모두 음량 맞추기·무음 구간 줄이기) |
 | `maxSourceCount` | 10 | `Pick`·`Multiple`로 한 번에 여는 파일 수(1..20) |
 | `allowUndo`/`allowRedo` | `true` | 실행 취소·다시 실행 버튼 |
 | `AudioExportConfig.bitrate` | 128 000 | AAC 비트레이트(32 000..320 000 bps) |
