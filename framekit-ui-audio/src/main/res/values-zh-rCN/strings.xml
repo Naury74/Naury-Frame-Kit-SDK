@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">录音需要麦克风权限，可以在设置中开启。</string>
+    <string name="framekit_audio_permission_title">允许使用麦克风以录音</string>
+    <string name="framekit_audio_permission_denied">录制声音需要麦克风权限。</string>
     <string name="framekit_audio_open_settings">打开设置</string>
     <string name="framekit_audio_mic_failed">无法使用麦克风，可能有其他应用正在使用。</string>
     <string name="framekit_audio_paused">已暂停</string>
@@ -12,9 +14,7 @@
     <string name="framekit_audio_discard">丢弃</string>
     <string name="framekit_audio_resume">继续</string>
     <string name="framekit_audio_pause">暂停</string>
-    <string name="framekit_audio_done">完成</string>
     <string name="framekit_audio_record">录音</string>
-    <string name="framekit_audio_slide_cancel">滑动取消</string>
     <string name="framekit_audio_new_recording">新录音</string>
     <string name="framekit_audio_too_short">录音太短了。</string>
     <string name="framekit_audio_add_failed">无法打开该音频文件。</string>

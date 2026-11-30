@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">녹음하려면 마이크 권한이 필요해요. 설정에서 허용할 수 있어요.</string>
+    <string name="framekit_audio_permission_title">녹음하려면 마이크를 허용해 주세요</string>
+    <string name="framekit_audio_permission_denied">목소리를 녹음하려면 마이크 권한이 필요해요.</string>
     <string name="framekit_audio_open_settings">설정 열기</string>
     <string name="framekit_audio_mic_failed">마이크를 쓸 수 없어요. 다른 앱이 쓰고 있을 수 있어요.</string>
     <string name="framekit_audio_paused">일시정지됨</string>
@@ -12,9 +14,7 @@
     <string name="framekit_audio_discard">버리기</string>
     <string name="framekit_audio_resume">이어 녹음</string>
     <string name="framekit_audio_pause">일시정지</string>
-    <string name="framekit_audio_done">완료</string>
     <string name="framekit_audio_record">녹음</string>
-    <string name="framekit_audio_slide_cancel">밀어서 취소</string>
     <string name="framekit_audio_new_recording">새 녹음</string>
     <string name="framekit_audio_too_short">녹음이 너무 짧아요.</string>
     <string name="framekit_audio_add_failed">소리 파일을 열 수 없어요.</string>

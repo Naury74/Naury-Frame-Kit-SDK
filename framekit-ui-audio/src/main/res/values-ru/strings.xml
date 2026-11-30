@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Для записи нужно разрешение на микрофон. Его можно выдать в настройках.</string>
+    <string name="framekit_audio_permission_title">Разрешите доступ к микрофону для записи</string>
+    <string name="framekit_audio_permission_denied">Для записи голоса нужен доступ к микрофону.</string>
     <string name="framekit_audio_open_settings">Открыть настройки</string>
     <string name="framekit_audio_mic_failed">Не удалось использовать микрофон. Возможно, он занят другим приложением.</string>
     <string name="framekit_audio_paused">Пауза</string>
@@ -12,9 +14,7 @@
     <string name="framekit_audio_discard">Удалить</string>
     <string name="framekit_audio_resume">Продолжить</string>
     <string name="framekit_audio_pause">Пауза</string>
-    <string name="framekit_audio_done">Готово</string>
     <string name="framekit_audio_record">Запись</string>
-    <string name="framekit_audio_slide_cancel">Проведите для отмены</string>
     <string name="framekit_audio_new_recording">Новая запись</string>
     <string name="framekit_audio_too_short">Запись слишком короткая.</string>
     <string name="framekit_audio_add_failed">Не удалось открыть этот аудиофайл.</string>

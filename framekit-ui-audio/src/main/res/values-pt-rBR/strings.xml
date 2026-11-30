@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">É preciso permissão do microfone para gravar. Você pode permitir nas Configurações.</string>
+    <string name="framekit_audio_permission_title">Permita o microfone para gravar</string>
+    <string name="framekit_audio_permission_denied">Para gravar sua voz, é preciso acesso ao microfone.</string>
     <string name="framekit_audio_open_settings">Abrir Configurações</string>
     <string name="framekit_audio_mic_failed">Não foi possível usar o microfone. Outro app pode estar usando.</string>
     <string name="framekit_audio_paused">Pausado</string>
@@ -12,9 +14,7 @@
     <string name="framekit_audio_discard">Descartar</string>
     <string name="framekit_audio_resume">Retomar</string>
     <string name="framekit_audio_pause">Pausar</string>
-    <string name="framekit_audio_done">Concluir</string>
     <string name="framekit_audio_record">Gravar</string>
-    <string name="framekit_audio_slide_cancel">Deslize para cancelar</string>
     <string name="framekit_audio_new_recording">Nova gravação</string>
     <string name="framekit_audio_too_short">A gravação ficou curta demais.</string>
     <string name="framekit_audio_add_failed">Não foi possível abrir esse arquivo de áudio.</string>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Zum Aufnehmen wird die Mikrofonberechtigung benötigt. Du kannst sie in den Einstellungen erteilen.</string>
+    <string name="framekit_audio_permission_title">Mikrofon zum Aufnehmen erlauben</string>
+    <string name="framekit_audio_permission_denied">Für Sprachaufnahmen wird Zugriff auf das Mikrofon benötigt.</string>
     <string name="framekit_audio_open_settings">Einstellungen öffnen</string>
     <string name="framekit_audio_mic_failed">Das Mikrofon konnte nicht verwendet werden. Eventuell nutzt es eine andere App.</string>
     <string name="framekit_audio_paused">Pausiert</string>
@@ -12,9 +14,7 @@
     <string name="framekit_audio_discard">Verwerfen</string>
     <string name="framekit_audio_resume">Fortsetzen</string>
     <string name="framekit_audio_pause">Pause</string>
-    <string name="framekit_audio_done">Fertig</string>
     <string name="framekit_audio_record">Aufnehmen</string>
-    <string name="framekit_audio_slide_cancel">Zum Abbrechen wischen</string>
     <string name="framekit_audio_new_recording">Neue Aufnahme</string>
     <string name="framekit_audio_too_short">Die Aufnahme war zu kurz.</string>
     <string name="framekit_audio_add_failed">Diese Audiodatei konnte nicht geöffnet werden.</string>
