@@ -19,8 +19,8 @@ import java.io.IOException
 /**
  * [MediaExtractor]로 영상의 트랙, 길이, 회전, 코덱 지원 여부를 읽는다.
  *
- * 길이는 컨테이너 타임스탬프(마이크로초)에서 가져온다. 프레임 수와 frame rate로 추정하지 않으므로
- * 가변 frame rate 파일도 길이가 정확하다.
+ * 길이는 영상 트랙의 타임스탬프(마이크로초)에서 가져오고, 없으면 가장 긴 트랙, 그다음 컨테이너 길이를 쓴다.
+ * 프레임 수와 frame rate로 추정하지 않으므로 가변 frame rate 파일도 길이가 정확하다.
  */
 public class VideoMetadataReader(context: Context, private val resolver: SourceResolver) {
 
@@ -41,15 +41,17 @@ public class VideoMetadataReader(context: Context, private val resolver: SourceR
             }
             var video: MediaFormat? = null
             var audio: MediaFormat? = null
-            var durationUs = 0L
+            var longestUs = 0L
             for (index in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(index)
                 val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
-                if (format.containsKey(MediaFormat.KEY_DURATION)) durationUs = maxOf(durationUs, format.getLong(MediaFormat.KEY_DURATION))
+                if (format.containsKey(MediaFormat.KEY_DURATION)) longestUs = maxOf(longestUs, format.getLong(MediaFormat.KEY_DURATION))
                 if (video == null && mime.startsWith("video/")) video = format
                 if (audio == null && mime.startsWith("audio/")) audio = format
             }
             val videoFormat = video ?: throw FrameKitException(EditorErrorCode.INVALID_SOURCE, "No video track")
+            // 소리 트랙이 영상보다 길면 끝에 그림 없는 구간이 생기므로 영상 트랙 길이를 먼저 쓴다.
+            var durationUs = videoFormat.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)?.takeIf { it > 0 } ?: longestUs
             if (MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(withoutFrameRate(videoFormat)) == null) {
                 throw FrameKitException(EditorErrorCode.UNSUPPORTED_FORMAT, "No decoder for the video codec")
             }
