@@ -267,6 +267,41 @@ extension View {
     }
 }
 
+/// 스크롤 안 내용 높이.
+private struct ScrollContentHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// 높이가 모자랄 때(가로 화면·큰 글자)만 스크롤한다. 내용은 늘 같은 자리에 두어 상태를 잃지 않는다.
+private struct ScrollsWhenShort: ViewModifier {
+    @State private var contentHeight: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        GeometryReader { proxy in
+            let fits = contentHeight <= proxy.size.height + 0.5
+            ScrollView(.vertical, showsIndicators: !fits) {
+                content
+                    // 높이가 남으면 화면을 채워 Spacer가 그대로 동작한다.
+                    .frame(minHeight: proxy.size.height, alignment: .top)
+                    .background(GeometryReader { inner in
+                        Color.clear.preference(key: ScrollContentHeightKey.self, value: inner.size.height)
+                    })
+            }
+            .scrollLocked(fits)
+            .onPreferenceChange(ScrollContentHeightKey.self) { [binding = $contentHeight] value in binding.wrappedValue = value }
+        }
+    }
+}
+
+private extension View {
+    /// 다 보이면 스크롤을 막아 안쪽 끌기와 겹치지 않게 한다. iOS 15에서는 막을 수 없다.
+    @ViewBuilder
+    func scrollLocked(_ locked: Bool) -> some View {
+        if #available(iOS 16, *) { scrollDisabled(locked) } else { self }
+    }
+}
+
 /// 내용에 맞는 높이(가장 컸던 값).
 private struct FittedHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
@@ -298,9 +333,10 @@ private struct FittedSheetSize: ViewModifier {
         if #available(iOS 16, *) {
             content
                 .modifier(FittedHeightReader { [binding = $height] in binding.wrappedValue = $0 })
+                .scrollsWhenShort()
                 .presentationDetents([.height(height > 0 ? height : 320)])
         } else {
-            content
+            content.scrollsWhenShort()
         }
     }
 }
@@ -311,9 +347,14 @@ extension View {
         modifier(FittedHeightReader(onChange: onChange))
     }
 
-    /// 시트 높이를 내용에 맞춘다. 내용이 줄어도 줄이지 않는다.
+    /// 시트 높이를 내용에 맞춘다. 내용이 줄어도 줄이지 않고, 시트가 내용보다 낮으면 스크롤한다.
     func fittedSheetSize() -> some View {
         modifier(FittedSheetSize())
+    }
+
+    /// 높이가 모자랄 때만 세로로 스크롤한다. 남으면 주어진 높이를 채운다.
+    func scrollsWhenShort() -> some View {
+        modifier(ScrollsWhenShort())
     }
 }
 

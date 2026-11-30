@@ -62,6 +62,7 @@ struct FirstRecordingScreen: View {
             }
             .padding(.bottom, 16)
             .measureFittedHeight { sheetHeight($0) }
+            .scrollsWhenShort()
             .background(theme.background.ignoresSafeArea())
         } else {
             VStack(spacing: 0) {
@@ -74,6 +75,7 @@ struct FirstRecordingScreen: View {
                 }
                 Spacer()
             }
+            .scrollsWhenShort()
             .background(theme.background.ignoresSafeArea())
         }
     }
@@ -115,6 +117,7 @@ struct AudioEditorScreen: View {
             }
             .frame(maxWidth: 840)
             .frame(maxWidth: .infinity)
+            .scrollsWhenShort()
         }
         .background(theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) {
