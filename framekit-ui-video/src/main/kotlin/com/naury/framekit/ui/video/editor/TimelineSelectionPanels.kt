@@ -21,9 +21,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.naury.framekit.core.video.AudioRole
@@ -85,7 +82,7 @@ private fun AudioSelectionPanel(state: VideoEditorUiState.Ready, viewModel: Vide
                 if (clip.loop) colors.accent else colors.foregroundMuted,
                 onClick = { viewModel.setSelectedAudioLoop(!clip.loop) },
                 // 켜짐은 색으로만 보이므로 TalkBack에는 켜짐 상태로 알린다.
-                modifier = Modifier.semantics { toggleableState = ToggleableState(clip.loop) },
+                checked = clip.loop,
             )
             ActionButton(rememberVectorPainter(Icons.Filled.Delete), stringResource(UiR.string.framekit_track_remove), colors.foreground, viewModel::deleteSelectedAudio)
             ActionButton(rememberVectorPainter(Icons.Filled.Close), stringResource(R.string.framekit_selection_done), colors.foregroundMuted, viewModel::clearTimelineSelection)
@@ -140,9 +137,11 @@ private fun OriginalSelectionPanel(state: VideoEditorUiState.Ready, viewModel: V
             }
             ActionButton(
                 painterResource(if (clip.muted) UiR.drawable.framekit_ic_volume_off else UiR.drawable.framekit_ic_volume),
-                stringResource(if (clip.muted) R.string.framekit_audio_unmute else R.string.framekit_audio_mute),
+                stringResource(R.string.framekit_audio_mute),
                 if (clip.muted) colors.accent else colors.foreground,
                 onClick = { viewModel.setMuted(!clip.muted) },
+                // 이름은 그대로 두고 켜짐 상태로 음소거 여부를 알린다.
+                checked = clip.muted,
             )
             ActionButton(rememberVectorPainter(Icons.Filled.Close), stringResource(R.string.framekit_selection_done), colors.foregroundMuted, viewModel::clearTimelineSelection)
         }
@@ -162,8 +161,8 @@ private fun OriginalSelectionPanel(state: VideoEditorUiState.Ready, viewModel: V
 }
 
 @Composable
-private fun ActionButton(icon: Painter, label: String, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    KLabeledIconButton(icon, label, onClick, modifier, tint = tint)
+private fun ActionButton(icon: Painter, label: String, tint: Color, onClick: () -> Unit, checked: Boolean? = null) {
+    KLabeledIconButton(icon, label, onClick, tint = tint, checked = checked)
 }
 
 private const val MAX_FADE_US = 5_000_000L

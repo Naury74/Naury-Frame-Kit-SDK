@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KButtonSize
 import com.naury.kinetica.ui.KIconButton
+import com.naury.kinetica.ui.PlayPauseIcon
 import com.naury.kinetica.ui.KProgressRing
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
@@ -105,9 +106,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import com.naury.framekit.android.result.EditorErrorCode
@@ -478,13 +476,12 @@ private fun PlaybackRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         KIconButton(
-            painterResource(if (playback.isPlaying) UiR.drawable.framekit_ic_pause else UiR.drawable.framekit_ic_play),
             stringResource(if (playback.isPlaying) R.string.framekit_pause else R.string.framekit_play),
             viewModel::togglePlayback,
             variant = KVariant.Text,
             tone = KTone.Neutral,
             size = 48.dp,
-        )
+        ) { PlayPauseIcon(playback.isPlaying, Modifier.size(24.dp)) }
         Text(
             stringResource(R.string.framekit_time_position, formatTime(playback.positionUs), formatTime(state.durationUs)),
             color = colors.foregroundMuted,
@@ -498,12 +495,12 @@ private fun PlaybackRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
                 painterResource(if (muted) UiR.drawable.framekit_ic_volume_off else UiR.drawable.framekit_ic_volume),
                 stringResource(R.string.framekit_audio_mute),
                 { viewModel.setMuted(!muted) },
-                // 이름은 그대로 두고 켜짐 상태로 음소거 여부를 알린다.
-                modifier = Modifier.semantics { toggleableState = ToggleableState(muted) },
                 variant = KVariant.Text,
                 tone = if (muted) KTone.Accent else KTone.Neutral,
                 size = 48.dp,
                 enabled = !state.transaction.isActive,
+                // 이름은 그대로 두고 켜짐 상태로 음소거 여부를 알린다.
+                checked = muted,
             )
         }
     }
