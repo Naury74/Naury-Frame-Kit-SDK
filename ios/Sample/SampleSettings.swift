@@ -18,7 +18,7 @@ final class SampleSettings {
     var mixedSelection = MixedSelection.edit
     var motionFormats: Set<MotionFormat> = Set(MotionFormat.allCases)
     var audioBitrate = 128_000.0
-    var videoSaveOptions = true
+    var videoSaveOptions = false
 
     var ui: EditorUIConfig {
         EditorUIConfig(themeMode: themeMode, primaryARGB: Self.argb(accent), cornerRadius: Int(cornerRadius),
