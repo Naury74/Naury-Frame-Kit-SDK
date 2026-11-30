@@ -26,6 +26,7 @@ import com.naury.framekit.image.decode.DecodedImage
 import com.naury.framekit.image.effect.ColorEffectRenderer
 import com.naury.framekit.image.effect.CpuColorEffectRenderer
 import com.naury.framekit.image.overlay.OverlayRenderer
+import com.naury.framekit.video.media3.visibleOverlays
 import com.naury.framekit.image.overlay.PrivacyRenderer
 import com.naury.framekit.image.overlay.WatermarkRenderer
 import com.naury.framekit.image.render.CanvasGeometryRenderer
@@ -112,7 +113,8 @@ public class VideoFrameGrabber(
         }
         PrivacyRenderer.apply(output, timeline.privacyMasks.filter { timelineUs in it.range }.map { it.mask })
         val pixelSize = PixelSize(size.width, size.height)
-        OverlayRenderer().draw(canvas, pixelSize, timeline.overlays.filter { timelineUs in it.range }.map { it.overlay }, emptyList())
+        val (overlays, revealed) = visibleOverlays(timeline.overlays, timelineUs)
+        OverlayRenderer().draw(canvas, pixelSize, overlays, emptyList(), null, revealed)
         WatermarkRenderer().draw(canvas, pixelSize, timeline.watermark)
         return output
     }
