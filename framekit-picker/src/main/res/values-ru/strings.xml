@@ -33,4 +33,6 @@
     <string name="framekit_picker_no_access_body">Разрешите доступ к фото и видео, чтобы выбирать их здесь.</string>
     <string name="framekit_picker_allow_access">Разрешить доступ</string>
     <string name="framekit_picker_open_settings">Открыть настройки</string>
+    <string name="framekit_picker_photo_cd">Фото</string>
+    <string name="framekit_picker_position_cd">%1$s, %2$d из %3$d</string>
 </resources>

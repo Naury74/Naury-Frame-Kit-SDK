@@ -31,4 +31,6 @@
     <string name="framekit_picker_no_access_body">Autorisez l\'accès aux photos et vidéos pour les choisir ici.</string>
     <string name="framekit_picker_allow_access">Autoriser l\'accès</string>
     <string name="framekit_picker_open_settings">Ouvrir les paramètres</string>
+    <string name="framekit_picker_photo_cd">Photo</string>
+    <string name="framekit_picker_position_cd">%1$s, %2$d sur %3$d</string>
 </resources>

@@ -27,4 +27,6 @@
     <string name="framekit_picker_no_access_body">อนุญาตให้เข้าถึงรูปภาพและวิดีโอเพื่อเลือกที่นี่</string>
     <string name="framekit_picker_allow_access">อนุญาตการเข้าถึง</string>
     <string name="framekit_picker_open_settings">เปิดการตั้งค่า</string>
+    <string name="framekit_picker_photo_cd">รูปภาพ</string>
+    <string name="framekit_picker_position_cd">%1$s, %2$d จาก %3$d</string>
 </resources>

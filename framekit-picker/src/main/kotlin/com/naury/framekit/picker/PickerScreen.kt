@@ -121,7 +121,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.naury.framekit.ui.picker.MediaPickerRequest
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -372,7 +374,8 @@ private fun MediaGrid(
                     item = entry.item,
                     order = state.orderOf(entry.item.id),
                     multiple = multiple,
-                    blocked = viewModel.request.blockOf(entry.item) != null,
+                    block = viewModel.request.blockOf(entry.item),
+                    request = viewModel.request,
                     loader = loader,
                     sizePx = sizePx,
                     // 앨범을 바꾼 직후에는 격자가 잠깐 이전 앨범일 수 있어 위치 대신 항목으로 연다.
@@ -411,13 +414,16 @@ private fun MediaCell(
     item: MediaItem,
     order: Int,
     multiple: Boolean,
-    blocked: Boolean,
+    block: Block?,
+    request: MediaPickerRequest,
     loader: ThumbnailLoader,
     sizePx: Int,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
     val colors = FrameKitTheme.colors
+    val context = LocalContext.current
+    val blocked = block != null
     val selected = order > 0
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -431,10 +437,13 @@ private fun MediaCell(
         label = "cell-scale",
     )
     val description = buildString {
-        if (item.isVideo) append(stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)))
-        if (selected) {
-            if (isNotEmpty()) append(", ")
-            append(stringResource(R.string.framekit_picker_selected_cd, order))
+        append(if (item.isVideo) stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else stringResource(R.string.framekit_picker_photo_cd))
+        if (selected) append(", ").append(stringResource(R.string.framekit_picker_selected_cd, order))
+        // 흐리게만 보이는 이유를 읽어 준다.
+        when (block) {
+            Block.TOO_LARGE -> append(", ").append(stringResource(R.string.framekit_picker_too_large, Formatter.formatShortFileSize(context, request.maxFileSizeBytes ?: 0)))
+            Block.TOO_LONG -> append(", ").append(stringResource(R.string.framekit_picker_too_long, formatDuration(request.maxVideoDurationMs ?: 0)))
+            null -> Unit
         }
     }
     val previewLabel = stringResource(R.string.framekit_picker_preview)
@@ -451,7 +460,10 @@ private fun MediaCell(
                 onLongClick = onOpen,
                 onLongClickLabel = previewLabel,
             )
-            .semantics { if (description.isNotEmpty()) contentDescription = description },
+            .semantics {
+                contentDescription = description
+                this.selected = selected
+            },
     ) {
         Box(
             Modifier.fillMaxSize()
@@ -468,7 +480,7 @@ private fun MediaCell(
         }
         if (selected) Box(Modifier.fillMaxSize().border(2.5.dp, colors.accent, RoundedCornerShape(CELL_RADIUS)))
         if (multiple && !blocked) SelectionMark(order, Modifier.align(Alignment.TopEnd).padding(7.dp))
-        // 작은 버튼도 누르기 쉽도록 터치 영역은 44dp로 둔다.
+        // 작은 버튼도 누르기 쉽도록 터치 영역은 48dp로 둔다.
         Box(
             Modifier.align(Alignment.BottomEnd).size(CORNER_TOUCH)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
@@ -547,6 +559,8 @@ private fun BoxScope.AlbumSheet(state: PickerUiState, loader: ThumbnailLoader, t
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (current) colors.raised else Color.Transparent)
                         .clickable { onSelect(album.id) }
+                        // 지금 앨범은 체크 표시만으로 보이므로 선택됨으로 읽어 준다.
+                        .semantics { selected = current }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -597,13 +611,22 @@ private fun SelectionTray(visible: Boolean, state: PickerUiState, loader: Thumbn
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items(selected, key = { "${it.isVideo}:${it.id}" }) { item ->
-                Box(Modifier.animateItem().size(TRAY_THUMB).clip(RoundedCornerShape(12.dp)).background(colors.raised).clickable { onOpen(item) }) {
-                    Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
+                val itemLabel = if (item.isVideo) stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else stringResource(R.string.framekit_picker_photo_cd)
+                val previewLabel = stringResource(R.string.framekit_picker_preview)
+                // 빼기 버튼의 누르는 영역(48dp)이 썸네일 밖으로 나가도 잘리지 않게 바깥 칸을 조금 크게 둔다.
+                Box(Modifier.animateItem().size(TRAY_THUMB + TRAY_REMOVE_OUTSET)) {
                     Box(
-                        Modifier.align(Alignment.TopEnd).size(28.dp).clickable { onRemove(item) },
+                        Modifier.align(Alignment.BottomStart).size(TRAY_THUMB).clip(RoundedCornerShape(12.dp)).background(colors.raised)
+                            .clickable(onClickLabel = previewLabel) { onOpen(item) }
+                            .semantics { contentDescription = itemLabel },
+                    ) {
+                        Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
+                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd).size(MIN_TOUCH).clickable(role = Role.Button) { onRemove(item) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(Modifier.size(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.framekit_picker_remove_cd), tint = Color.White, modifier = Modifier.size(12.dp))
                         }
                     }
@@ -656,7 +679,7 @@ private fun PreviewOverlay(state: PickerUiState, start: Int, multiple: Boolean, 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.size(42.dp).frameKitGlass(CircleShape).clickable(role = Role.Button, onClick = viewModel::closePreview),
+                        Modifier.size(MIN_TOUCH).frameKitGlass(CircleShape).clickable(role = Role.Button, onClick = viewModel::closePreview),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(UiR.string.framekit_action_back), tint = Color.White, modifier = Modifier.size(28.dp))
@@ -673,13 +696,13 @@ private fun PreviewOverlay(state: PickerUiState, start: Int, multiple: Boolean, 
                     if (multiple && selectable && current != null) {
                         val label = stringResource(if (order > 0) R.string.framekit_picker_remove_cd else R.string.framekit_picker_select_cd)
                         Box(
-                            Modifier.size(42.dp).frameKitGlass(CircleShape).clickable(role = Role.Button) { viewModel.toggle(current) }.semantics { contentDescription = label },
+                            Modifier.size(MIN_TOUCH).frameKitGlass(CircleShape).clickable(role = Role.Button) { viewModel.toggle(current) }.semantics { contentDescription = label },
                             contentAlignment = Alignment.Center,
                         ) {
                             SelectionMark(order, Modifier, size = 26.dp)
                         }
                     } else {
-                        Spacer(Modifier.size(44.dp))
+                        Spacer(Modifier.size(MIN_TOUCH))
                     }
                 }
             }
@@ -706,7 +729,7 @@ private fun PreviewOverlay(state: PickerUiState, start: Int, multiple: Boolean, 
                     Spacer(Modifier.weight(1f))
                     val enabled = if (multiple) doneEnabled else selectable
                     Box(
-                        Modifier.height(46.dp).frameKitGlass(CircleShape, tint = if (enabled) colors.accent else null)
+                        Modifier.height(MIN_TOUCH).frameKitGlass(CircleShape, tint = if (enabled) colors.accent else null)
                             .clickable(enabled = enabled, role = Role.Button) {
                                 if (!multiple && current != null && order == 0) viewModel.toggle(current)
                                 viewModel.closePreview()
@@ -841,12 +864,22 @@ private fun Filmstrip(items: List<MediaItem>, current: Int, state: PickerUiState
                 val isCurrent = index == current
                 val side by androidx.compose.animation.core.animateDpAsState(if (isCurrent) FILM_CURRENT else FILM_OTHER, tween(180), label = "film-size")
                 val order = state.orderOf(item.id)
+                val kind = if (item.isVideo) stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else stringResource(R.string.framekit_picker_photo_cd)
+                val label = buildString {
+                    append(stringResource(R.string.framekit_picker_position_cd, kind, index + 1, items.size))
+                    if (order > 0) append(", ").append(stringResource(R.string.framekit_picker_selected_cd, order))
+                }
                 Box(
                     Modifier.size(side)
                         .clip(RoundedCornerShape(10.dp))
                         .background(colors.raised)
                         .then(if (isCurrent) Modifier.border(2.dp, Color.White, RoundedCornerShape(10.dp)) else Modifier)
-                        .clickable { onSelect(index) },
+                        .clickable { onSelect(index) }
+                        // 순서 번호 글자는 설명에 이미 들어 있어 따로 읽지 않는다.
+                        .clearAndSetSemantics {
+                            contentDescription = label
+                            selected = isCurrent
+                        },
                 ) {
                     Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
                     if (!isCurrent) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
@@ -919,10 +952,12 @@ private val GRID_CELL = 104.dp
 private val GRID_GAP = 4.dp
 private val GRID_PADDING = 10.dp
 private val CELL_RADIUS = 14.dp
-private val CORNER_TOUCH = 44.dp
+private val CORNER_TOUCH = 48.dp
+private val MIN_TOUCH = 48.dp
 private val ALBUM_THUMB = 52.dp
 private val TRAY_THUMB = 52.dp
-private val TRAY_HEIGHT = 72.dp
+private val TRAY_HEIGHT = 80.dp
+private val TRAY_REMOVE_OUTSET = 14.dp
 private val ALBUM_TITLE_MAX_WIDTH = 180.dp
 
 // 넓은 화면에서 목록이 화면 끝까지 늘어나지 않도록 폭을 제한한다.

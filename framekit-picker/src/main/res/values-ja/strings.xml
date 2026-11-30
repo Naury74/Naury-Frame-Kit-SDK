@@ -27,4 +27,6 @@
     <string name="framekit_picker_no_access_body">ここで選ぶには、写真と動画へのアクセスを許可してください。</string>
     <string name="framekit_picker_allow_access">アクセスを許可</string>
     <string name="framekit_picker_open_settings">設定を開く</string>
+    <string name="framekit_picker_photo_cd">写真</string>
+    <string name="framekit_picker_position_cd">%1$s、%3$d件中%2$d件目</string>
 </resources>
