@@ -210,4 +210,8 @@
     <string name="framekit_watermark_bottom_center">下方置中</string>
     <string name="framekit_watermark_bottom_end">右下</string>
     <string name="framekit_ratio_invalid">至少為 1</string>
+    <string name="framekit_adjust_auto">自動</string>
+    <string name="framekit_crop_min_size">至少 %1$d × %2$d px</string>
+    <string name="framekit_error_source_too_small">這張照片小於所需尺寸。請選擇更大的照片。</string>
+    <string name="framekit_overlay_limit">最多可加入 %d 個。</string>
 </resources>

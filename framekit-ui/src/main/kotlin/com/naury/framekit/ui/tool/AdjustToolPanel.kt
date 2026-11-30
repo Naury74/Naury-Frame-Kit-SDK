@@ -3,6 +3,12 @@ package com.naury.framekit.ui.tool
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.naury.framekit.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,11 +47,26 @@ import com.naury.framekit.ui.component.DialSlider
 import com.naury.framekit.ui.component.horizontalFadingEdges
 import com.naury.framekit.ui.design.FrameKitTheme
 
+@Deprecated("이전 판과의 바이너리 호환용", level = DeprecationLevel.HIDDEN)
+@Composable
+public fun AdjustToolPanel(
+    adjustments: Adjustments,
+    selected: AdjustmentKind,
+    onSelect: (AdjustmentKind) -> Unit,
+    onChange: (Float) -> Unit,
+    onChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AdjustToolPanel(adjustments, selected, onSelect, onChange, onChangeFinished, modifier, onAuto = null)
+}
+
 /**
  * 선택한 보정 항목의 눈금 다이얼과 보정 항목의 원형 버튼 목록. 드래그 한 번이 실행 취소 한 단계이며,
  * 다이얼을 두 번 탭하면 값이 0으로 돌아간다.
  *
  * 각 버튼의 테두리 호는 그 항목의 값(0에서 얼마나 바뀌었는지)을 보여 주고, 선택한 항목은 아이콘 대신 숫자를 띄운다.
+ *
+ * @param onAuto 목록 맨 앞 "자동" 버튼을 누르면 호출된다. 사진에 맞는 값을 정해 실행 취소 한 단계로 넣는 데 쓴다. `null`이면 숨긴다.
  */
 @Composable
 public fun AdjustToolPanel(
@@ -55,6 +76,7 @@ public fun AdjustToolPanel(
     onChange: (Float) -> Unit,
     onChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onAuto: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
         DialSlider(
@@ -68,8 +90,9 @@ public fun AdjustToolPanel(
         )
         val listState = rememberLazyListState()
         // 선택한 항목이 화면 밖에 있으면 보이도록 스크롤한다.
+        val leading = if (onAuto != null) 1 else 0
         LaunchedEffect(selected) {
-            val index = AdjustmentKind.entries.indexOf(selected)
+            val index = AdjustmentKind.entries.indexOf(selected) + leading
             val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == index && it.offset >= 0 }
             if (!visible) listState.animateScrollToItem((index - 1).coerceAtLeast(0))
         }
@@ -79,6 +102,7 @@ public fun AdjustToolPanel(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(top = 12.dp).horizontalFadingEdges(listState).selectableGroup(),
         ) {
+            if (onAuto != null) item { AutoItem(onAuto) }
             items(AdjustmentKind.entries) { kind ->
                 AdjustmentItem(
                     kind = kind,
@@ -88,6 +112,32 @@ public fun AdjustToolPanel(
                 )
             }
         }
+    }
+}
+
+// 보정 항목과 같은 크기의 원형 버튼. 항목을 고르는 탭이 아니라 한 번 실행하는 동작이다.
+@Composable
+private fun AutoItem(onClick: () -> Unit) {
+    val colors = FrameKitTheme.colors
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(64.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+    ) {
+        Box(Modifier.size(52.dp).border(2.5.dp, colors.accent, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.framekit_ic_auto), contentDescription = null, tint = colors.accent, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            stringResource(R.string.framekit_adjust_auto),
+            color = colors.foreground,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 

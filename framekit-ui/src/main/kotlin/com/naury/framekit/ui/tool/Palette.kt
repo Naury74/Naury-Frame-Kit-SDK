@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -45,6 +47,9 @@ public val PaletteColors: List<Int> = listOf(
     0xFF34C759, 0xFF00C7BE, 0xFF007AFF, 0xFF5856D6, 0xFFAF52DE, 0xFFFF2D55,
 ).map { it.toInt() }
 
+/** [ColorPalette]가 보여 줄 색(0xAARRGGBB). 편집기가 호스트의 색 견본으로 바꿔 제공한다. 기본은 [PaletteColors]. */
+public val LocalPaletteColors: ProvidableCompositionLocal<List<Int>> = staticCompositionLocalOf { PaletteColors }
+
 // PaletteColors와 같은 순서의 색 이름. 화면 읽기 프로그램이 번호 대신 색 이름을 읽는다.
 private val PaletteNames = listOf(
     R.string.framekit_color_white, R.string.framekit_color_black, R.string.framekit_color_gray,
@@ -54,7 +59,7 @@ private val PaletteNames = listOf(
 )
 
 /**
- * 색상 견본 행. 선택 상태가 색상에만 의존하지 않도록 선택된 견본에 링과 체크를 표시한다.
+ * 색상 견본 행. 견본은 [LocalPaletteColors]를 따른다. 선택 상태가 색상에만 의존하지 않도록 선택된 견본에 링과 체크를 표시한다.
  * 견본은 36dp로 보이지만 누르는 영역은 48dp다. 마지막 견본은 색을 직접 고르는 창을 열고, 견본에 없는 색이 선택돼 있으면 그 색을 보여 준다.
  * 직접 고른 색은 창에서 완료를 눌렀을 때 한 번만 [onSelect]로 알린다. 알파는 [selected]의 값을 그대로 둔다.
  */
@@ -66,11 +71,13 @@ public fun ColorPalette(selected: Int, onSelect: (Int) -> Unit, modifier: Modifi
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PaletteColors.forEachIndexed { index, argb ->
-            val description = PaletteNames.getOrNull(index)?.let { stringResource(it) } ?: stringResource(R.string.framekit_color_swatch, index + 1)
+        val palette = LocalPaletteColors.current
+        palette.forEachIndexed { index, argb ->
+            // 기본 견본에 있는 색은 이름으로, 호스트가 더한 색은 번호로 읽는다.
+            val description = PaletteNames.getOrNull(PaletteColors.indexOf(argb))?.let { stringResource(it) } ?: stringResource(R.string.framekit_color_swatch, index + 1)
             Swatch(Brush.linearGradient(listOf(Color(argb), Color(argb))), argb == selected, isLight(argb), description) { onSelect(argb) }
         }
-        val custom = PaletteColors.none { it == selected }
+        val custom = palette.none { it == selected }
         var picking by rememberSaveable { mutableStateOf(false) }
         Swatch(
             fill = if (custom) Brush.linearGradient(listOf(Color(selected), Color(selected))) else HueBrush,

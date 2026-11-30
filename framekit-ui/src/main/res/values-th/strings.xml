@@ -210,4 +210,8 @@
     <string name="framekit_watermark_bottom_center">กลางล่าง</string>
     <string name="framekit_watermark_bottom_end">ขวาล่าง</string>
     <string name="framekit_ratio_invalid">อย่างน้อย 1</string>
+    <string name="framekit_adjust_auto">อัตโนมัติ</string>
+    <string name="framekit_crop_min_size">อย่างน้อย %1$d × %2$d px</string>
+    <string name="framekit_error_source_too_small">รูปนี้เล็กกว่าขนาดที่ต้องการ โปรดเลือกรูปที่ใหญ่กว่านี้</string>
+    <string name="framekit_overlay_limit">เพิ่มได้สูงสุด %d รายการ</string>
 </resources>

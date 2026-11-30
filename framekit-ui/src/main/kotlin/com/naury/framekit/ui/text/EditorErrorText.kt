@@ -23,4 +23,5 @@ public fun EditorErrorCode.messageRes(): Int = when (this) {
     EditorErrorCode.RESULT_UNAVAILABLE -> R.string.framekit_error_result_unavailable
     EditorErrorCode.UNKNOWN -> R.string.framekit_error_unknown
     EditorErrorCode.CAMERA_UNAVAILABLE -> R.string.framekit_error_camera_unavailable
+    EditorErrorCode.SOURCE_TOO_SMALL -> R.string.framekit_error_source_too_small
 }

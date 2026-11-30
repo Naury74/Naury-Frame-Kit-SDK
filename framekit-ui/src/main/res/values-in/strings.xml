@@ -210,4 +210,8 @@
     <string name="framekit_watermark_bottom_center">Tengah bawah</string>
     <string name="framekit_watermark_bottom_end">Kanan bawah</string>
     <string name="framekit_ratio_invalid">Minimal 1</string>
+    <string name="framekit_adjust_auto">Otomatis</string>
+    <string name="framekit_crop_min_size">Minimal %1$d × %2$d px</string>
+    <string name="framekit_error_source_too_small">Foto ini lebih kecil dari ukuran yang diperlukan. Pilih foto yang lebih besar.</string>
+    <string name="framekit_overlay_limit">Kamu bisa menambahkan hingga %d item.</string>
 </resources>

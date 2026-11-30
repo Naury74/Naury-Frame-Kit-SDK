@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.naury.framekit.core.geometry.CropAspectRatio
 import com.naury.framekit.ui.R
@@ -37,12 +38,7 @@ import com.naury.kinetica.ui.KTextField
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 
-/**
- * 자르기 도구의 비율 칩과 빠른 회전·뒤집기 버튼. 프레임 자체는 캔버스에서 드래그한다.
- *
- * 프리셋에 없는 비율은 "직접 입력"으로 가로·세로 값을 넣어 고른다. 회전 버튼은 도구를 바꾸지 않고
- * 자르기 중에 방향을 맞출 수 있게 하며, 콜백이 `null`이면 숨긴다.
- */
+@Deprecated("이전 판과의 바이너리 호환용", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun CropToolPanel(
     aspect: CropAspectRatio,
@@ -52,26 +48,64 @@ public fun CropToolPanel(
     onRotateRight: (() -> Unit)? = null,
     onFlipHorizontal: (() -> Unit)? = null,
 ) {
+    CropToolPanel(aspect, onSelectAspect, modifier, onRotateLeft, onRotateRight, onFlipHorizontal, aspects = CropAspectRatio.presets)
+}
+
+/**
+ * 자르기 도구의 비율 칩과 빠른 회전·뒤집기 버튼. 프레임 자체는 캔버스에서 드래그한다.
+ *
+ * 프리셋에 없는 비율은 "직접 입력"으로 가로·세로 값을 넣어 고른다. 회전 버튼은 도구를 바꾸지 않고
+ * 자르기 중에 방향을 맞출 수 있게 하며, 콜백이 `null`이면 숨긴다.
+ *
+ * @param aspects 칩으로 보일 비율, 보일 순서대로. 하나뿐이고 [allowCustom]이 `false`면 칩 줄을 숨긴다.
+ * @param allowCustom "직접 입력" 칩을 보인다. 기본은 [aspects]에 자유 비율이 있을 때다.
+ * @param minWidthPx 0보다 크면 최소 자르기 크기 안내를 보인다(원본 px).
+ * @param minHeightPx 최소 자르기 높이(원본 px).
+ */
+@Composable
+public fun CropToolPanel(
+    aspect: CropAspectRatio,
+    onSelectAspect: (CropAspectRatio) -> Unit,
+    modifier: Modifier = Modifier,
+    onRotateLeft: (() -> Unit)? = null,
+    onRotateRight: (() -> Unit)? = null,
+    onFlipHorizontal: (() -> Unit)? = null,
+    aspects: List<CropAspectRatio> = CropAspectRatio.presets,
+    allowCustom: Boolean = CropAspectRatio.Free in aspects,
+    minWidthPx: Int = 0,
+    minHeightPx: Int = 0,
+) {
     var editingCustom by rememberSaveable { mutableStateOf(false) }
-    // null은 "직접 입력" 칩이다. 프리셋에 없는 고정 비율이 선택되어 있으면 이 칩이 선택된 것으로 보인다.
-    val options: List<CropAspectRatio?> = CropAspectRatio.presets + null
+    // null은 "직접 입력" 칩이다. 목록에 없는 고정 비율이 선택되어 있으면 이 칩이 선택된 것으로 보인다.
+    val options: List<CropAspectRatio?> = if (allowCustom) aspects + null else aspects
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        ChoiceChips(
-            options = options,
-            selected = aspect.takeIf { it in CropAspectRatio.presets },
-            label = { option ->
-                when (option) {
-                    null -> (aspect as? CropAspectRatio.Fixed)?.takeIf { it !in CropAspectRatio.presets }
-                        ?.let { stringResource(R.string.framekit_ratio_custom_value, it.width, it.height) }
-                        ?: stringResource(R.string.framekit_ratio_custom)
-                    CropAspectRatio.Free -> stringResource(R.string.framekit_ratio_free)
-                    CropAspectRatio.Original -> stringResource(R.string.framekit_ratio_original)
-                    is CropAspectRatio.Fixed -> "${option.width}:${option.height}"
-                }
-            },
-            onSelect = { option -> if (option == null) editingCustom = true else onSelectAspect(option) },
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+        if (options.size > 1) {
+            ChoiceChips(
+                options = options,
+                selected = aspect.takeIf { it in aspects },
+                label = { option ->
+                    when (option) {
+                        null -> (aspect as? CropAspectRatio.Fixed)?.takeIf { it !in aspects }
+                            ?.let { stringResource(R.string.framekit_ratio_custom_value, it.width, it.height) }
+                            ?: stringResource(R.string.framekit_ratio_custom)
+                        CropAspectRatio.Free -> stringResource(R.string.framekit_ratio_free)
+                        CropAspectRatio.Original -> stringResource(R.string.framekit_ratio_original)
+                        is CropAspectRatio.Fixed -> "${option.width}:${option.height}"
+                    }
+                },
+                onSelect = { option -> if (option == null) editingCustom = true else onSelectAspect(option) },
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+        if (minWidthPx > 0 || minHeightPx > 0) {
+            Text(
+                stringResource(R.string.framekit_crop_min_size, minWidthPx, minHeightPx),
+                color = FrameKitTheme.colors.foregroundMuted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
         if (onRotateLeft != null || onRotateRight != null || onFlipHorizontal != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 onRotateLeft?.let {

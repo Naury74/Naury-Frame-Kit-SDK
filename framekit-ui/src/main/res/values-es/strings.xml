@@ -213,4 +213,8 @@
     <string name="framekit_watermark_bottom_center">Abajo en el centro</string>
     <string name="framekit_watermark_bottom_end">Abajo a la derecha</string>
     <string name="framekit_ratio_invalid">Mínimo 1</string>
+    <string name="framekit_adjust_auto">Auto</string>
+    <string name="framekit_crop_min_size">Mínimo %1$d × %2$d px</string>
+    <string name="framekit_error_source_too_small">Esta foto es más pequeña que el tamaño necesario. Elige una foto más grande.</string>
+    <string name="framekit_overlay_limit">Puedes añadir hasta %d elementos.</string>
 </resources>

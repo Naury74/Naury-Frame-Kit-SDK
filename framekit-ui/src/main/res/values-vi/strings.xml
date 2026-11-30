@@ -210,4 +210,8 @@
     <string name="framekit_watermark_bottom_center">Dưới giữa</string>
     <string name="framekit_watermark_bottom_end">Dưới bên phải</string>
     <string name="framekit_ratio_invalid">Tối thiểu 1</string>
+    <string name="framekit_adjust_auto">Tự động</string>
+    <string name="framekit_crop_min_size">Tối thiểu %1$d × %2$d px</string>
+    <string name="framekit_error_source_too_small">Ảnh này nhỏ hơn kích thước cần thiết. Hãy chọn ảnh lớn hơn.</string>
+    <string name="framekit_overlay_limit">Bạn có thể thêm tối đa %d mục.</string>
 </resources>

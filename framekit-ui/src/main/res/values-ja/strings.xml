@@ -210,4 +210,8 @@
     <string name="framekit_watermark_bottom_center">下中央</string>
     <string name="framekit_watermark_bottom_end">右下</string>
     <string name="framekit_ratio_invalid">1以上</string>
+    <string name="framekit_adjust_auto">自動</string>
+    <string name="framekit_crop_min_size">%1$d × %2$d px 以上</string>
+    <string name="framekit_error_source_too_small">必要なサイズより小さい写真です。もっと大きい写真を選択してください。</string>
+    <string name="framekit_overlay_limit">追加できるのは %d 個までです。</string>
 </resources>
