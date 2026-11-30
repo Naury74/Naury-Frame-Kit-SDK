@@ -38,6 +38,8 @@ dependencies {
     api(libs.androidx.window)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.activity.compose)
+    // 녹음기를 화면 재생성 너머로 이어 준다.
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

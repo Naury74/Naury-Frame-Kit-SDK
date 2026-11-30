@@ -2,6 +2,7 @@ package com.naury.framekit.ui.audioeditor.editor
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,7 +70,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.naury.framekit.ui.audio.VoiceRecorder
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.naury.framekit.ui.audio.rememberRetainedVoiceRecorder
 import com.naury.framekit.ui.audioeditor.R
 import com.naury.framekit.ui.audioeditor.contract.RecordMode
 import com.naury.framekit.ui.component.ChoiceChips
@@ -110,8 +112,17 @@ internal fun RecorderPanel(
     val colors = FrameKitTheme.colors
     val haptics = LocalHapticFeedback.current
     val hapticsOn = FrameKitTheme.config.enableHaptics
-    val recorder = remember { VoiceRecorder(context.applicationContext) }
-    var state by remember { mutableStateOf(RecState.IDLE) }
+    val recorder = rememberRetainedVoiceRecorder("framekit_recorder_panel")
+    // 화면이 다시 만들어지면 이어지던 녹음을 잠근 녹음으로 보여 준다(누르고 있던 손가락은 이미 떨어졌다).
+    var state by remember {
+        mutableStateOf(
+            when {
+                !recorder.isRecording -> RecState.IDLE
+                recorder.isPaused -> RecState.PAUSED
+                else -> RecState.RECORDING
+            },
+        )
+    }
     var activeMode by remember { mutableStateOf(if (mode == RecordMode.HOLD) RecordMode.HOLD else RecordMode.TAP) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -148,6 +159,8 @@ internal fun RecorderPanel(
     }
 
     fun finish() {
+        // 최대 길이로 이미 마친 뒤 손을 떼도 다시 마치지 않는다.
+        if (state == RecState.IDLE) return
         val file = recorder.stop()
         state = RecState.IDLE
         elapsed = 0
@@ -174,8 +187,20 @@ internal fun RecorderPanel(
             delay(TICK_MS)
         }
     }
-    // 화면이 사라지면(뒤로 가기, 시트 닫기) 녹음을 버려 마이크를 놓는다.
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+
+    // 백그라운드에서는 마이크가 무음으로 들어오므로, 화면이 가려지면 이어 녹음할 수 있게 멈추거나 누르던 녹음을 마친다.
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations == true) return@LifecycleEventEffect
+        when (state) {
+            RecState.RECORDING -> {
+                recorder.pause()
+                state = RecState.PAUSED
+            }
+            RecState.HOLDING -> finish()
+            else -> Unit
+        }
+    }
 
     val info: @Composable ColumnScope.() -> Unit = {
         Text(

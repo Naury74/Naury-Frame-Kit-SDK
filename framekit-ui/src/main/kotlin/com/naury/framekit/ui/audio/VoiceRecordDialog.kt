@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,9 +47,10 @@ import java.util.Locale
 @Composable
 public fun VoiceRecordDialog(onRecorded: (File) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val recorder = remember { VoiceRecorder(context.applicationContext) }
+    val recorder = rememberRetainedVoiceRecorder("framekit_voice_record_dialog")
     var error by remember { mutableStateOf<Int?>(null) }
-    var recording by remember { mutableStateOf(false) }
+    // 화면이 다시 만들어진 뒤에도 이어지던 녹음을 그대로 보여 준다.
+    var recording by remember { mutableStateOf(recorder.isRecording) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var level by remember { mutableFloatStateOf(0f) }
 
@@ -67,6 +67,7 @@ public fun VoiceRecordDialog(onRecorded: (File) -> Unit, onDismiss: () -> Unit) 
         if (granted) begin() else error = R.string.framekit_voice_permission_denied
     }
     LaunchedEffect(Unit) {
+        if (recorder.isRecording) return@LaunchedEffect
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
         else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
@@ -82,8 +83,6 @@ public fun VoiceRecordDialog(onRecorded: (File) -> Unit, onDismiss: () -> Unit) 
             delay(TICK_MS)
         }
     }
-    // 시트가 사라지면(화면 회전, 뒤로 가기) 녹음을 버려 마이크를 놓는다.
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
 
     val colors = FrameKitTheme.colors
     val currentError = error
