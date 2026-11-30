@@ -67,4 +67,10 @@
     <string name="framekit_selection_done">關閉</string>
     <string name="framekit_mute_range_help">拖曳控點選擇要靜音的片段。</string>
     <string name="framekit_sound_timeline_help">新增的聲音會顯示在時間軸上，輕觸片段即可分割、移動、裁剪或淡入淡出。</string>
+    <string name="framekit_timeline_start_earlier">片段開頭提前 0.1 秒</string>
+    <string name="framekit_timeline_start_later">片段開頭延後 0.1 秒</string>
+    <string name="framekit_timeline_end_earlier">片段結尾提前 0.1 秒</string>
+    <string name="framekit_timeline_end_later">片段結尾延後 0.1 秒</string>
+    <string name="framekit_timeline_previous_clip">選取上一個片段</string>
+    <string name="framekit_timeline_next_clip">選取下一個片段</string>
 </resources>

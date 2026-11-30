@@ -33,7 +33,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -131,6 +133,7 @@ internal class TrackTimelineActions(
  * - 원본 소리에서 끌 구간을 고르는 중이면 그 구간의 손잡이를 끌어 조절한다.
  *
  * @param clipHandles 고른 클립에 자르기 손잡이를 보일지.
+ * @param accessibilityActions 타임라인 노드의 TalkBack 동작. 끌기 대신 고른 클립을 자르거나 옮겨 다닐 때 쓴다. 32개까지만 쓴다.
  */
 @Composable
 internal fun TrackTimeline(
@@ -152,6 +155,7 @@ internal fun TrackTimeline(
     actions: TrackTimelineActions,
     description: String,
     modifier: Modifier = Modifier,
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val colors = FrameKitTheme.colors
     val density = LocalDensity.current
@@ -184,6 +188,8 @@ internal fun TrackTimeline(
                     current.actions.onScrubEnd()
                     true
                 }
+                // Android는 노드 하나에 사용자 정의 동작을 32개까지만 받는다.
+                if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions.take(MAX_CUSTOM_ACTIONS)
             },
     ) {
         val widthPx = constraints.maxWidth.toFloat()
@@ -601,6 +607,7 @@ private val LANE_GAP = 2.dp
 private val HANDLE_TOUCH = 24.dp
 private const val LABEL_HEIGHT_RATIO = 0.6f
 private const val MAX_FRAME_PX = 160
+private const val MAX_CUSTOM_ACTIONS = 32
 private const val BUCKET_US = 250_000L
 private const val MAX_KEPT_FRAMES = 120
 private const val MIN_DP_PER_SECOND = 8f

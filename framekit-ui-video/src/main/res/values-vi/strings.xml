@@ -67,4 +67,10 @@
     <string name="framekit_selection_done">Xong</string>
     <string name="framekit_mute_range_help">Kéo tay cầm để chọn đoạn cần tắt tiếng.</string>
     <string name="framekit_sound_timeline_help">Âm thanh đã thêm hiển thị trên dòng thời gian. Chạm vào một đoạn để tách, di chuyển, cắt hoặc làm mờ dần.</string>
+    <string name="framekit_timeline_start_earlier">Đầu clip sớm hơn 0,1 giây</string>
+    <string name="framekit_timeline_start_later">Đầu clip muộn hơn 0,1 giây</string>
+    <string name="framekit_timeline_end_earlier">Cuối clip sớm hơn 0,1 giây</string>
+    <string name="framekit_timeline_end_later">Cuối clip muộn hơn 0,1 giây</string>
+    <string name="framekit_timeline_previous_clip">Chọn clip trước</string>
+    <string name="framekit_timeline_next_clip">Chọn clip sau</string>
 </resources>

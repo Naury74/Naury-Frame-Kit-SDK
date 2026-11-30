@@ -485,6 +485,8 @@ internal class VideoEditorViewModel(
             engine.pause()
         }
         engine.setScrubbing(scrubbing)
+        // 직접 고른 위치가 다시 구성할 때 갈 위치보다 나중이므로 그쪽을 버린다.
+        pendingSeekUs = null
         engine.seekTo(positionUs.coerceIn(0, max(0, ready.durationUs - FRAME_US)))
     }
 
@@ -1112,6 +1114,23 @@ internal class VideoEditorViewModel(
         // 손을 뗀 뒤에 자른 끝 프레임을 한 번 보여 준다. 미리보기를 다시 만들 차례면 그때 그 위치로 간다.
         val target = if (edge == TrimEdge.START) ready.clipStartUs else ready.clipStartUs + (ready.clip.outputDurationUs - FRAME_US).coerceAtLeast(0)
         if (shownPreviewProject?.sameContentAs(previewProject(ready)) == true) seekTo(target) else pendingSeekUs = target
+    }
+
+    /** 고른 클립의 한쪽 끝을 출력 시간 [deltaOutputUs]만큼 옮긴다. 끌기 없이 자르는 TalkBack 동작이다. 실행 취소 한 단계다. */
+    fun nudgeSelectedClipEdge(edge: TrimEdge, deltaOutputUs: Long) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (!beginClipEdgeTrim(ready.clip.id, edge)) return
+        dragClipEdgeTrim(deltaOutputUs)
+        endClipEdgeTrim()
+    }
+
+    /** 앞(-1)이나 뒤(+1) 클립을 고르고 그 시작으로 간다. */
+    fun selectAdjacentClip(delta: Int) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val index = ready.clips.indexOfFirst { it.id == ready.clip.id }
+        val next = ready.clips.getOrNull(index + delta) ?: return
+        clearTimelineSelection()
+        selectClip(next.id, seek = true)
     }
 
     /** 타임라인에서 배경 음악·음성 조각을 고른다. `null`이면 고르기를 푼다. */

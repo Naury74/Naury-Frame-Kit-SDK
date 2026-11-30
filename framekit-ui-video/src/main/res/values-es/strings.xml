@@ -71,4 +71,10 @@
     <string name="framekit_selection_done">Listo</string>
     <string name="framekit_mute_range_help">Arrastra los controles para elegir la parte que quieres silenciar.</string>
     <string name="framekit_sound_timeline_help">Los sonidos añadidos aparecen en la línea de tiempo. Toca un fragmento para dividirlo, moverlo, recortarlo o añadir fundidos.</string>
+    <string name="framekit_timeline_start_earlier">Inicio del clip 0,1 s antes</string>
+    <string name="framekit_timeline_start_later">Inicio del clip 0,1 s después</string>
+    <string name="framekit_timeline_end_earlier">Final del clip 0,1 s antes</string>
+    <string name="framekit_timeline_end_later">Final del clip 0,1 s después</string>
+    <string name="framekit_timeline_previous_clip">Seleccionar el clip anterior</string>
+    <string name="framekit_timeline_next_clip">Seleccionar el clip siguiente</string>
 </resources>

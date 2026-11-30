@@ -67,4 +67,10 @@
     <string name="framekit_selection_done">닫기</string>
     <string name="framekit_mute_range_help">손잡이를 끌어 소리를 끌 구간을 정하세요.</string>
     <string name="framekit_sound_timeline_help">넣은 소리는 타임라인에 나타나요. 조각을 눌러 나누기·옮기기·자르기·페이드를 할 수 있어요.</string>
+    <string name="framekit_timeline_start_earlier">클립 시작을 0.1초 앞으로</string>
+    <string name="framekit_timeline_start_later">클립 시작을 0.1초 뒤로</string>
+    <string name="framekit_timeline_end_earlier">클립 끝을 0.1초 앞으로</string>
+    <string name="framekit_timeline_end_later">클립 끝을 0.1초 뒤로</string>
+    <string name="framekit_timeline_previous_clip">이전 클립 고르기</string>
+    <string name="framekit_timeline_next_clip">다음 클립 고르기</string>
 </resources>

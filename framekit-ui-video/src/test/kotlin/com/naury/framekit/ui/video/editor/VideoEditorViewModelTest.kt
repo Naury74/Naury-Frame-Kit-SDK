@@ -482,6 +482,26 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `talkback actions trim the selected clip and move between clips`() {
+        val viewModel = viewModel(durationUs = 6_000_000, config = VideoEditorConfig(maxClipCount = 3))
+        val second = fileUri("video2")
+        extraDurations[locationOf(second)] = 3_000_000
+        viewModel.addClips(listOf(second))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.selectAdjacentClip(-1)
+        assertThat(ready(viewModel).clip.id).isEqualTo(ready(viewModel).clips.first().id)
+        viewModel.nudgeSelectedClipEdge(TrimEdge.END, -100_000)
+        viewModel.nudgeSelectedClipEdge(TrimEdge.START, 100_000)
+        assertThat(ready(viewModel).clip.sourceRange).isEqualTo(TimeRangeUs(100_000, 5_900_000))
+        assertThat(ready(viewModel).transaction.history.past).hasSize(3)
+
+        viewModel.selectAdjacentClip(1)
+        assertThat(ready(viewModel).clip.id).isEqualTo(ready(viewModel).clips.last().id)
+        assertThat(engine.state.value.positionUs).isEqualTo(5_800_000)
+    }
+
+    @Test
     fun `audio pieces split move and fade on their own lane`() {
         val viewModel = viewModel(durationUs = 6_000_000)
         viewModel.addMusic(fileUri("audio1"))

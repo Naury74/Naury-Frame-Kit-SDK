@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -535,6 +536,27 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     } else {
         emptyMap()
     }
+    // TalkBack은 타임라인을 끌 수 없으므로 고른 클립 자르기·나누기·삭제와 클립 사이 이동을 동작으로 둔다.
+    val clipIndex = state.clips.indexOfFirst { it.id == state.clip.id }
+    val canTrim = state.activeTool == null && VideoTool.TRIM in viewModel.config.enabledTools && state.export == null && !state.transaction.isActive
+    val canEditClips = state.activeTool == null && state.export == null && !state.busy && !state.transaction.isActive
+    val trimLabels = listOf(
+        Triple(R.string.framekit_timeline_start_earlier, TrimEdge.START, -NUDGE_US),
+        Triple(R.string.framekit_timeline_start_later, TrimEdge.START, NUDGE_US),
+        Triple(R.string.framekit_timeline_end_earlier, TrimEdge.END, -NUDGE_US),
+        Triple(R.string.framekit_timeline_end_later, TrimEdge.END, NUDGE_US),
+    ).map { (label, edge, delta) -> Triple(stringResource(label), edge, delta) }
+    val previousLabel = stringResource(R.string.framekit_timeline_previous_clip)
+    val nextLabel = stringResource(R.string.framekit_timeline_next_clip)
+    val splitLabel = stringResource(R.string.framekit_clip_split)
+    val deleteLabel = stringResource(R.string.framekit_clip_delete)
+    val accessibilityActions = buildList {
+        if (canTrim) trimLabels.forEach { (label, edge, delta) -> add(CustomAccessibilityAction(label) { viewModel.nudgeSelectedClipEdge(edge, delta); true }) }
+        if (canEditClips && clipIndex > 0) add(CustomAccessibilityAction(previousLabel) { viewModel.selectAdjacentClip(-1); true })
+        if (canEditClips && clipIndex in 0 until state.clips.size - 1) add(CustomAccessibilityAction(nextLabel) { viewModel.selectAdjacentClip(1); true })
+        if (canEditClips && viewModel.multiClip) add(CustomAccessibilityAction(splitLabel) { viewModel.splitAtPlayhead(); true })
+        if (canEditClips && viewModel.multiClip && state.clips.size > 1) add(CustomAccessibilityAction(deleteLabel) { viewModel.deleteSelectedClip(); true })
+    }
     TrackTimeline(
         clips = clips,
         selectedClipId = state.clip.id,
@@ -575,6 +597,7 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
             onMoveMuteEdge = viewModel::moveMuteSelection,
         ),
         description = description,
+        accessibilityActions = accessibilityActions,
     )
 }
 
@@ -812,5 +835,8 @@ private fun VideoTool.railItem(): ToolRailItem<VideoTool> = when (this) {
 private const val MAX_CONTROL_AREA_FRACTION = 0.6f
 
 private const val TOOL_TRANSITION_MS = 200
+
+// TalkBack 동작으로 클립 끝을 한 번에 옮기는 거리(출력 시간 µs).
+private const val NUDGE_US = 100_000L
 
 private val LocalEditorSnackbar = staticCompositionLocalOf { SnackbarHostState() }

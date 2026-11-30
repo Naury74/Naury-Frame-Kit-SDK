@@ -67,4 +67,10 @@
     <string name="framekit_selection_done">ปิด</string>
     <string name="framekit_mute_range_help">ลากที่จับเพื่อเลือกช่วงที่จะปิดเสียง</string>
     <string name="framekit_sound_timeline_help">เสียงที่เพิ่มจะแสดงบนไทม์ไลน์ แตะชิ้นเสียงเพื่อแยก ย้าย ตัด หรือเฟด</string>
+    <string name="framekit_timeline_start_earlier">เริ่มคลิปเร็วขึ้น 0.1 วินาที</string>
+    <string name="framekit_timeline_start_later">เริ่มคลิปช้าลง 0.1 วินาที</string>
+    <string name="framekit_timeline_end_earlier">จบคลิปเร็วขึ้น 0.1 วินาที</string>
+    <string name="framekit_timeline_end_later">จบคลิปช้าลง 0.1 วินาที</string>
+    <string name="framekit_timeline_previous_clip">เลือกคลิปก่อนหน้า</string>
+    <string name="framekit_timeline_next_clip">เลือกคลิปถัดไป</string>
 </resources>
