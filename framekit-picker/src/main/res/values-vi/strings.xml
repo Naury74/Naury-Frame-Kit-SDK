@@ -21,8 +21,6 @@
     <string name="framekit_picker_selected_cd">Đã chọn, thứ %1$d</string>
     <string name="framekit_picker_remove_cd">Bỏ chọn</string>
     <string name="framekit_picker_video_cd">Video, %1$s</string>
-    <string name="framekit_picker_today">Hôm nay</string>
-    <string name="framekit_picker_yesterday">Hôm qua</string>
     <string name="framekit_picker_no_access_title">Quyền truy cập ảnh đang tắt</string>
     <string name="framekit_picker_no_access_body">Cho phép truy cập ảnh và video để chọn tại đây.</string>
     <string name="framekit_picker_photo_cd">Ảnh</string>

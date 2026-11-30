@@ -21,8 +21,6 @@
     <string name="framekit_picker_selected_cd">%1$d番目に選択</string>
     <string name="framekit_picker_remove_cd">選択を解除</string>
     <string name="framekit_picker_video_cd">動画、%1$s</string>
-    <string name="framekit_picker_today">今日</string>
-    <string name="framekit_picker_yesterday">昨日</string>
     <string name="framekit_picker_no_access_title">写真へのアクセスがオフです</string>
     <string name="framekit_picker_no_access_body">ここで選ぶには、写真と動画へのアクセスを許可してください。</string>
     <string name="framekit_picker_photo_cd">写真</string>

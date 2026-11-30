@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.ui.picker.MediaPickerRequest
+import com.naury.kinetica.ui.KMediaDateUnit
 import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -134,11 +135,11 @@ class PickerViewModelTest {
     }
 
     @Test
-    fun `entries follow the album and group by day and month`() {
+    fun `sections follow the album and group by day and month`() {
         val vm = viewModel(MediaPickerRequest(MediaKind.ANY, maxItems = 3))
-        assertThat(vm.state.value.entries.filterIsInstance<GridEntry.Media>()).hasSize(vm.state.value.items.size)
+        assertThat(vm.state.value.sections.flatMap { it.items }).hasSize(vm.state.value.items.size)
         vm.selectAlbum(Album.VIDEOS_ID)
-        assertThat(vm.state.value.entries.filterIsInstance<GridEntry.Media>().all { it.item.isVideo }).isTrue()
+        assertThat(vm.state.value.sections.flatMap { it.items }.all { it.isVideo }).isTrue()
 
         val utc = java.util.TimeZone.getTimeZone("UTC")
         val now = 1_700_000_000_000L // 2023-11-14
@@ -150,8 +151,30 @@ class PickerViewModelTest {
             item(4).copy(dateAdded = 1_689_000_000), // 2023-07-10
             item(5),
         )
-        val headers = DateGroups.of(dated, now, utc).filterIsInstance<GridEntry.Header>().map { it.group }
-        assertThat(headers).containsExactly(DateGroup.Today, DateGroup.Yesterday, DateGroup.Month(2023, 7)).inOrder()
+        val sections = DateGroups.of(dated, now, utc)
+        assertThat(sections.map { it.key }).containsExactly(DateGroups.TODAY_KEY, DateGroups.YESTERDAY_KEY, "m-2023-7").inOrder()
+        assertThat(sections.map { it.dateUnit }).containsExactly(KMediaDateUnit.Day, KMediaDateUnit.Day, KMediaDateUnit.Month).inOrder()
+        // 날짜를 모르는 항목은 앞 묶음에 붙고, 맨 앞이면 머리말 없는 묶음이 된다.
+        assertThat(sections.last().items.map { it.id }).containsExactly(3L, 4L, 5L).inOrder()
+        val undated = DateGroups.of(listOf(item(9), item(1).copy(dateAdded = now / 1000)), now, utc)
+        assertThat(undated.first().key).isEqualTo(DateGroups.UNDATED_KEY)
+        assertThat(undated.first().dateMillis).isNull()
+    }
+
+    @Test
+    fun `drag selection follows the limits`() {
+        val vm = viewModel(MediaPickerRequest(MediaKind.ANY, maxItems = 2, maxFileSizeBytes = 10_000_000))
+        val items = vm.state.value.items.associateBy { it.id }
+        vm.setSelected(items.getValue(1), true)
+        vm.setSelected(items.getValue(1), true)
+        vm.setSelected(items.getValue(5), true)
+        assertThat(vm.state.value.message).isEqualTo(PickerMessage.Blocked(Block.TOO_LARGE))
+        vm.setSelected(items.getValue(2), true)
+        vm.setSelected(items.getValue(3), true)
+        assertThat(vm.state.value.message).isEqualTo(PickerMessage.LimitReached(2))
+        assertThat(vm.state.value.selection).containsExactly(1L, 2L).inOrder()
+        vm.setSelected(items.getValue(1), false)
+        assertThat(vm.state.value.selection).containsExactly(2L)
     }
 
     @Test

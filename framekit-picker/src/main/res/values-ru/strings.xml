@@ -27,8 +27,6 @@
     <string name="framekit_picker_selected_cd">Выбрано, номер %1$d</string>
     <string name="framekit_picker_remove_cd">Убрать из выбора</string>
     <string name="framekit_picker_video_cd">Видео, %1$s</string>
-    <string name="framekit_picker_today">Сегодня</string>
-    <string name="framekit_picker_yesterday">Вчера</string>
     <string name="framekit_picker_no_access_title">Доступ к фото отключён</string>
     <string name="framekit_picker_no_access_body">Разрешите доступ к фото и видео, чтобы выбирать их здесь.</string>
     <string name="framekit_picker_photo_cd">Фото</string>

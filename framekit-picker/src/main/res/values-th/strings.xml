@@ -21,8 +21,6 @@
     <string name="framekit_picker_selected_cd">เลือกแล้ว ลำดับที่ %1$d</string>
     <string name="framekit_picker_remove_cd">นำออกจากที่เลือก</string>
     <string name="framekit_picker_video_cd">วิดีโอ %1$s</string>
-    <string name="framekit_picker_today">วันนี้</string>
-    <string name="framekit_picker_yesterday">เมื่อวาน</string>
     <string name="framekit_picker_no_access_title">ปิดการเข้าถึงรูปภาพอยู่</string>
     <string name="framekit_picker_no_access_body">อนุญาตให้เข้าถึงรูปภาพและวิดีโอเพื่อเลือกที่นี่</string>
     <string name="framekit_picker_photo_cd">รูปภาพ</string>

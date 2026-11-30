@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.ui.picker.MediaPickerRequest
 import com.naury.framekit.ui.picker.PickedMedia
+import com.naury.kinetica.ui.KMediaSection
 import com.naury.kinetica.ui.KPermissionStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -33,7 +34,7 @@ internal sealed interface PickerMessage {
  * @property items 요청에 맞는 전체 항목(최근 것부터).
  * @property selection 고른 항목 id. 고른 순서다.
  * @property preview 미리보기로 연 항목의 [albumItems] 위치. 닫혀 있으면 `null`.
- * @property entries 지금 앨범을 날짜로 묶은 격자. [items]·[albumId]가 바뀐 뒤 IO 스레드에서 다시 만들어 잠깐 늦을 수 있다.
+ * @property sections 지금 앨범을 날짜로 묶은 격자. [items]·[albumId]가 바뀐 뒤 IO 스레드에서 다시 만들어 잠깐 늦을 수 있다.
  * @property permission 권한 안내에 쓸 상태. 권한 창에서 거부했는지, 다시 물을 수 있는지까지 담는다.
  */
 internal data class PickerUiState(
@@ -46,7 +47,7 @@ internal data class PickerUiState(
     val selection: List<Long> = emptyList(),
     val preview: Int? = null,
     val message: PickerMessage? = null,
-    val entries: List<GridEntry> = emptyList(),
+    val sections: List<KMediaSection<MediaItem>> = emptyList(),
     val permission: KPermissionStatus = KPermissionStatus.NotRequested,
 ) {
     val album: Album? get() = albums.firstOrNull { it.id == albumId }
@@ -85,11 +86,11 @@ internal class PickerViewModel(
         // 항목이 많으면 날짜로 묶는 데 시간이 걸려 메인 스레드 밖에서 한다. 앨범을 바꾸면 하던 묶기는 버린다.
         viewModelScope.launch {
             _state.map { it.items to it.albumId }.distinctUntilChanged().collectLatest { (items, albumId) ->
-                val entries = withContext(ioDispatcher) {
+                val sections = withContext(ioDispatcher) {
                     val album = _state.value.albums.firstOrNull { it.id == albumId }
                     DateGroups.of(album?.let { a -> items.filter(a::contains) } ?: items, System.currentTimeMillis())
                 }
-                _state.update { it.copy(entries = entries) }
+                _state.update { it.copy(sections = sections) }
             }
         }
     }
@@ -160,6 +161,11 @@ internal class PickerViewModel(
             Toggle.LimitReached -> _state.update { it.copy(message = PickerMessage.LimitReached(request.maxItems)) }
             is Toggle.Blocked -> _state.update { it.copy(message = PickerMessage.Blocked(outcome.block)) }
         }
+    }
+
+    /** 끌어 고르기에서 [item]을 [selected] 상태로 맞춘다. 제한에 걸리면 [toggle]처럼 안내만 띄운다. */
+    fun setSelected(item: MediaItem, selected: Boolean) {
+        if ((item.id in _state.value.selection) != selected) toggle(item)
     }
 
     fun openPreview(index: Int) = _state.update { if (index in it.albumItems.indices) it.copy(preview = index) else it }

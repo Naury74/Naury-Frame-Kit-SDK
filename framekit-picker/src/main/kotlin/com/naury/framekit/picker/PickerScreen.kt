@@ -1,6 +1,5 @@
 package com.naury.framekit.picker
 
-import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -21,8 +20,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -31,10 +31,11 @@ import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -43,7 +44,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,10 +56,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -95,6 +91,9 @@ import com.naury.kinetica.ui.KLoadingIndicator
 import com.naury.kinetica.ui.KSelectionBadge
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
+import com.naury.kinetica.ui.KMediaGrid
+import com.naury.kinetica.ui.KMediaGridCell
+import com.naury.kinetica.ui.KMediaSection
 import com.naury.kinetica.ui.KPermissionPrompt
 import com.naury.kinetica.ui.KPermissionPromptDefaults
 import com.naury.kinetica.ui.KPermissionStatus
@@ -103,7 +102,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -114,7 +112,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -127,10 +124,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.naury.framekit.ui.picker.MediaPickerRequest
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -139,7 +133,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.naury.framekit.ui.component.FrameKitSnackbarHost
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.design.frameKitGlass
-import java.util.Calendar
 import java.util.Locale
 import com.naury.framekit.ui.R as UiR
 
@@ -245,7 +238,7 @@ internal fun PickerScreen(
                         multiple = multiple,
                         viewModel = viewModel,
                         loader = loader,
-                        header = if (state.access == Access.PARTIAL) ({ PartialBanner(onManageAccess) }) else null,
+                        banner = if (state.access == Access.PARTIAL) ({ PartialBanner(onManageAccess) }) else null,
                         topPadding = top,
                         bottomPadding = bottomInset + if (trayVisible) TRAY_HEIGHT + 24.dp else 12.dp,
                     )
@@ -357,53 +350,77 @@ private fun MediaGrid(
     multiple: Boolean,
     viewModel: PickerViewModel,
     loader: ThumbnailLoader,
-    header: (@Composable () -> Unit)?,
+    banner: (@Composable () -> Unit)?,
     topPadding: Dp,
     bottomPadding: Dp,
 ) {
-    val labels = rememberDateLabels()
-    val sizePx = with(LocalDensity.current) { GRID_CELL.roundToPx() }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(GRID_CELL),
-        // 아래쪽 내비게이션 바와 고른 항목 줄 밑으로 지나가는 칸은 점점 흐려지며 사라진다. 위쪽은 상단 바가 이미 흐린다.
-        modifier = Modifier.fillMaxSize().scrollEdgeBlur(gridState, top = 0.dp, bottom = bottomPadding),
-        state = gridState,
-        contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding + 4.dp, bottom = bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
-        verticalArrangement = Arrangement.spacedBy(GRID_GAP),
-    ) {
-        if (header != null) item(key = "framekit:banner", span = { GridItemSpan(maxLineSpan) }) { header() }
-        items(
-            state.entries,
-            key = { entry -> if (entry is GridEntry.Media) "${entry.item.isVideo}:${entry.item.id}" else "h:${(entry as GridEntry.Header).group}" },
-            span = { entry -> if (entry is GridEntry.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-            contentType = { it::class },
-        ) { entry ->
-            when (entry) {
-                is GridEntry.Header -> DateHeader(labels.of(entry.group))
-                is GridEntry.Media -> MediaCell(
-                    item = entry.item,
-                    order = state.orderOf(entry.item.id),
-                    multiple = multiple,
-                    block = viewModel.request.blockOf(entry.item),
-                    request = viewModel.request,
-                    loader = loader,
-                    sizePx = sizePx,
-                    // 앨범을 바꾼 직후에는 격자가 잠깐 이전 앨범일 수 있어 위치 대신 항목으로 연다.
-                    onOpen = { viewModel.openPreviewOf(entry.item) },
-                    onToggle = { viewModel.toggle(entry.item) },
-                )
-            }
+    val request = viewModel.request
+    // 머리말 없이 시작하는 앨범에서도 안내가 맨 위에 오도록 첫 묶음에 빈 머리말을 준다.
+    val sections = remember(state.sections, banner != null) {
+        val first = state.sections.firstOrNull()
+        if (banner != null && first != null && first.title == null && first.dateMillis == null) {
+            listOf(KMediaSection(first.key, first.items, title = "")) + state.sections.drop(1)
+        } else {
+            state.sections
         }
-        // 첫 묶음 뒤 나머지를 읽는 동안 격자 끝에 알린다.
-        if (state.loading) {
-            item(key = "framekit:loading", span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                    KLoadingIndicator(label = stringResource(UiR.string.framekit_loading))
+    }
+    val firstKey = sections.firstOrNull()?.key
+    // 나머지를 읽는 동안 격자 끝에 알림을 띄울 자리를 둔다.
+    val bottom = bottomPadding + if (state.loading) LOADING_ROOM else 0.dp
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sizePx = thumbnailPx(maxWidth)
+        KMediaGrid(
+            sections = sections,
+            key = { item -> "${item.isVideo}:${item.id}" },
+            // 아래쪽 내비게이션 바와 고른 항목 줄 밑으로 지나가는 칸은 점점 흐려지며 사라진다. 위쪽은 상단 바가 이미 흐린다.
+            modifier = Modifier.fillMaxSize().scrollEdgeBlur(gridState, top = 0.dp, bottom = bottom),
+            state = gridState,
+            minCellWidth = GRID_CELL,
+            minColumns = MIN_COLUMNS,
+            maxColumns = MAX_COLUMNS,
+            spacing = GRID_GAP,
+            contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding + 4.dp, bottom = bottom),
+            // 붙는 머리말은 콘텐츠 여백을 무시하고 화면 맨 위에 붙어 글래스 상단 바 뒤로 숨으므로 쓰지 않는다.
+            stickyHeaders = false,
+            // 여럿 고를 때만 길게 눌러 끌어 고른다. 제한은 ViewModel이 지키고 걸리면 안내를 띄운다.
+            isSelected = if (multiple) ({ item -> viewModel.state.value.orderOf(item.id) > 0 }) else null,
+            onSelectedChange = if (multiple) viewModel::setSelected else null,
+            header = { section, title ->
+                Column {
+                    if (banner != null && section.key == firstKey) banner()
+                    if (title.isNotBlank()) DateHeader(title)
                 }
+            },
+        ) { item ->
+            MediaCell(
+                item = item,
+                order = state.orderOf(item.id),
+                multiple = multiple,
+                block = request.blockOf(item),
+                request = request,
+                loader = loader,
+                sizePx = sizePx,
+                // 앨범을 바꾼 직후에는 격자가 잠깐 이전 앨범일 수 있어 위치 대신 항목으로 연다.
+                onOpen = { viewModel.openPreviewOf(item) },
+                onToggle = { viewModel.toggle(item) },
+            )
+        }
+        // 첫 묶음 뒤 나머지를 읽는 동안 격자 끝까지 내리면 알린다.
+        if (state.loading && !gridState.canScrollForward) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding).height(LOADING_ROOM), contentAlignment = Alignment.Center) {
+                KLoadingIndicator(label = stringResource(UiR.string.framekit_loading))
             }
         }
     }
+}
+
+/** 격자 폭 [width]에서 칸 하나의 대략적인 폭(px). 캐시를 나눠 쓰도록 [THUMB_STEP_PX] 단위로 올린다. */
+@Composable
+private fun thumbnailPx(width: Dp): Int = with(LocalDensity.current) {
+    val inner = (width - GRID_PADDING * 2).coerceAtLeast(GRID_CELL)
+    val columns = ((inner + GRID_GAP) / (GRID_CELL + GRID_GAP)).toInt().coerceIn(MIN_COLUMNS, MAX_COLUMNS)
+    val cell = ((inner - GRID_GAP * (columns - 1)) / columns).roundToPx()
+    (cell + THUMB_STEP_PX - 1) / THUMB_STEP_PX * THUMB_STEP_PX
 }
 
 @Composable
@@ -418,7 +435,8 @@ private fun DateHeader(label: String) {
 }
 
 /**
- * 칸 하나. 누르면 [onToggle], 크게 보기 버튼·길게 누르기는 [onOpen].
+ * 칸 하나. 누르면 [onToggle], 크게 보기 버튼은 [onOpen]. 하나만 고를 때는 길게 누르기도 [onOpen]이고, 여럿 고를 때는
+ * 길게 누르기를 격자의 끌어 고르기가 쓴다.
  */
 @Composable
 private fun MediaCell(
@@ -432,89 +450,50 @@ private fun MediaCell(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    val colors = FrameKitTheme.colors
     val context = LocalContext.current
-    val blocked = block != null
-    val selected = order > 0
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = when {
-            selected -> 0.88f
-            pressed -> 0.95f
-            else -> 1f
-        },
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "cell-scale",
-    )
-    val description = buildString {
-        append(if (item.isVideo) stringResource(R.string.framekit_picker_video_cd, formatDuration(item.durationMs)) else stringResource(R.string.framekit_picker_photo_cd))
-        if (selected) append(", ").append(stringResource(R.string.framekit_picker_selected_cd, order))
-        // 흐리게만 보이는 이유를 읽어 준다.
-        when (block) {
-            Block.TOO_LARGE -> append(", ").append(stringResource(R.string.framekit_picker_too_large, Formatter.formatShortFileSize(context, request.maxFileSizeBytes ?: 0)))
-            Block.TOO_LONG -> append(", ").append(stringResource(R.string.framekit_picker_too_long, formatDuration(request.maxVideoDurationMs ?: 0)))
-            null -> Unit
-        }
+    val reason = when (block) {
+        Block.TOO_LARGE -> stringResource(R.string.framekit_picker_too_large, Formatter.formatShortFileSize(context, request.maxFileSizeBytes ?: 0))
+        Block.TOO_LONG -> stringResource(R.string.framekit_picker_too_long, formatDuration(request.maxVideoDurationMs ?: 0))
+        null -> null
     }
     val previewLabel = stringResource(R.string.framekit_picker_preview)
-    val selectLabel = stringResource(if (selected) R.string.framekit_picker_remove_cd else R.string.framekit_picker_select_cd)
-    Box(
-        Modifier.aspectRatio(1f)
-            .clip(RoundedCornerShape(CELL_RADIUS))
-            .background(if (selected) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onToggle,
-                onClickLabel = selectLabel,
-                onLongClick = onOpen,
-                onLongClickLabel = previewLabel,
-            )
-            .semantics {
-                contentDescription = description
-                this.selected = selected
-            },
-    ) {
-        Box(
-            Modifier.fillMaxSize()
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(RoundedCornerShape(if (selected) CELL_RADIUS - 2.dp else CELL_RADIUS))
-                .background(colors.surface),
+    Box {
+        KMediaGridCell(
+            onClick = onToggle,
+            // 동영상은 칸이 길이와 함께 '동영상'으로 읽으므로 이름을 비운다.
+            contentDescription = if (item.isVideo) "" else stringResource(R.string.framekit_picker_photo_cd),
+            selected = order > 0,
+            order = order.takeIf { it > 0 },
+            selectionMode = multiple,
+            blockedReason = reason,
+            // 막힌 칸을 누르면 ViewModel이 까닭을 안내한다.
+            onBlockedClick = onToggle,
+            onLongClick = if (multiple) null else onOpen,
+            onLongClickLabel = if (multiple) null else previewLabel,
+            durationMillis = item.durationMs.takeIf { item.isVideo },
+            typeLabel = GIF_LABEL.takeIf { item.mimeType == GIF_MIME },
+            shape = RoundedCornerShape(CELL_RADIUS),
         ) {
-            Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
-            if (item.isVideo) {
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
-                VideoBadge(item.durationMs, Modifier.align(Alignment.BottomStart).padding(7.dp))
+            Box(Modifier.fillMaxSize().background(FrameKitTheme.colors.surface)) {
+                Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
             }
-            if (blocked) Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = 0.7f)))
         }
-        if (selected) Box(Modifier.fillMaxSize().border(2.5.dp, colors.accent, RoundedCornerShape(CELL_RADIUS)))
-        if (multiple && !blocked) SelectionMark(order, Modifier.align(Alignment.TopEnd).padding(7.dp))
-        // 작은 버튼도 누르기 쉽도록 터치 영역은 48dp로 둔다.
+        // 작은 버튼도 누르기 쉽도록 터치 영역은 48dp로 둔다. 끝 쪽 아래 구석은 동영상 길이가 쓴다.
         Box(
-            Modifier.align(Alignment.BottomEnd).size(CORNER_TOUCH)
+            Modifier.align(Alignment.BottomStart).size(CORNER_TOUCH)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
                 .semantics { contentDescription = previewLabel },
-            contentAlignment = Alignment.BottomEnd,
+            contentAlignment = Alignment.BottomStart,
         ) {
             ExpandMark(Modifier.padding(6.dp))
         }
     }
 }
 
-@Composable
-private fun VideoBadge(durationMs: Long, modifier: Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-        Text(formatDuration(durationMs), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 1.dp))
-    }
-}
-
 /** 고른 순서 번호. 고르지 않았으면 0. */
 @Composable
 private fun SelectionMark(order: Int, modifier: Modifier, size: Dp = 22.dp) {
-    // 선택 상태는 바깥 칸·버튼 설명이 이미 읽으므로 표시가 덧붙이는 상태 낭독은 지운다.
+    // 선택 상태는 바깥 버튼 설명이 이미 읽으므로 표시가 덧붙이는 상태 낭독은 지운다.
     Box(modifier.clearAndSetSemantics { }) {
         KSelectionBadge(order = order, size = size)
     }
@@ -921,35 +900,6 @@ private fun Thumbnail(item: MediaItem, loader: ThumbnailLoader, sizePx: Int, mod
     bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = contentScale, modifier = modifier.graphicsLayer { this.alpha = alpha }) }
 }
 
-@Composable
-private fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
-
-/** 날짜 머리말 문구. 오늘·어제는 문구로, 그 밖에는 [locale]에 맞는 "연 월" 형식으로 쓰고 (연, 월)마다 한 번만 만든다. */
-private class DateLabels(private val today: String, private val yesterday: String, locale: Locale) {
-    private val monthFormat = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "yMMMM"), locale)
-    private val months = HashMap<DateGroup.Month, String>()
-
-    fun of(group: DateGroup): String = when (group) {
-        DateGroup.Today -> today
-        DateGroup.Yesterday -> yesterday
-        is DateGroup.Month -> months.getOrPut(group) {
-            val calendar = Calendar.getInstance().apply {
-                clear()
-                set(group.year, group.month - 1, 1)
-            }
-            monthFormat.format(calendar.time)
-        }
-    }
-}
-
-@Composable
-private fun rememberDateLabels(): DateLabels {
-    val today = stringResource(R.string.framekit_picker_today)
-    val yesterday = stringResource(R.string.framekit_picker_yesterday)
-    val locale = currentLocale()
-    return remember(today, yesterday, locale) { DateLabels(today, yesterday, locale) }
-}
-
 /** `m:ss` 또는 `h:mm:ss`. */
 internal fun formatDuration(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
@@ -981,6 +931,16 @@ private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 5f
 private val FILM_CURRENT = 50.dp
 private val FILM_OTHER = 40.dp
+private val LOADING_ROOM = 56.dp
+private const val MIN_COLUMNS = 3
+private const val MAX_COLUMNS = 8
+
+// 칸 썸네일을 읽는 크기의 단위(px). 창 폭이 조금 바뀌어도 같은 캐시를 쓴다.
+private const val THUMB_STEP_PX = 64
+
+// 움직이는 GIF는 형식 이름을 칸에 표시한다. 형식 이름이라 번역하지 않는다.
+private const val GIF_MIME = "image/gif"
+private const val GIF_LABEL = "GIF"
 
 // 작은 원 안의 숫자가 글꼴 위아래 여백 때문에 가운데에서 벗어나지 않도록 여백을 뺀다.
 private val CenteredDigits = TextStyle(

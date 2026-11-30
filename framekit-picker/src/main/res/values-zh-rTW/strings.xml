@@ -21,8 +21,6 @@
     <string name="framekit_picker_selected_cd">第 %1$d 個已選</string>
     <string name="framekit_picker_remove_cd">取消選擇</string>
     <string name="framekit_picker_video_cd">影片，%1$s</string>
-    <string name="framekit_picker_today">今天</string>
-    <string name="framekit_picker_yesterday">昨天</string>
     <string name="framekit_picker_no_access_title">相片存取權已關閉</string>
     <string name="framekit_picker_no_access_body">如要在這裡選擇，請允許存取相片和影片。</string>
     <string name="framekit_picker_photo_cd">相片</string>

@@ -21,8 +21,6 @@
     <string name="framekit_picker_selected_cd">%1$d번째로 선택됨</string>
     <string name="framekit_picker_remove_cd">선택 해제</string>
     <string name="framekit_picker_video_cd">동영상, %1$s</string>
-    <string name="framekit_picker_today">오늘</string>
-    <string name="framekit_picker_yesterday">어제</string>
     <string name="framekit_picker_no_access_title">사진 접근이 꺼져 있어요</string>
     <string name="framekit_picker_no_access_body">여기서 고르려면 사진·동영상 접근을 허용해 주세요.</string>
     <string name="framekit_picker_photo_cd">사진</string>
