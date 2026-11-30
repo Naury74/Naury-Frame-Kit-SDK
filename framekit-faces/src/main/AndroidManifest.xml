@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- FrameKit 편집기가 이 값으로 얼굴 찾기 구현을 찾는다. -->
+        <meta-data
+            android:name="com.naury.framekit.FACE_DETECTOR"
+            android:value="com.naury.framekit.faces.MlKitFaceDetector" />
+
+        <!-- 찾기를 앱과 다른 프로세스에서 돌린다. 모델이 기기에서 프로세스를 죽여도 앱은 살아남는다. -->
+        <service
+            android:name="com.naury.framekit.faces.FaceDetectionService"
+            android:exported="false"
+            android:process=":framekit_faces" />
+    </application>
+
+</manifest>
