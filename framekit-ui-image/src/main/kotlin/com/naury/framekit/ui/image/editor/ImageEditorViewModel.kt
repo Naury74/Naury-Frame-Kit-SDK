@@ -716,7 +716,7 @@ internal class ImageEditorViewModel(
                     selectedOverlayId = null,
                     documentSuggestionDismissed = true,
                 )
-                tool.isDraft -> ready.copy(activeTool = tool, cropAspect = CropAspectRatio.Free, transaction = ready.transaction.begin(), selectedOverlayId = null)
+                tool.isDraft -> ready.copy(activeTool = tool, cropAspect = matchingAspect(ready), transaction = ready.transaction.begin(), selectedOverlayId = null)
                 else -> ready.copy(activeTool = tool)
             }
         }
@@ -1550,7 +1550,23 @@ internal class ImageEditorViewModel(
         ready.copy(transaction = ready.transaction.update(transform(ready.transaction.history.current)).commit())
     }
 
+    // 마지막에 고른 자르기 비율. 자르기를 다시 열 때 지금 자른 모양과 맞으면 이 비율로 연다.
+    private var lastCropAspect: CropAspectRatio? = null
+
+    // 자르기를 다시 열면 지금 자른 모양과 맞는 비율(마지막에 고른 것을 먼저)을 고른 채로 연다. 맞는 것이 없으면 자유 비율이다.
+    // 자르지 않은 사진은 원본 비율과 늘 맞으므로 마지막에 고른 비율만 본다.
+    private fun matchingAspect(ready: ImageEditorUiState.Ready): CropAspectRatio {
+        val geometry = ready.transaction.history.current.geometry
+        val frame = frameOf(ready, geometry)
+        val actual = frame.pixelAspect(geometry.crop).takeIf { it.isFinite() && it > 0.0 } ?: return CropAspectRatio.Free
+        val candidates = listOfNotNull(lastCropAspect) + if (geometry.crop == RectN.Full) emptyList() else CropAspectRatio.presets
+        return candidates.firstOrNull { aspect ->
+            aspect != CropAspectRatio.Free && abs(CropBoundsCalculator.resolvePixelAspect(frame, aspect) / actual - 1.0) < ASPECT_MATCH_TOLERANCE
+        } ?: CropAspectRatio.Free
+    }
+
     fun selectAspect(aspect: CropAspectRatio) {
+        lastCropAspect = aspect
         updateReady { it.copy(cropAspect = aspect) }
         updateDraft { ready, geometry -> GeometryOperations.withAspect(ready.source.metadata.uprightSize, geometry, aspect) }
     }
@@ -1879,6 +1895,9 @@ internal class ImageEditorViewModel(
         const val PAGE_THUMBNAIL_DEBOUNCE_MILLIS = 150L
         const val SNAPSHOT_DEBOUNCE_MILLIS = 300L
         const val MIN_MASK_SIZE = 0.01
+
+        // 자른 모양이 비율과 같다고 볼 상대 오차. 픽셀로 반올림한 자르기도 맞는 비율로 본다.
+        const val ASPECT_MATCH_TOLERANCE = 0.01
 
         // 막 그리기 시작한 도형의 크기. 끌기 전에도 그릴 수 있게 0이 아닌 작은 값으로 둔다.
         const val MIN_SHAPE_RATIO = 0.001

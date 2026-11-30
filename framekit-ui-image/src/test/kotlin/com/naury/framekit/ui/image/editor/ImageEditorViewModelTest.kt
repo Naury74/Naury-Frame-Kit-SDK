@@ -115,6 +115,29 @@ class ImageEditorViewModelTest {
     }
 
     @Test
+    fun `reopening crop keeps the ratio that matches the current crop`() {
+        val viewModel = viewModel(EditorInput.FileSource(sourceFile.absolutePath))
+        viewModel.selectTool(ImageTool.CROP)
+        assertThat(ready(viewModel).cropAspect).isEqualTo(CropAspectRatio.Free)
+        viewModel.selectAspect(CropAspectRatio.Fixed(16, 9))
+        viewModel.applyTool()
+
+        viewModel.selectTool(ImageTool.CROP)
+        assertThat(ready(viewModel).cropAspect).isEqualTo(CropAspectRatio.Fixed(16, 9))
+        viewModel.cancelTool()
+
+        // 자유롭게 끌어 다른 모양이 되면 자유 비율로 연다.
+        viewModel.selectTool(ImageTool.CROP)
+        viewModel.selectAspect(CropAspectRatio.Free)
+        viewModel.beginCropDrag(CropHandle.TOP_LEFT)
+        viewModel.dragCrop(0.13, 0.07)
+        viewModel.endCropDrag()
+        viewModel.applyTool()
+        viewModel.selectTool(ImageTool.CROP)
+        assertThat(ready(viewModel).cropAspect).isEqualTo(CropAspectRatio.Free)
+    }
+
+    @Test
     fun `one tool session with many changes is a single undo step`() {
         val viewModel = viewModel(EditorInput.FileSource(sourceFile.absolutePath))
 
