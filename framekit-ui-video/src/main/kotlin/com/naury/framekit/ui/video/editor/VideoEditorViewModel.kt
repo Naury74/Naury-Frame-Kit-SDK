@@ -55,6 +55,7 @@ import com.naury.framekit.core.video.CanvasSpec
 import com.naury.framekit.core.video.ClipEffects
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.TimedOverlay
+import com.naury.framekit.core.overlay.TextAnimation
 import com.naury.framekit.core.video.TimedPrivacyMask
 import com.naury.framekit.core.video.Timeline
 import com.naury.framekit.core.video.TimelineTimeMapper
@@ -1703,6 +1704,13 @@ internal class VideoEditorViewModel(
     fun updateTextStyle(transform: (TextStyleSpec) -> TextStyleSpec) = updateEditingText { it.copy(style = transform(it.style)) }
 
     fun updateTextOpacity(opacity: Double) = updateEditingText { it.copy(transform = it.transform.copy(opacity = opacity.coerceIn(0.0, 1.0))) }
+
+    /** 편집 중인 텍스트의 등장·퇴장 효과를 바꾼다. 텍스트 도구를 적용할 때 다른 변경과 함께 한 단계가 된다. */
+    fun updateTextAnimation(animation: TextAnimation) = updateReady { ready ->
+        val id = ready.editingTextId ?: return@updateReady ready
+        val draft = ready.transaction.draft ?: return@updateReady ready
+        ready.copy(transaction = ready.transaction.update(Edit.updateOverlay(draft, id) { it.copy(animation = animation) }))
+    }
 
     private fun updateEditingText(transform: (ImageOverlay.Text) -> ImageOverlay.Text) = updateReady { ready ->
         val id = ready.editingTextId ?: return@updateReady ready

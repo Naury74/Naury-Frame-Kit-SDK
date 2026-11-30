@@ -34,6 +34,7 @@ import com.naury.framekit.core.overlay.ImageOverlay
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.TimelineTimeMapper
 import kotlinx.coroutines.launch
+import com.naury.framekit.ui.tool.TextAnimationPanel
 import com.naury.framekit.ui.tool.TextToolPanel
 import com.naury.framekit.ui.video.contract.VideoEditorConfig
 import com.naury.framekit.ui.video.timeline.TimelineClip
@@ -829,6 +830,7 @@ private fun ToolArea(
                             onDelete = viewModel::deleteEditingText,
                         )
                         TextToolPanel(text = text, onText = viewModel::updateText, onStyle = viewModel::updateTextStyle, onOpacity = viewModel::updateTextOpacity)
+                        TextAnimationPanel(animation = editing.animation, onChange = viewModel::updateTextAnimation)
                     }
                 }
                 VideoTool.STICKER -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {

@@ -47,6 +47,10 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import com.naury.framekit.core.overlay.MaskShape
+import com.naury.framekit.core.overlay.TextAnimation
+import com.naury.framekit.core.overlay.TextAnimationEffect
+import com.naury.framekit.core.overlay.TextStylePresets
+import com.naury.framekit.core.overlay.ImageOverlay
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -641,6 +645,25 @@ class VideoEditorViewModelTest {
         viewModel.applyTool()
         assertThat(ready(viewModel).displayed.timeline.overlays).hasSize(2)
         assertThat(ready(viewModel).transaction.history.past).hasSize(2)
+    }
+
+    @Test
+    fun `text preset and enter exit effects are part of the one text step`() {
+        val viewModel = viewModel(durationUs = 10_000_000)
+        viewModel.selectTool(VideoTool.TEXT)
+        viewModel.updateText("안녕")
+        val preset = TextStylePresets.builtIn.first { it.id == "outline" }
+        viewModel.updateTextStyle { TextStylePresets.apply(preset.style, it) }
+        val animation = TextAnimation(TextAnimationEffect.SLIDE_UP, TextAnimationEffect.TYPEWRITER, 300_000, 700_000)
+        viewModel.updateTextAnimation(animation)
+        viewModel.applyTool()
+
+        val timed = ready(viewModel).displayed.timeline.overlays.single()
+        assertThat(timed.animation).isEqualTo(animation)
+        assertThat(TextStylePresets.matches(preset.style, (timed.overlay as ImageOverlay.Text).style)).isTrue()
+        assertThat(ready(viewModel).transaction.history.past).hasSize(1)
+        viewModel.undo()
+        assertThat(ready(viewModel).displayed.timeline.overlays).isEmpty()
     }
 
     @Test

@@ -133,12 +133,22 @@ internal fun VideoCanvas(
                 val currentSelectedMask by rememberUpdatedState(state.selectedMaskId)
                 // 텍스트·스티커 도구에서는 플레이어 대신 화면이 오버레이를 그려 손가락을 바로 따라가게 한다.
                 val overlayMode = state.activeTool == VideoTool.TEXT || state.activeTool == VideoTool.STICKER
-                val visibleOverlays = if (overlayMode) {
+                val visibleTimed = if (overlayMode) {
                     state.displayed.timeline.overlays
                         .filter { positionUs in it.range || it.overlay.id == state.selectedOverlayId || it.overlay.id == state.editingTextId }
-                        .map { it.overlay }
                 } else {
                     emptyList()
+                }
+                val visibleOverlays = visibleTimed.map { it.overlay }
+                // 재생 중에는 등장·퇴장 효과를 저장 결과와 같게 보여 주고, 멈춘 동안은 손으로 옮길 수 있게 놓인 자리 그대로 그린다.
+                val drawnOverlays = if (playing) visibleTimed.map { it.overlayAt(positionUs) } else visibleOverlays
+                val revealed = if (playing) {
+                    visibleTimed.mapNotNull { timed ->
+                        val length = timed.revealedLength(positionUs) ?: return@mapNotNull null
+                        if (length < (timed.overlay as ImageOverlay.Text).text.length) timed.overlay.id to length else null
+                    }.toMap()
+                } else {
+                    emptyMap()
                 }
                 val outputSize = PixelSize(size.first, size.second)
                 val outputToViewport = viewport.contentToViewport * Affine2D.scale(1.0 / size.first, 1.0 / size.second)
@@ -305,7 +315,7 @@ internal fun VideoCanvas(
                     if (visibleOverlays.isNotEmpty()) {
                         drawIntoCanvas { canvas ->
                             canvas.nativeCanvas.withMatrix(outputToViewport.toAndroidMatrix()) {
-                                overlayRenderer.draw(this, outputSize, visibleOverlays, emptyList())
+                                overlayRenderer.draw(this, outputSize, drawnOverlays, emptyList(), null, revealed)
                             }
                         }
                     }
