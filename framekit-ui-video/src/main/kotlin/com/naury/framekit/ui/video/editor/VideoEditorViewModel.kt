@@ -119,6 +119,10 @@ import com.naury.framekit.core.geometry.Affine2D
 import com.naury.framekit.image.render.toAndroidMatrix
 import com.naury.framekit.ui.config.toCore
 import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.project.EditedProject
+import com.naury.framekit.android.session.SourceFingerprint
+import com.naury.framekit.android.session.VideoProjectSnapshot
+import com.naury.framekit.ui.video.editor.VideoSessionRecorder.Companion.fingerprint
 import com.naury.framekit.android.event.EditorEventState
 import com.naury.framekit.android.event.EditorKind
 import com.naury.framekit.android.event.track
@@ -239,6 +243,9 @@ internal class VideoEditorViewModel(
     // 권한을 잃은 원본을 다시 고를 때까지 이전 세션을 들고 있다가, 같은 영상인지 확인한 뒤에만 복원한다.
     private var pendingRestore: SessionRecord? = null
 
+    // 처음 열 때 되살릴 다시 편집 내용.
+    private var pendingReedit: EditedProject? = null
+
     val config get() = request.config
 
     // 호스트가 허용한 자르기 비율(core 값)과 최소 크기(원본 px). IO 스레드의 openVideo가 읽으므로 init보다 먼저 둔다.
@@ -298,6 +305,7 @@ internal class VideoEditorViewModel(
         }
 
     private fun start() {
+        pendingReedit = request.project?.takeIf { it.video != null }
         when (val input = request.input) {
             is EditorInput.UriSource, is EditorInput.FileSource -> load(input)
             is EditorInput.Multiple -> load(input.items.first(), then = input.items.drop(1))
@@ -386,12 +394,14 @@ internal class VideoEditorViewModel(
         _state.value = VideoEditorUiState.Loading
         viewModelScope.launch {
             try {
-                val restoring = pendingRestore != null
+                val reedit = pendingReedit
+                pendingReedit = null
+                val restoring = pendingRestore != null || reedit != null
                 _state.value = withContext(ioDispatcher) {
                     val (sourceId, loaded) = openVideo(input)
                     val previous = session?.attach(pendingRestore, input, sourceId, loaded.info)
                     pendingRestore = null
-                    restoredState(previous, sourceId, loaded)
+                    if (reedit != null) restoredState(reeditRecord(reedit, input, loaded), sourceId, loaded, reedit.fingerprints) else restoredState(previous, sourceId, loaded)
                 }
                 if (then.isNotEmpty() && !restoring) addClipInputs(then, asBaseline = true)
             } catch (error: FrameKitException) {
@@ -425,12 +435,27 @@ internal class VideoEditorViewModel(
         return sourceId to LoadedAudio(info, location, input.toReference(), name)
     }
 
-    private fun restoredState(previous: SessionRecord?, mainId: SourceId, main: LoadedVideo): VideoEditorUiState.Ready {
+    // 다시 편집 내용을 세션 복원과 같은 길로 되살린다. 추가 영상은 호스트가 이번에 넘긴 원본을 쓴다.
+    private fun reeditRecord(project: EditedProject, main: EditorInput, loaded: LoadedVideo): SessionRecord {
+        if (loaded.info.fingerprint() != project.fingerprints.first()) throw FrameKitException(EditorErrorCode.INVALID_SOURCE, "Source differs from the project")
+        val inputs = (request.input as? EditorInput.Multiple)?.items ?: listOf(main)
+        val snapshot = checkNotNull(project.video).project.copy(extraSources = inputs.drop(1).mapNotNull { it.toReference() })
+        return SessionRecord("", checkNotNull(main.toReference()), project.fingerprints.first(), snapshot = null, exportWasInterrupted = false, videoSnapshot = snapshot)
+    }
+
+    /** @param expected 다시 편집이면 원본 순서대로의 확인용 정보. 이때는 원본이나 편집이 맞지 않으면 일부만 되살리지 않고 실패한다. */
+    private fun restoredState(previous: SessionRecord?, mainId: SourceId, main: LoadedVideo, expected: List<SourceFingerprint>? = null): VideoEditorUiState.Ready {
         val sources = mutableMapOf(mainId to main)
         val music = mutableMapOf<SourceId, LoadedAudio>()
         val snapshot = previous?.videoSnapshot
         // 이전 세션에서 붙였던 원본을 다시 연다. 열지 못한 원본의 클립은 빼고 복원한다.
-        val extra = snapshot?.extraSources.orEmpty().map { reference ->
+        val extra = snapshot?.extraSources.orEmpty().mapIndexed { index, reference ->
+            if (expected != null) {
+                val (id, loaded) = openVideo(reference.toInput())
+                if (loaded.info.fingerprint() != expected.getOrNull(index + 1)) throw FrameKitException(EditorErrorCode.INVALID_SOURCE, "Source differs from the project")
+                sources[id] = loaded
+                return@mapIndexed id to reference
+            }
             runCatching { openVideo(reference.toInput()) }.getOrNull()?.let { (id, loaded) ->
                 sources[id] = loaded
                 id to reference
@@ -453,6 +478,7 @@ internal class VideoEditorViewModel(
                     sources[clip.source]?.let { meetsCropConstraints(clip.effects.geometry, it.info.metadata.uprightSize) } == true
                 }
         }
+        if (expected != null && (restored == null || restoredPair?.second == true)) throw FrameKitException(EditorErrorCode.INVALID_PROJECT, "The project does not fit these sources")
         // 허용 길이보다 긴 영상은 앞부분만 남긴 채로 열고, 사용자가 구간을 옮겨 고른다.
         val duration = main.info.metadata.durationUs ?: 0L
         val firstClipId = restored?.timeline?.videoClips?.firstOrNull { it.source == mainId }?.id ?: newId()
@@ -469,12 +495,13 @@ internal class VideoEditorViewModel(
         )
         val transaction = if (restored != null) HistoryTransaction(EditHistory.restore(baseline, restored)) else HistoryTransaction.start(baseline)
         val notice = when {
+            expected != null -> null
             previous?.exportWasInterrupted == true -> VideoNotice.EXPORT_INTERRUPTED
             restored != null && restoredPair.second -> VideoNotice.PARTIALLY_RESTORED
             restored != null && !restored.sameContentAs(baseline) -> VideoNotice.RESTORED
             else -> null
         }
-        if (previous?.exportWasInterrupted == true || restoredPair?.second == true) session?.saveCommitted(transaction.history.current)
+        if (expected != null || previous?.exportWasInterrupted == true || restoredPair?.second == true) session?.saveCommitted(transaction.history.current)
         return VideoEditorUiState.Ready(sources, transaction, transaction.history.current.timeline.videoClips.first().id, music = music, notice = notice)
     }
 
@@ -1961,7 +1988,7 @@ internal class VideoEditorViewModel(
                 ) { progress -> updateReady { current -> current.withProgress(progress) } }
                 val photos = grabbedFrames.toList()
                 grabbedFrames.clear()
-                finish(FrameKitResult.Success(media, listOf(media) + photos))
+                finish(FrameKitResult.Success(media, listOf(media) + photos, project = editedProject(ready, snapshot)))
             } catch (cancelled: CancellationException) {
                 updateReady { it.copy(export = null) }
                 withContext(NonCancellable) { session?.markExport(snapshot, running = false) }
@@ -1976,6 +2003,23 @@ internal class VideoEditorViewModel(
                 updateReady { it.copy(export = ExportUiState.Failed(EditorErrorCode.UNKNOWN)) }
             }
         }
+    }
+
+    // 호스트가 넘긴 원본만으로 편집했을 때 다시 편집할 내용을 만든다. 편집기에서 더한 영상·음악·녹음은 다시 열 수 없어 만들지 않는다.
+    private fun editedProject(ready: VideoEditorUiState.Ready, project: VideoProject): EditedProject? {
+        val hostInputs = when (val input = request.input) {
+            is EditorInput.UriSource, is EditorInput.FileSource -> listOf(input)
+            is EditorInput.Multiple -> input.items
+            else -> return null
+        }
+        if (project.timeline.audioClips.isNotEmpty() || ready.music.isNotEmpty()) return null
+        val references = hostInputs.map { it.toReference() ?: return null }
+        if (ready.sources.values.any { it.reference !in references }) return null
+        val opened = references.map { reference -> ready.sources.entries.firstOrNull { it.value.reference == reference } ?: return null }
+        return runCatching {
+            val snapshot = VideoProjectSnapshot.of(project, opened.map { it.key }).copy(extraSources = references.drop(1))
+            EditedProject.ofVideo(references, opened.map { it.value.info.fingerprint() }, snapshot)
+        }.getOrNull()
     }
 
     private fun VideoEditorUiState.Ready.withProgress(progress: VideoExportProgress): VideoEditorUiState.Ready {

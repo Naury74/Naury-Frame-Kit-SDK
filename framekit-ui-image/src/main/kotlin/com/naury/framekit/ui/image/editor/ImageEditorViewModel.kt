@@ -113,6 +113,11 @@ import com.naury.framekit.image.render.ImageRenderPlanFactory
 import com.naury.framekit.image.render.PhotoCanvasRenderer
 import com.naury.framekit.ui.config.toCore
 import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.project.EditedImagePage
+import com.naury.framekit.android.project.EditedProject
+import com.naury.framekit.android.session.ImageProjectSnapshot
+import com.naury.framekit.ui.image.editor.ImageSessionRecorder.Companion.fingerprint
+import com.naury.framekit.ui.image.editor.ImageSessionRecorder.Companion.toReference
 import com.naury.framekit.android.event.EditorEventState
 import com.naury.framekit.android.event.EditorKind
 import com.naury.framekit.android.event.track
@@ -391,8 +396,8 @@ internal class ImageEditorViewModel(
 
     private fun start() {
         when (val input = request.input) {
-            is EditorInput.UriSource, is EditorInput.FileSource -> setPages(listOf(input))
-            is EditorInput.Multiple -> setPages(input.items)
+            is EditorInput.UriSource, is EditorInput.FileSource -> setPages(listOf(input), request.project?.imagePages)
+            is EditorInput.Multiple -> setPages(input.items, request.project?.imagePages)
             is EditorInput.Pick -> {
                 val picked = savedState.get<ArrayList<Uri>>(KEY_PICKED_URIS)
                 if (picked.isNullOrEmpty()) {
@@ -500,9 +505,11 @@ internal class ImageEditorViewModel(
         if (pages.any { it.id == page.id }) _pageThumbnails.update { it + (page.id to thumbnail) }
     }
 
-    private fun setPages(inputs: List<EditorInput>) {
+    private fun setPages(inputs: List<EditorInput>, reedit: List<EditedImagePage>? = null) {
         pages.clear()
-        inputs.forEachIndexed { index, input -> pages += Page(if (index == 0) MAIN_PAGE_ID else newId(), input) }
+        inputs.forEachIndexed { index, input ->
+            pages += Page(if (index == 0) MAIN_PAGE_ID else newId(), input).apply { this.reedit = reedit?.getOrNull(index) }
+        }
         persistPages()
         loadPage(0, stash = false)
         loadPageThumbnails()
@@ -624,7 +631,18 @@ internal class ImageEditorViewModel(
                         val base = restoredState(restored, sourceId, info, preview)
                         val carry = page.carry
                         page.carry = null
-                        if (carry == null) base else base.copy(transaction = HistoryTransaction.start(carry(base.transaction.history.current)))
+                        val reedit = page.reedit
+                        page.reedit = null
+                        when {
+                            // 다시 편집: 저장해 둔 편집을 시작 상태로 두고 세션에도 써서 프로세스가 끝나도 남게 한다.
+                            reedit != null -> {
+                                val project = reeditProject(reedit, base.transaction.history.current, info)
+                                session.saveCommitted(project)
+                                base.copy(transaction = HistoryTransaction.start(project))
+                            }
+                            carry == null -> base
+                            else -> base.copy(transaction = HistoryTransaction.start(carry(base.transaction.history.current)))
+                        }
                     }
                 }
                 _state.value = ready.copy(
@@ -671,6 +689,8 @@ internal class ImageEditorViewModel(
     private fun openPage(page: Page): Pair<SourceId, ImageSourceInfo> {
         val sourceId = page.sourceId ?: registry.register(page.input).also { page.sourceId = it }
         val info = page.info ?: ImageMetadataReader(registry).read(sourceId).also { page.info = it }
+        // 다시 편집하는 원본이 그때와 다른 이미지면 편집을 엉뚱한 사진에 넣지 않고 실패로 알린다.
+        page.reedit?.let { if (it.fingerprint != info.fingerprint()) throw FrameKitException(EditorErrorCode.INVALID_SOURCE, "Source differs from the project") }
         return sourceId to info
     }
 
@@ -836,6 +856,30 @@ internal class ImageEditorViewModel(
         val frame = GeometryFrame(upright, geometry)
         val target = CropBoundsCalculator.resolvePixelAspect(frame, aspect)
         return abs(frame.pixelAspect(geometry.crop) / target - 1.0) < ASPECT_TOLERANCE
+    }
+
+    // 저장해 둔 편집을 새로 등록한 원본 키로 되살린다. 지금 원본·설정에 맞지 않으면 다른 값으로 고치지 않고 실패로 알린다.
+    private fun reeditProject(reedit: EditedImagePage, fresh: ImageProject, info: ImageSourceInfo): ImageProject {
+        val project = reedit.project.toProject(fresh.source)
+        if (!ImageProjectValidator.validate(project, info.metadata).isValid || !meetsCropConstraints(project.geometry, info.metadata.uprightSize)) {
+            throw FrameKitException(EditorErrorCode.INVALID_PROJECT, "The project does not fit this source")
+        }
+        return project
+    }
+
+    // 호스트가 넘긴 원본만으로 편집했을 때 다시 편집할 내용을 만든다. 배경 제거 마스크는 세션과 함께 지워지므로 담지 않는다.
+    private fun editedProject(saved: List<Pair<Page, ImageProject>>): EditedProject? {
+        val hostInputs = when (val input = request.input) {
+            is EditorInput.UriSource, is EditorInput.FileSource -> listOf(input)
+            is EditorInput.Multiple -> input.items
+            else -> return null
+        }
+        val entries = saved.map { (page, project) ->
+            val info = page.info ?: return null
+            val reference = page.input.takeIf { page.original == null && it in hostInputs }?.toReference() ?: return null
+            EditedImagePage(reference, info.fingerprint(), ImageProjectSnapshot.of(project).copy(cutoutMaskAssetId = null))
+        }
+        return runCatching { EditedProject.ofImages(entries) }.getOrNull()
     }
 
     private fun meetsCropConstraints(geometry: GeometryEdit, upright: UprightSize): Boolean =
@@ -2070,7 +2114,8 @@ internal class ImageEditorViewModel(
                         }
                     }
                 }
-                finish(FrameKitResult.Success(media))
+                val reedit = pages.getOrNull(pageIndex)?.let { editedProject(listOf(it to snapshot)) }
+                finish(FrameKitResult.Success(media, project = reedit))
             } catch (cancelled: CancellationException) {
                 updateReady { it.copy(export = null) }
                 withContext(NonCancellable) { session.markExport(snapshot, running = false) }
@@ -2105,13 +2150,16 @@ internal class ImageEditorViewModel(
                         // 프로세스가 끝난 뒤 다시 열지 않은 쪽도 디스크 세션의 편집을 넣는다.
                         if (page.transaction == null) restoreUnopenedPage(page, recorder)?.let { page.transaction = it }
                         val (sourceId, info) = openPage(page)
-                        val project = page.transaction?.history?.current
-                            ?: ImageProject(
+                        val fresh by lazy {
+                            ImageProject(
                                 ProjectId(newId()),
                                 sourceId,
                                 watermark = sharedWatermark?.watermark ?: config.watermark?.initialWatermark,
                                 grainSeed = Random.nextLong(),
                             )
+                        }
+                        // 열어 보지 않은 쪽도 다시 편집 내용을 넣는다.
+                        val project = page.transaction?.history?.current ?: page.reedit?.let { reeditProject(it, fresh, info) } ?: fresh
                         PdfPage(enforced(project), info, recorder.assets() ?: assetFallback)
                     }
                 }
@@ -2130,7 +2178,7 @@ internal class ImageEditorViewModel(
                         produced += exportCoordinator.export(job.project, job.source, request.export, request.output, job.assets) { stage -> progress(index, stage) }
                     }
                 }
-                finish(FrameKitResult.Success(produced.first(), produced.toList()))
+                finish(FrameKitResult.Success(produced.first(), produced.toList(), editedProject(pages.zip(jobs.map { it.project }))))
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) { exportCoordinator.deleteOutputs(produced) }
                 updateReady { it.copy(export = null) }
@@ -2344,6 +2392,9 @@ private class Page(val id: String, val input: EditorInput, val original: EditorI
 
     /** 문서 보정 뒤 처음 열 때, 이전 원본의 보정·필터를 새 프로젝트에 옮겨 담는다. */
     var carry: ((ImageProject) -> ImageProject)? = null
+
+    /** 처음 열 때 되살릴 다시 편집 내용. 열기 전에는 원본이 그때와 같은지 확인하는 데도 쓴다. */
+    var reedit: EditedImagePage? = null
 
     /** 문서 판별을 마쳤는지와 그 결과(문서가 아니면 `null`). 다시 열 때 또 계산하지 않는다. */
     var documentChecked: Boolean = false

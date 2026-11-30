@@ -229,6 +229,8 @@ VideoEditorRequest(
 
 `input`이 `Pick`·`Capture`이면 `kind`는 `VIDEO`여야 합니다. `Multiple`이면 고른 순서대로 클립을 이어 붙입니다.
 
+`project`(기본 `null`)에 이전 결과의 `EditedProject`를 넘기면 그 편집 상태로 엽니다. 사진 편집기(`ImageEditorRequest.project`)와 통합 계약(`FrameKitRequest.project`)도 같습니다. `input`은 같은 수의 `UriSource`·`FileSource`(또는 `Multiple`)여야 하며, 어기거나 다른 편집기의 내용이면 `INVALID_CONFIGURATION`입니다. 자세한 동작은 [연동 가이드](integration.md#다시-편집)를 보세요.
+
 ### config: VideoEditorConfig
 
 | 옵션 | 기본값 | 단위·범위·규칙 |

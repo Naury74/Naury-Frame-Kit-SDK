@@ -15,6 +15,7 @@ import com.google.common.truth.Truth.assertThat
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.android.result.FrameKitResult
+import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.source.SessionSourceRegistry
 import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.core.model.PixelSize
@@ -907,10 +908,11 @@ class VideoEditorViewModelTest {
         sessions: EditorSessionStore? = null,
         export: VideoExportConfig = VideoExportConfig(),
         frames: VideoFrameSource = VideoFrameSource { _, _, _, _ -> null },
+        project: com.naury.framekit.android.project.EditedProject? = null,
     ): VideoEditorViewModel {
         val registry = SessionSourceRegistry(context)
         val viewModel = VideoEditorViewModel(
-            request = VideoEditorRequest(EditorInput.FileSource(sourceFile.absolutePath), config = config, export = export),
+            request = VideoEditorRequest(EditorInput.FileSource(sourceFile.absolutePath), config = config, export = export, project = project),
             savedState = savedState,
             registry = registry,
             readSource = { id ->
@@ -945,6 +947,28 @@ class VideoEditorViewModelTest {
         )
         dispatcher.scheduler.advanceUntilIdle()
         return viewModel
+    }
+
+    @Test
+    fun `a saved video project reopens with the same timeline and checks the source`() {
+        val first = viewModel(durationUs = 10_000_000, sessions = sessions)
+        first.selectTool(VideoTool.TRIM)
+        first.beginTrim(TrimEdge.START)
+        first.dragTrim(2_000_000)
+        first.endTrim()
+        first.applyTool()
+        first.save()
+        dispatcher.scheduler.advanceUntilIdle()
+        val project = checkNotNull((first.result.value as FrameKitResult.Success).project)
+        assertThat(project.mediaType).isEqualTo(MediaType.VIDEO)
+
+        val reopened = viewModel(durationUs = 10_000_000, sessions = sessions, project = com.naury.framekit.android.project.EditedProject.fromValue(project.value))
+        assertThat(ready(reopened).clip.sourceRange).isEqualTo(TimeRangeUs(2_000_000, 10_000_000))
+        assertThat(ready(reopened).notice).isNull()
+
+        // 길이가 다르면 다른 영상이다.
+        val other = viewModel(durationUs = 12_000_000, sessions = sessions, project = project)
+        assertThat((other.state.value as VideoEditorUiState.LoadFailed).code).isEqualTo(EditorErrorCode.INVALID_SOURCE)
     }
 
     private fun ready(viewModel: VideoEditorViewModel) = viewModel.state.value as VideoEditorUiState.Ready

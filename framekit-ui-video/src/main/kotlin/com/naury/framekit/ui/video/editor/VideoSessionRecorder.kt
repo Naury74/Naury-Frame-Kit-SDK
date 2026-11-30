@@ -160,19 +160,19 @@ internal class VideoSessionRecorder(
     }.getOrNull()
 
 
-    private fun VideoSourceInfo.fingerprint() = SourceFingerprint(
-        mimeType = metadata.mimeType,
-        encodedWidth = encodedSize.width,
-        encodedHeight = encodedSize.height,
-        orientation = rotationDegrees,
-        durationUs = metadata.durationUs,
-    )
-
     companion object {
         const val KEY_SESSION_ID = "framekit_video_session_id"
 
         // 다시 열 방법이 없는 원본 자리. 복원 때 열리지 않으므로 그 클립은 빠진다.
         private val MISSING = SourceReference.LocalFile("")
+
+        fun VideoSourceInfo.fingerprint() = SourceFingerprint(
+            mimeType = metadata.mimeType,
+            encodedWidth = encodedSize.width,
+            encodedHeight = encodedSize.height,
+            orientation = rotationDegrees,
+            durationUs = metadata.durationUs,
+        )
 
         fun EditorInput.toReference(): SourceReference? = when (this) {
             is EditorInput.UriSource -> SourceReference.Content(uri.toString())

@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import com.naury.framekit.android.input.MediaKind
 import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -1321,10 +1322,11 @@ class ImageEditorViewModelTest {
         captureFile: (() -> Pair<File, Uri>)? = null,
         documentDirectory: File? = File(context.filesDir, "documents-test"),
         textRecognizer: com.naury.framekit.image.ocr.TextRecognizer? = null,
+        project: com.naury.framekit.android.project.EditedProject? = null,
     ): ImageEditorViewModel {
         val registry = SessionSourceRegistry(context)
         return ImageEditorViewModel(
-            request = ImageEditorRequest(input = input, config = config, export = export),
+            request = ImageEditorRequest(input = input, config = config, export = export, project = project),
             savedState = savedState,
             registry = registry,
             exportCoordinator = ImageExportCoordinator(registry, store, memoryBudgetBytes = 256L * 1024 * 1024, dispatcher = Dispatchers.Unconfined),
@@ -1339,6 +1341,44 @@ class ImageEditorViewModelTest {
             documentDirectory = documentDirectory,
             textRecognizer = textRecognizer,
         )
+    }
+
+    @Test
+    fun `a saved project reopens with the same edits and a different image fails clearly`() {
+        val input = EditorInput.FileSource(sourceFile.absolutePath)
+        val first = viewModel(input)
+        first.selectTool(ImageTool.CROP)
+        first.selectAspect(CropAspectRatio.Fixed(1, 1))
+        first.applyTool()
+        first.selectFilter("bright")
+        first.save()
+        val project = checkNotNull((first.result.value as FrameKitResult.Success).project)
+        assertThat(project.mediaType).isEqualTo(com.naury.framekit.core.model.MediaType.IMAGE)
+        assertThat(project.input).isEqualTo(input)
+
+        val restored = com.naury.framekit.android.project.EditedProject.fromValue(project.value)
+        val reopened = viewModel(input, project = restored)
+        val current = ready(reopened).transaction.history.current
+        assertThat(current.filter.presetId).isEqualTo("bright")
+        assertThat(current.geometry.crop.width * 400).isWithin(1.0).of(current.geometry.crop.height * 200)
+        assertThat(ready(reopened).isDirty).isFalse()
+
+        // 같은 경로에 다른 크기의 이미지가 있으면 편집을 넣지 않는다.
+        writeImage(width = 300, height = 300)
+        val mismatched = viewModel(input, project = restored)
+        assertThat((mismatched.state.value as ImageEditorUiState.LoadFailed).code).isEqualTo(EditorErrorCode.INVALID_SOURCE)
+
+        sourceFile.delete()
+        val missing = viewModel(input, project = restored)
+        assertThat((missing.state.value as ImageEditorUiState.LoadFailed).code).isEqualTo(EditorErrorCode.SOURCE_UNAVAILABLE)
+    }
+
+    @Test
+    fun `picked or captured sources do not produce a project`() {
+        val viewModel = viewModel(EditorInput.Pick(MediaKind.IMAGE))
+        viewModel.onPicked(Uri.fromFile(sourceFile))
+        viewModel.save()
+        assertThat((viewModel.result.value as FrameKitResult.Success).project).isNull()
     }
 
     private fun ready(viewModel: ImageEditorViewModel) = viewModel.state.value as ImageEditorUiState.Ready

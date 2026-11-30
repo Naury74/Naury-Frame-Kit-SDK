@@ -41,6 +41,7 @@ import com.naury.framekit.ui.audioeditor.contract.AudioEditorContract
 import com.naury.framekit.ui.video.contract.VideoEditorContract
 import com.naury.framekit.ui.picker.MediaPickerContract
 import com.naury.framekit.android.output.FrameKitOutputs
+import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.image.decode.SupportedImageFormats
 import com.naury.framekit.image.export.ImageFormat
 import com.naury.framekit.scanner.DocumentScanContract
@@ -198,6 +199,14 @@ internal class FrameKitActivity : ComponentActivity() {
     }
 
     private fun open(input: EditorInput) {
+        // 다시 편집이면 그 편집기로 바로 연다. 원본 종류는 이미 정해져 있다.
+        request.project?.let { project ->
+            return try {
+                if (project.mediaType == MediaType.VIDEO) videoEditor.launch(request.forVideo(input)) else imageEditor.launch(request.forImage(input))
+            } catch (_: RuntimeException) {
+                deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.INVALID_CONFIGURATION)))
+            }
+        }
         // 녹음은 음성 편집기가 바로 연다.
         if (input is EditorInput.Capture && input.kind == MediaKind.AUDIO) return launchEditor(MediaKind.AUDIO, input)
         // 사진을 찍어 PDF로 저장하면 문서 스캐너로 찍는다(테두리 자동 인식·여러 쪽).

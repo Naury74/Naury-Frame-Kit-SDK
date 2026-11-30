@@ -159,7 +159,7 @@ FrameKitRequest(
 
 | 결과 | 언제 |
 | --- | --- |
-| `Success(output, outputs)` | 저장이 끝나고 파일 검증까지 통과했을 때. `outputs`는 만들어진 모든 결과(여러 장을 사진마다 저장하면 여러 개), `output`은 첫 번째 결과 |
+| `Success(output, outputs, project)` | 저장이 끝나고 파일 검증까지 통과했을 때. `outputs`는 만들어진 모든 결과(여러 장을 사진마다 저장하면 여러 개), `output`은 첫 번째 결과, `project`는 [다시 편집](#다시-편집)할 때 넘길 편집 내용(없으면 `null`) |
 | `Cancelled` | Picker를 닫았거나, 변경 없이 닫았거나, 변경을 버리고 닫았을 때 |
 | `Failure(EditorError)` | 잘못된 request, 열 수 없는 원본 등 편집을 시작할 수 없을 때 |
 
@@ -169,7 +169,7 @@ FrameKitRequest(
 
 | 필드 | 설명 |
 | --- | --- |
-| `uri` | `content://<applicationId>.framekit.files/...` |
+| `uri` | `content://<applicationId>.framekit.files/...`. [저장 위치](#갤러리나-앱-폴더에-저장)를 바꾸면 MediaStore Uri나 `file://` |
 | `mediaType` | `IMAGE`, `VIDEO`, `ANIMATED_IMAGE`(GIF·움직이는 WebP), `AUDIO`, `DOCUMENT`(PDF) |
 | `width`, `height` | 실제 인코딩된 픽셀 크기. PDF는 첫 쪽 크기(pt), 소리는 0 |
 | `durationMs` | 영상·움직이는 이미지·소리의 길이. 사진·PDF는 `null` |
@@ -201,6 +201,29 @@ FrameKitRequest(
 | `UNKNOWN` | 다른 코드에 해당하지 않는 실패 | 다시 시도 |
 
 저장 단계 오류(`INSUFFICIENT_MEMORY`, `INSUFFICIENT_STORAGE`, `ENCODE_FAILED`, `OUTPUT_WRITE_FAILED`)는 편집 화면의 다시 시도 dialog로 처리됩니다. 녹음기로만 쓰는 음성 편집기(`editAfterRecording = false`)도 녹음 파일을 남겨 둔 채 다시 시도를 묻고, 녹음 화면을 닫을 때 지웁니다. 편집 도중 원본이 삭제되거나 권한이 끊기면 `SOURCE_UNAVAILABLE`, 저장 공간이 모자라 쓰기에 실패하면 `INSUFFICIENT_STORAGE`로 구분합니다. 여러 장을 저장하다 한 장이라도 실패하면 그 호출에서 만든 파일을 모두 지우고 실패로 돌려주므로 일부만 남지 않습니다.
+
+### 다시 편집
+
+사진·영상 편집기는 결과와 함께 편집 내용(`EditedProject`)을 돌려줍니다. 보관했다가 같은 원본과 함께 넘기면 같은 편집 상태로 열립니다.
+
+```kotlin
+// 저장
+val result = it as FrameKitResult.Success
+result.project?.let { db.save(photoId, it.value) }
+
+// 다시 열기
+val project = EditedProject.fromValue(db.load(photoId))     // 읽을 수 없으면 IllegalArgumentException
+launcher.launch(ImageEditorRequest(input = project.input, project = project))
+```
+
+- 원본 픽셀은 담지 않고 원본 참조(넘긴 Uri·파일 경로)와 확인용 정보(형식·크기·방향, 영상은 길이)만 담습니다. 원본을 옮겼다면 `input`에 새 위치를 같은 순서·같은 수로 넘깁니다.
+- 원본이 없으면 `SOURCE_UNAVAILABLE`, 다른 이미지·영상이면 `INVALID_SOURCE`, 편집 값이 지금 원본·설정(자르기 제약 등)에 맞지 않으면 `INVALID_PROJECT`로 편집기가 실패 화면을 보입니다. 사진 여러 장이면 열지 않은 쪽은 그 쪽을 열거나 저장할 때 확인합니다.
+- 다른 편집기의 내용이거나, `input`이 `UriSource`·`FileSource`·`Multiple`이 아니거나, 원본 수가 다르면 `INVALID_CONFIGURATION`입니다.
+- 다시 연 편집은 시작 상태라 그보다 앞으로 되돌릴 수 없고, 바꾸지 않고 닫으면 `Cancelled`입니다.
+- `project`가 `null`인 경우: 고르기·촬영 입력, 편집기 안에서 원본을 더함(사진·클립·배경 음악·녹음), 문서 펴기, 값이 `EditedProject.MAX_VALUE_LENGTH`(20만 자)를 넘음(그리기가 아주 많을 때), 움직이는 이미지·음성 편집기. 배경 제거는 담지 않으므로 다시 열면 다시 적용합니다.
+- 값에는 형식 버전이 있고 모르는 값은 무시하므로 SDK를 올려도 읽습니다. 이 판이 읽을 수 없는 더 새 형식은 `fromValue`가 거부합니다. iOS 값과는 바꿔 쓸 수 없습니다.
+- 통합 계약(`FrameKitRequest(project = …)`)은 고르기 시트 없이 그 편집기로 바로 엽니다.
+- 호스트가 등록한 필터·스티커·폰트를 썼다면 같은 `catalog`를 넘깁니다.
 
 ## 결과 파일 관리
 

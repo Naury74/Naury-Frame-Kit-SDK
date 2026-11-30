@@ -7,6 +7,8 @@ import com.naury.framekit.android.catalog.EditorCatalog
 import android.os.Parcelable
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.output.OutputTarget
+import com.naury.framekit.android.project.EditedProject
+import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.core.validation.ValidationIssue
 import com.naury.framekit.core.validation.ValidationResult
 import com.naury.framekit.image.export.ImageExportConfig
@@ -37,6 +39,8 @@ import com.naury.framekit.ui.motion.contract.MotionEditorRequest
  * @property mixedSelection 사진과 영상을 섞어 골랐을 때 하나씩 편집할지([MixedSelection.EDIT]) 열지 않을지.
  * @property openAnimatedInMotionEditor 고른(또는 넘긴) 사진 하나가 움직이는 이미지(GIF·움직이는 WebP)면 사진 편집기 대신
  *   움직이는 이미지 편집기로 연다. `false`면 사진 편집기가 첫 프레임을 편집한다.
+ * @property project 이전 결과의 `project`. 넘기면 고르기 시트 없이 그 편집기(사진·영상)로 바로 열고 편집 상태를 되살린다.
+ *   [input]은 같은 원본이어야 한다.
  */
 @Parcelize
 public data class FrameKitRequest(
@@ -56,7 +60,32 @@ public data class FrameKitRequest(
     val audio: AudioEditorConfig = AudioEditorConfig(),
     val audioExport: AudioExportConfig = AudioExportConfig(),
     val mixedSelection: MixedSelection = MixedSelection.EDIT,
+    val project: EditedProject? = null,
 ) : Parcelable {
+
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("project를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        input: EditorInput,
+        image: ImageEditorConfig = ImageEditorConfig(),
+        imageExport: ImageExportConfig = ImageExportConfig(),
+        video: VideoEditorConfig = VideoEditorConfig(),
+        videoExport: VideoExportConfig = VideoExportConfig(),
+        ui: EditorUiConfig = EditorUiConfig(),
+        output: OutputTarget = OutputTarget.AppFile,
+        catalog: EditorCatalog = EditorCatalog(),
+        motion: MotionEditorConfig = MotionEditorConfig(),
+        motionExport: MotionExportConfig = MotionExportConfig(),
+        openAnimatedInMotionEditor: Boolean = true,
+        chooser: EditorChooser = EditorChooser.AUTO,
+        chooserActions: Set<EditorAction> = EditorAction.entries.toSet(),
+        audio: AudioEditorConfig = AudioEditorConfig(),
+        audioExport: AudioExportConfig = AudioExportConfig(),
+        mixedSelection: MixedSelection = MixedSelection.EDIT,
+    ) : this(
+        input, image, imageExport, video, videoExport, ui, output, catalog, motion, motionExport, openAnimatedInMotionEditor, chooser, chooserActions,
+        audio, audioExport, mixedSelection, null,
+    )
 
     /** 두 편집기 설정을 모두 검증한다. 검증에 실패하면 결과는 `INVALID_CONFIGURATION`이 된다. */
     public fun validate(): ValidationResult {
@@ -76,6 +105,7 @@ public data class FrameKitRequest(
             }
             is EditorInput.UriSource, is EditorInput.FileSource -> Unit
         }
+        project?.let { issues += it.issuesFor(input, it.mediaType) }
         if (chooserActions.isEmpty()) issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "chooserActions", "At least one action is required")
         if (ui.uiFontId != null && catalog.fonts.none { it.id == ui.uiFontId }) {
             issues += ValidationIssue(ValidationCode.UNKNOWN_REFERENCE, "ui.uiFontId", "Font is not in the catalog")
@@ -85,10 +115,10 @@ public data class FrameKitRequest(
 
     // 편집기마다 개수 상한이 달라 고를 수 있는 개수를 그 편집기에 맞춰 줄인다.
     internal fun forImage(input: EditorInput): ImageEditorRequest =
-        ImageEditorRequest(input.limitedTo(MediaKind.IMAGE, image.maxImageCount), image, imageExport, ui, output, catalog)
+        ImageEditorRequest(input.limitedTo(MediaKind.IMAGE, image.maxImageCount), image, imageExport, ui, output, catalog, project?.takeIf { it.mediaType == MediaType.IMAGE })
 
     internal fun forVideo(input: EditorInput): VideoEditorRequest =
-        VideoEditorRequest(input.limitedTo(MediaKind.VIDEO, video.maxClipCount), video, videoExport, ui, output, catalog)
+        VideoEditorRequest(input.limitedTo(MediaKind.VIDEO, video.maxClipCount), video, videoExport, ui, output, catalog, project?.takeIf { it.mediaType == MediaType.VIDEO })
 
     internal fun forMotion(input: EditorInput): MotionEditorRequest =
         MotionEditorRequest(input.limitedTo(MediaKind.IMAGE, motion.maxImageCount), motion, motionExport, ui, output, catalog)

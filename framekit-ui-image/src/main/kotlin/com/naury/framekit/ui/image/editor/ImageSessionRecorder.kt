@@ -102,21 +102,21 @@ internal class ImageSessionRecorder(
         sessionId?.let(store::release)
     }
 
-    private fun EditorInput.toReference(): SourceReference? = when (this) {
-        is EditorInput.UriSource -> SourceReference.Content(uri.toString())
-        is EditorInput.FileSource -> SourceReference.LocalFile(absolutePath)
-        is EditorInput.Pick, is EditorInput.Capture, is EditorInput.Multiple -> null
-    }
-
-    private fun ImageSourceInfo.fingerprint() = SourceFingerprint(
-        mimeType = metadata.mimeType,
-        encodedWidth = encodedSize.width,
-        encodedHeight = encodedSize.height,
-        orientation = orientation.exifValue,
-    )
-
     companion object {
         const val KEY_SESSION_ID = "framekit_session_id"
+
+        fun EditorInput.toReference(): SourceReference? = when (this) {
+            is EditorInput.UriSource -> SourceReference.Content(uri.toString())
+            is EditorInput.FileSource -> SourceReference.LocalFile(absolutePath)
+            is EditorInput.Pick, is EditorInput.Capture, is EditorInput.Multiple -> null
+        }
+
+        fun ImageSourceInfo.fingerprint() = SourceFingerprint(
+            mimeType = metadata.mimeType,
+            encodedWidth = encodedSize.width,
+            encodedHeight = encodedSize.height,
+            orientation = orientation.exifValue,
+        )
 
         fun SourceReference.toInput(): EditorInput = when (this) {
             is SourceReference.Content -> EditorInput.UriSource(uri.toUri())
