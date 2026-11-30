@@ -134,6 +134,7 @@
     <string name="framekit_privacy_brush_size">ขนาดแปรง</string>
     <string name="framekit_privacy_help">ภาพเบลออาจถูกกู้คืนได้ในบางกรณี ใช้โมเสกสำหรับข้อมูลส่วนตัว</string>
     <string name="framekit_sticker_custom">สติกเกอร์ของฉัน</string>
+    <string name="framekit_sticker_emoji">อีโมจิ</string>
     <string name="framekit_error_camera_unavailable">ไม่มีแอปกล้องให้ใช้ โปรดเลือกรูปภาพหรือวิดีโอแทน</string>
     <string name="framekit_filter_document">เอกสาร</string>
     <string name="framekit_filter_document_bw">เอกสารขาวดำ</string>

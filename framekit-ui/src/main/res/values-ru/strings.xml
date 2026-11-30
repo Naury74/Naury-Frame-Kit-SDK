@@ -137,6 +137,7 @@
     <string name="framekit_privacy_brush_size">Размер кисти</string>
     <string name="framekit_privacy_help">Размытие иногда можно обратить. Для личных данных используйте мозаику.</string>
     <string name="framekit_sticker_custom">Мои стикеры</string>
+    <string name="framekit_sticker_emoji">Эмодзи</string>
     <string name="framekit_error_camera_unavailable">Нет приложения камеры. Выберите фото или видео.</string>
     <string name="framekit_filter_document">Документ</string>
     <string name="framekit_filter_document_bw">Документ Ч/Б</string>

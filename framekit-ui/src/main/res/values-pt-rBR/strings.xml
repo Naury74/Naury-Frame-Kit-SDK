@@ -137,6 +137,7 @@
     <string name="framekit_privacy_brush_size">Tamanho do pincel</string>
     <string name="framekit_privacy_help">O desfoque às vezes pode ser revertido. Use mosaico para informações pessoais.</string>
     <string name="framekit_sticker_custom">Minhas figurinhas</string>
+    <string name="framekit_sticker_emoji">Emojis</string>
     <string name="framekit_error_camera_unavailable">Nenhum app de câmera disponível. Escolha uma foto ou um vídeo.</string>
     <string name="framekit_filter_document">Documento</string>
     <string name="framekit_filter_document_bw">Documento P&amp;B</string>

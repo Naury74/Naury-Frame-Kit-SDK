@@ -137,6 +137,7 @@
     <string name="framekit_privacy_brush_size">Pinselgröße</string>
     <string name="framekit_privacy_help">Unschärfe lässt sich manchmal rückgängig machen. Nutze für persönliche Daten das Mosaik.</string>
     <string name="framekit_sticker_custom">Meine Sticker</string>
+    <string name="framekit_sticker_emoji">Emojis</string>
     <string name="framekit_error_camera_unavailable">Keine Kamera-App verfügbar. Wähle stattdessen ein Foto oder Video.</string>
     <string name="framekit_filter_document">Dokument</string>
     <string name="framekit_filter_document_bw">Dokument S/W</string>

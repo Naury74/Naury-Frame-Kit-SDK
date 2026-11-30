@@ -134,6 +134,7 @@
     <string name="framekit_privacy_brush_size">Ukuran kuas</string>
     <string name="framekit_privacy_help">Efek buram terkadang bisa dikembalikan. Gunakan mosaik untuk informasi pribadi.</string>
     <string name="framekit_sticker_custom">Stiker saya</string>
+    <string name="framekit_sticker_emoji">Emoji</string>
     <string name="framekit_error_camera_unavailable">Tidak ada aplikasi kamera. Pilih foto atau video saja.</string>
     <string name="framekit_filter_document">Dokumen</string>
     <string name="framekit_filter_document_bw">Dokumen Hitam Putih</string>

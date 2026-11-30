@@ -134,6 +134,7 @@
     <string name="framekit_privacy_brush_size">Cỡ cọ</string>
     <string name="framekit_privacy_help">Vùng làm mờ đôi khi có thể bị khôi phục. Hãy dùng khảm cho thông tin cá nhân.</string>
     <string name="framekit_sticker_custom">Nhãn dán của tôi</string>
+    <string name="framekit_sticker_emoji">Biểu tượng cảm xúc</string>
     <string name="framekit_error_camera_unavailable">Không có ứng dụng máy ảnh. Hãy chọn ảnh hoặc video.</string>
     <string name="framekit_filter_document">Tài liệu</string>
     <string name="framekit_filter_document_bw">Tài liệu đen trắng</string>

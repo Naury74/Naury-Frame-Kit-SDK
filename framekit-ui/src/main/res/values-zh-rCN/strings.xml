@@ -134,6 +134,7 @@
     <string name="framekit_privacy_brush_size">画笔大小</string>
     <string name="framekit_privacy_help">模糊有时可被还原。个人信息建议使用马赛克。</string>
     <string name="framekit_sticker_custom">我的贴纸</string>
+    <string name="framekit_sticker_emoji">表情符号</string>
     <string name="framekit_error_camera_unavailable">没有可用的相机应用。请改为选择照片或视频。</string>
     <string name="framekit_filter_document">文档</string>
     <string name="framekit_filter_document_bw">文档 黑白</string>

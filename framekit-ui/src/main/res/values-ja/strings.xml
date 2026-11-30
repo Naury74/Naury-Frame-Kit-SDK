@@ -134,6 +134,7 @@
     <string name="framekit_privacy_brush_size">ブラシサイズ</string>
     <string name="framekit_privacy_help">ぼかしは元に戻せる場合があります。個人情報にはモザイクをおすすめします。</string>
     <string name="framekit_sticker_custom">マイステッカー</string>
+    <string name="framekit_sticker_emoji">絵文字</string>
     <string name="framekit_error_camera_unavailable">使用できるカメラアプリがありません。写真または動画を選択してください。</string>
     <string name="framekit_filter_document">ドキュメント</string>
     <string name="framekit_filter_document_bw">ドキュメント 白黒</string>
