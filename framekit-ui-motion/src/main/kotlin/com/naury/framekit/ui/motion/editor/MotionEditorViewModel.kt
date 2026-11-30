@@ -45,6 +45,7 @@ import com.naury.framekit.motion.export.MotionSize
 import com.naury.framekit.motion.model.MotionKind
 import com.naury.framekit.motion.model.MotionOverlay
 import com.naury.framekit.motion.model.MotionProject
+import com.naury.framekit.motion.model.MotionTransition
 import com.naury.framekit.motion.model.OverlayAnimation
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionRenderer
@@ -268,12 +269,31 @@ internal class MotionEditorViewModel(
     }
 
     /** 미리보기와 저장이 함께 쓰는 원본 묶음. 사진은 [slides]에서 필요할 때 푼다. */
-    private fun media(project: MotionProject, slides: SlideCache): MotionMedia = MotionMedia(
+    private fun media(project: MotionProject, slides: SlideCache, frames: AnimatedFrames? = animation): MotionMedia = MotionMedia(
         kind = project.kind,
         slideAspects = if (project.kind == MotionKind.SLIDESHOW) project.sourceIds.map { aspects[it] ?: 1.0 } else emptyList(),
         slide = { index -> slides.get(project.sourceIds[index]) },
-        animation = animation,
+        animation = frames,
     )
+
+    /**
+     * 저장 크기가 미리보기보다 크면 움직이는 원본을 그 크기로 다시 푼다. 메모리가 모자라 프레임이 줄면 미리보기와 길이가 달라지므로
+     * 미리보기 프레임을 그대로 쓴다.
+     */
+    private fun exportAnimation(project: MotionProject, longEdge: Int): AnimatedFrames? {
+        val preview = animation ?: return null
+        if (project.kind != MotionKind.ANIMATION || longEdge <= previewLongEdge) return preview
+        val id = project.sourceIds.firstOrNull() ?: return preview
+        val full = try {
+            loader.decodeAnimation(SourceId(id), longEdge, config.maxAnimationFrames, (memoryBudgetBytes / 3).coerceAtMost(MAX_ANIMATION_BYTES))
+        } catch (error: Exception) {
+            Log.w(TAG, "full-size decode failed", error)
+            return preview
+        } catch (_: OutOfMemoryError) {
+            return preview
+        }
+        return if (full.frames.size >= preview.frames.size) full else preview
+    }
 
     // ---- 미리보기 ----
 
@@ -563,11 +583,15 @@ internal class MotionEditorViewModel(
 
     // ---- 슬라이드 ----
 
+    private fun slideEntryMs(project: MotionProject, index: Int): Long =
+        if (index == 0 || project.transition == MotionTransition.NONE) 0 else project.transitionMs.coerceIn(0, project.slideDurationMs / 2)
+
     fun selectSlide(index: Int) {
         val ready = ready() ?: return
         if (index !in ready.displayed.sourceIds.indices) return
         updateReady { it.copy(selectedSlide = index) }
-        seekTo(index * ready.displayed.slideDurationMs)
+        // 전환이 끝난 자리로 옮겨야 고른 사진이 온전히 보인다.
+        seekTo(index * ready.displayed.slideDurationMs + slideEntryMs(ready.displayed, index))
     }
 
     fun moveSlide(delta: Int) {
@@ -934,7 +958,7 @@ internal class MotionEditorViewModel(
         exportJob = viewModelScope.launch {
             val exportSlides = SlideCache(loader, settings.longEdge, EXPORT_CACHE)
             try {
-                val media = withContext(ioDispatcher) { media(project, exportSlides) }
+                val media = withContext(ioDispatcher) { media(project, exportSlides, exportAnimation(project, settings.longEdge)) }
                 val output = exporter.export(project, media, settings, onProgress = { progress ->
                     updateReady { current -> if (current.export is MotionExportUiState.Running && !current.export.cancelling) current.copy(export = MotionExportUiState.Running(progress)) else current }
                 }, audioUri = ::uriOf)
