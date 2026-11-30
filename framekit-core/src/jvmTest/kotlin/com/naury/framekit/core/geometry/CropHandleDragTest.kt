@@ -61,3 +61,38 @@ class CropHandleDragTest {
         assertRect(result, RectN(0.4, 0.3, 1.0, 0.9))
     }
 }
+
+class CropMinimumSizeTest {
+
+    private val frame = GeometryFrame(PixelSize(4000, 3000), GeometryEdit())
+
+    @Test
+    fun `shrinking stops at the host minimum`() {
+        val start = RectN(0.25, 0.25, 0.75, 0.75)
+
+        val result = CropHandleDrag.drag(frame, start, CropHandle.BOTTOM_RIGHT, -0.5, -0.5, null, minWidthPx = 1000.0, minHeightPx = 800.0)
+        val size = frame.cropPixelSize(result)
+
+        assertThat(size.width).isWithin(1e-6).of(1000.0)
+        assertThat(size.height).isWithin(1e-6).of(800.0)
+        assertThat(CropBoundsCalculator.meetsSize(frame, result, 1000.0, 800.0)).isTrue()
+    }
+
+    @Test
+    fun `fixed aspect respects both minimum sides`() {
+        val start = CropBoundsCalculator.maxCrop(frame, CropAspectRatio.Fixed(1, 1))
+
+        val result = CropHandleDrag.drag(frame, start, CropHandle.TOP_LEFT, 0.9, 0.9, 1.0, minWidthPx = 500.0, minHeightPx = 600.0)
+        val size = frame.cropPixelSize(result)
+
+        assertThat(size.width).isWithin(1e-6).of(size.height)
+        assertThat(size.height).isWithin(1e-6).of(600.0)
+    }
+
+    @Test
+    fun `canFit reports a source that is too small`() {
+        assertThat(CropBoundsCalculator.canFit(frame, CropAspectRatio.Fixed(1, 1), 3000.0, 3000.0)).isTrue()
+        assertThat(CropBoundsCalculator.canFit(frame, CropAspectRatio.Fixed(1, 1), 3001.0, 3001.0)).isFalse()
+        assertThat(CropBoundsCalculator.canFit(frame, CropAspectRatio.Free, 4000.0, 3000.0)).isTrue()
+    }
+}

@@ -103,6 +103,24 @@ public object CropBoundsCalculator {
         return minOf(MIN_CROP_SIDE_PX.toDouble(), frame.rotatedSize.width, frame.rotatedSize.height, free.width, free.height)
     }
 
+    /**
+     * [crop]의 원본 픽셀 크기가 가로 [minWidthPx], 세로 [minHeightPx] 이상이면 `true`. 계산 오차 1e-6 px은 허용한다.
+     *
+     * @param minWidthPx 최소 너비(원본 px), `0` 이상.
+     * @param minHeightPx 최소 높이(원본 px), `0` 이상.
+     */
+    public fun meetsSize(frame: GeometryFrame, crop: RectN, minWidthPx: Double, minHeightPx: Double): Boolean {
+        val size = frame.cropPixelSize(crop)
+        return size.width + SIZE_EPSILON_PX >= minWidthPx && size.height + SIZE_EPSILON_PX >= minHeightPx
+    }
+
+    /**
+     * 이 기하에서 [aspect] 비율로 가로 [minWidthPx], 세로 [minHeightPx] 이상을 자를 수 있으면 `true`.
+     * 가장 큰 중앙 자르기로 판단하므로, `false`면 그 비율의 어떤 자르기도 최소 크기를 채우지 못한다.
+     */
+    public fun canFit(frame: GeometryFrame, aspect: CropAspectRatio, minWidthPx: Double, minHeightPx: Double): Boolean =
+        meetsSize(frame, maxCrop(frame, aspect), minWidthPx, minHeightPx)
+
     internal fun lerp(from: RectN, to: RectN, t: Double): RectN = RectN(
         from.left + (to.left - from.left) * t,
         from.top + (to.top - from.top) * t,

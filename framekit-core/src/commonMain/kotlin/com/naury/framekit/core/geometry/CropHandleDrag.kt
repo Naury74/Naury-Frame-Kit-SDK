@@ -37,11 +37,29 @@ public object CropHandleDrag {
         dx: Double,
         dy: Double,
         pixelAspect: Double?,
+    ): RectN = drag(frame, start, handle, dx, dy, pixelAspect, minWidthPx = 0.0, minHeightPx = 0.0)
+
+    /**
+     * [drag]와 같고, 크기를 줄일 때 자르기가 원본 픽셀 기준 [minWidthPx]×[minHeightPx]보다 작아지지 않게 멈춘다.
+     * [start]가 이미 이 크기 이상이어야 한다.
+     *
+     * @param minWidthPx 최소 너비(원본 px), `0` 이상. [CropBoundsCalculator.minimumSide]보다 작으면 그 값을 쓴다.
+     * @param minHeightPx 최소 높이(원본 px), `0` 이상.
+     */
+    public fun drag(
+        frame: GeometryFrame,
+        start: RectN,
+        handle: CropHandle,
+        dx: Double,
+        dy: Double,
+        pixelAspect: Double?,
+        minWidthPx: Double,
+        minHeightPx: Double,
     ): RectN {
         if (handle == CropHandle.MOVE) return move(frame, start, dx, dy)
 
-        val minWidth = CropBoundsCalculator.minimumSide(frame) / frame.bounds.width
-        val minHeight = CropBoundsCalculator.minimumSide(frame) / frame.bounds.height
+        val minWidth = maxOf(CropBoundsCalculator.minimumSide(frame), minWidthPx) / frame.bounds.width
+        val minHeight = maxOf(CropBoundsCalculator.minimumSide(frame), minHeightPx) / frame.bounds.height
         var left = if (handle.movesLeft) start.left + dx else start.left
         var top = if (handle.movesTop) start.top + dy else start.top
         var right = if (handle.movesRight) start.right + dx else start.right
