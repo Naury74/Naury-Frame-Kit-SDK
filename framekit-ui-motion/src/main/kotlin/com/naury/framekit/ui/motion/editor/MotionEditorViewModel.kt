@@ -13,6 +13,10 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import android.content.ContentResolver
+import com.naury.framekit.android.session.ProjectAssetStore
+import com.naury.framekit.image.overlay.OverlayImages
+import kotlinx.coroutines.NonCancellable
 import androidx.core.graphics.scale
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -92,7 +96,23 @@ internal class MotionEditorViewModel(
     private val audioPlayer: MotionAudioPlayer? = null,
     private val describeAudio: (EditorInput) -> MotionAudioSource? = { null },
     private val waveformLoader: (Uri) -> Waveform? = { null },
+    private val contentResolver: ContentResolver? = null,
+    imageAssetRoot: File? = null,
 ) : ViewModel() {
+
+    // 사용자가 넣은 사진·로고 스티커 파일. 프로세스가 끝났다가 돌아와도 같은 폴더를 쓰도록 이름을 저장한다.
+    private val imageAssets: ProjectAssetStore? = imageAssetRoot?.let { root ->
+        val name = savedState.get<String>(KEY_IMAGE_ASSETS) ?: UUID.randomUUID().toString().also { savedState[KEY_IMAGE_ASSETS] = it }
+        // 프로세스가 끝나 지우지 못한 오래된 폴더를 정리한다.
+        viewModelScope.launch(ioDispatcher) {
+            val now = System.currentTimeMillis()
+            root.listFiles()?.forEach { if (it.name != name && now - it.lastModified() > IMAGE_ASSETS_STALE_MILLIS) it.deleteRecursively() }
+        }
+        ProjectAssetStore(File(root, name)).also(OverlayImages::attach)
+    }
+
+    /** 기기에서 사진·로고를 골라 스티커로 넣을 수 있으면 `true`. */
+    val canImportImages: Boolean get() = contentResolver != null && imageAssets != null
 
     private val _waveforms = MutableStateFlow<Map<String, Waveform>>(emptyMap())
 
@@ -861,6 +881,36 @@ internal class MotionEditorViewModel(
         updateReady { it.copy(selectedOverlayId = id) }
     }
 
+    /** 기기에서 고른 이미지를 줄여 편집기 폴더에 복사하고, 가운데에 스티커로 실행 취소 한 단계로 넣는다. */
+    fun importImageSticker(uri: Uri) {
+        val resolver = contentResolver ?: return
+        val assets = imageAssets ?: return
+        val ready = ready() ?: return
+        if (ready.addingImage || ready.export != null) return
+        updateReady { it.copy(addingImage = true) }
+        viewModelScope.launch {
+            val imported = try {
+                withContext(ioDispatcher) { OverlayImages.import(resolver, uri, assets) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: FrameKitException) {
+                Log.w(TAG, "image sticker failed: code=${error.code}")
+                null
+            }
+            updateReady { it.copy(addingImage = false, notice = if (imported == null) MotionNotice.IMAGE_STICKER_FAILED else it.notice) }
+            val current = ready() ?: return@launch
+            if (imported == null) return@launch
+            val size = renderer.outputSize(current.displayed, media(current.displayed, previewSlides), previewLongEdge)
+            val width = OverlayImages.initialWidthRatio(imported.aspectRatio, size.width.toDouble() / size.height)
+            val id = newId()
+            commit { it.copy(overlays = it.overlays + MotionOverlay(ImageOverlay.Sticker(id, imported.assetId, widthRatio = width))) }
+            updateReady { it.copy(selectedOverlayId = id) }
+        }
+    }
+
+    /** 고르는 화면을 열 수 없었다. */
+    fun imageStickerUnavailable() = updateReady { it.copy(notice = MotionNotice.IMAGE_STICKER_FAILED) }
+
     fun deleteSelectedOverlay() {
         val id = ready()?.selectedOverlayId ?: return
         commit { project -> project.copy(overlays = project.overlays.filterNot { it.overlay.id == id }) }
@@ -1010,7 +1060,10 @@ internal class MotionEditorViewModel(
     fun dismissExportError() = updateReady { it.copy(export = null) }
 
     private fun finish(result: FrameKitResult) {
-        if (_result.value == null) _result.value = result
+        if (_result.value != null) return
+        // 결과를 만들었거나 버렸으면 스티커로 넣은 사진은 더 쓰지 않는다.
+        imageAssets?.directory?.let { dir -> viewModelScope.launch(NonCancellable + ioDispatcher) { dir.deleteRecursively() } }
+        _result.value = result
     }
 
     private fun ready(): MotionEditorUiState.Ready? = _state.value as? MotionEditorUiState.Ready
@@ -1035,6 +1088,8 @@ internal class MotionEditorViewModel(
         const val KEY_INPUTS = "framekit_motion_inputs"
         const val KEY_SESSION = "framekit_motion_session"
         const val KEY_SESSION_INPUTS = "framekit_motion_session_inputs"
+        const val KEY_IMAGE_ASSETS = "framekit_motion_image_assets"
+        const val IMAGE_ASSETS_STALE_MILLIS = 7L * 24 * 60 * 60 * 1000
         const val MIN_AUDIO_MS = 1_000L
         const val MIN_PIECE_US = 200_000L
         const val PREVIEW_LONG_EDGE = 720

@@ -39,6 +39,8 @@ internal sealed interface MotionEditorUiState {
         val audioSources: Map<String, MotionAudioSource> = emptyMap(),
         val busy: Boolean = false,
         val selectedAudioId: String? = null,
+        /** 고른 사진을 스티커로 넣는 중이면 `true`. */
+        val addingImage: Boolean = false,
     ) : MotionEditorUiState {
         val displayed: MotionProject get() = transaction.displayed
         val isDirty: Boolean get() = transaction.history.isDirty
@@ -72,4 +74,7 @@ internal enum class MotionNotice {
 
     /** 파형을 아직 읽지 못했거나 소리가 거의 없어 음량을 잴 수 없다. */
     LOUDNESS_UNAVAILABLE,
+
+    /** 고른 사진을 스티커로 넣지 못했다. */
+    IMAGE_STICKER_FAILED,
 }

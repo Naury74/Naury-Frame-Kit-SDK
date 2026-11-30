@@ -97,6 +97,7 @@ import com.naury.framekit.ui.motion.contract.MotionTool
 import com.naury.framekit.ui.tool.AdjustToolPanel
 import com.naury.framekit.ui.tool.FilterToolPanel
 import com.naury.framekit.ui.tool.StickerToolPanel
+import com.naury.framekit.ui.source.rememberOverlayImagePicker
 import com.naury.framekit.ui.tool.TextToolPanel
 import java.util.Locale
 import kotlin.math.abs
@@ -141,6 +142,8 @@ internal fun MotionEditorScreen(viewModel: MotionEditorViewModel) {
 @Composable
 private fun ReadyContent(state: MotionEditorUiState.Ready, viewModel: MotionEditorViewModel) {
     val snackbar = remember { SnackbarHostState() }
+    // 고르는 화면이 떠 있는 동안 도구 패널이 다시 그려져도 결과를 받도록 화면 단위로 둔다.
+    val pickImage = rememberOverlayImagePicker(onPicked = viewModel::importImageSticker, onUnavailable = viewModel::imageStickerUnavailable)
     val noticeText = state.notice?.let {
         stringResource(
             when (it) {
@@ -150,6 +153,7 @@ private fun ReadyContent(state: MotionEditorUiState.Ready, viewModel: MotionEdit
                 MotionNotice.RESTORED -> R.string.framekit_motion_notice_restored
                 MotionNotice.LOUDNESS_MATCHED -> R.string.framekit_motion_loudness_matched
                 MotionNotice.LOUDNESS_UNAVAILABLE -> R.string.framekit_motion_loudness_unavailable
+                MotionNotice.IMAGE_STICKER_FAILED -> UiR.string.framekit_sticker_image_failed
             },
         )
     }
@@ -185,7 +189,7 @@ private fun ReadyContent(state: MotionEditorUiState.Ready, viewModel: MotionEdit
                 }
                 Column(Modifier.width(PANEL_WIDTH.dp).fillMaxHeight().background(FrameKitTheme.colors.background)) {
                     topBar()
-                    ToolArea(state, viewModel, wide = true, modifier = Modifier.weight(1f))
+                    ToolArea(state, viewModel, pickImage, wide = true, modifier = Modifier.weight(1f))
                 }
             }
         } else {
@@ -194,7 +198,7 @@ private fun ReadyContent(state: MotionEditorUiState.Ready, viewModel: MotionEdit
                 PreviewArea(state, viewModel, snackbar, Modifier.weight(1f).fillMaxWidth())
                 PlaybackRow(state, viewModel)
                 AudioLanes(state, viewModel)
-                ToolArea(state, viewModel, wide = false, modifier = Modifier.fillMaxWidth().heightIn(max = available * MAX_TOOL_FRACTION))
+                ToolArea(state, viewModel, pickImage, wide = false, modifier = Modifier.fillMaxWidth().heightIn(max = available * MAX_TOOL_FRACTION))
             }
         }
     }
@@ -443,7 +447,7 @@ private fun durationOf(state: MotionEditorUiState.Ready): Long {
 internal fun seconds(ms: Long): String = String.format(Locale.ROOT, "%.1fs", ms / 1000.0)
 
 @Composable
-private fun ToolArea(state: MotionEditorUiState.Ready, viewModel: MotionEditorViewModel, wide: Boolean, modifier: Modifier) {
+private fun ToolArea(state: MotionEditorUiState.Ready, viewModel: MotionEditorViewModel, pickImage: () -> Unit, wide: Boolean, modifier: Modifier) {
     val project = state.displayed
     val tools = viewModel.config.enabledTools.filter { tool ->
         when (tool) {
@@ -505,7 +509,13 @@ private fun ToolArea(state: MotionEditorUiState.Ready, viewModel: MotionEditorVi
                 MotionTool.STICKER -> PanelWithActions(viewModel, wide, resettable = false) {
                     val selected = project.overlays.firstOrNull { it.overlay.id == state.selectedOverlayId }
                     StickerSelection(selected, viewModel)
-                    StickerToolPanel(category = state.stickerCategory, onCategory = viewModel::selectStickerCategory, onAdd = viewModel::addSticker)
+                    StickerToolPanel(
+                        category = state.stickerCategory,
+                        onCategory = viewModel::selectStickerCategory,
+                        onAdd = viewModel::addSticker,
+                        onAddImage = pickImage.takeIf { viewModel.canImportImages },
+                        addingImage = state.addingImage,
+                    )
                 }
             }
         }

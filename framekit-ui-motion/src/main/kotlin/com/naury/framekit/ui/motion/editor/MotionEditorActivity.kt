@@ -2,6 +2,7 @@ package com.naury.framekit.ui.motion.editor
 
 import android.graphics.Color
 import android.os.Bundle
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -93,6 +94,9 @@ internal class MotionEditorActivity : ComponentActivity() {
                 audioPlayer = MotionAudioPlayer(application) { id -> model.uriOf(id) },
                 describeAudio = { input -> MotionAudioSources.describe(application, input) },
                 waveformLoader = { uri -> WaveformExtractor.extract(application, uri) },
+                contentResolver = application.contentResolver,
+                // 프로세스가 끝나도 이어서 편집할 수 있게 캐시가 아닌 앱 파일 폴더에 둔다.
+                imageAssetRoot = File(application.filesDir, "framekit/motion-images"),
             )
             model
         }
