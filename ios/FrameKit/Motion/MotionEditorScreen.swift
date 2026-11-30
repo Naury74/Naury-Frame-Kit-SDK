@@ -126,7 +126,7 @@ struct MotionEditorScreen: View {
             }
             HStack {
                 Button { model.activeTool == nil ? model.requestClose() : model.onBack() } label: {
-                    Image(systemName: model.activeTool == nil ? "xmark" : "chevron.left")
+                    Image(systemName: model.activeTool == nil ? "xmark" : "chevron.backward")
                         .font(.system(size: model.activeTool == nil ? 17 : 20, weight: .semibold)).foregroundStyle(theme.foreground)
                         .frame(width: 42, height: 42).editorGlass(Circle(), theme: theme)
                         .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
@@ -409,8 +409,9 @@ struct SlideStrip: View {
                 Text(strings("motion_slide_position", index + 1, slides.count)).scaledFont(13, weight: .medium)
                     .foregroundStyle(theme.foregroundMuted)
                 Spacer()
-                IconButton(icon: Image(systemName: "arrow.left"), label: strings("motion_slide_earlier"), enabled: index > 0) { model.moveSlide(by: -1) }
-                IconButton(icon: Image(systemName: "arrow.right"), label: strings("motion_slide_later"),
+                // 오른쪽에서 왼쪽 배치에서는 사진 줄과 함께 화살표도 뒤집힌다.
+                IconButton(icon: Image(systemName: "arrow.backward"), label: strings("motion_slide_earlier"), enabled: index > 0) { model.moveSlide(by: -1) }
+                IconButton(icon: Image(systemName: "arrow.forward"), label: strings("motion_slide_later"),
                            enabled: index < slides.count - 1) { model.moveSlide(by: 1) }
                 IconButton(icon: Image(systemName: "trash"), label: strings("motion_slide_remove"), enabled: slides.count > 1) { model.removeSlide() }
             }

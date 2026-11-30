@@ -143,7 +143,7 @@ struct ChooserScreen: View {
                     Text(strings(body)).scaledFont(13).foregroundStyle(theme.foregroundMuted).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.foregroundMuted)
+                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.foregroundMuted)
             }
             .padding(14).frame(minHeight: 72)
             .background(theme.background, in: RoundedRectangle(cornerRadius: 18))

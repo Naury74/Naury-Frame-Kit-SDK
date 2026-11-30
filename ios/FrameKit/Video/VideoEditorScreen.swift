@@ -149,7 +149,7 @@ struct VideoEditorScreen: View {
             }
             HStack {
                 Button { model.activeTool == nil ? model.requestClose() : model.onBack() } label: {
-                    Image(systemName: model.activeTool == nil ? "xmark" : "chevron.left")
+                    Image(systemName: model.activeTool == nil ? "xmark" : "chevron.backward")
                         .font(.system(size: model.activeTool == nil ? 17 : 20, weight: .semibold)).foregroundStyle(theme.foreground)
                         .frame(width: 42, height: 42).editorGlass(Circle(), theme: theme)
                         .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
