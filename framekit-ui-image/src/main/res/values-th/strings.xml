@@ -88,10 +88,6 @@
     <string name="framekit_overlay_edit_text">แก้ไขข้อความ</string>
     <string name="framekit_overlay_bring_forward">นำไปข้างหน้า</string>
     <string name="framekit_overlay_send_backward">ส่งไปข้างหลัง</string>
-    <string name="framekit_overlay_move_left">เลื่อนไปทางซ้าย</string>
-    <string name="framekit_overlay_move_right">เลื่อนไปทางขวา</string>
-    <string name="framekit_overlay_move_up">เลื่อนขึ้น</string>
-    <string name="framekit_overlay_move_down">เลื่อนลง</string>
     <string name="framekit_overlay_larger">ขยายให้ใหญ่ขึ้น</string>
     <string name="framekit_overlay_smaller">ย่อให้เล็กลง</string>
     <string name="framekit_tool_photo_canvas">แคนวาส</string>

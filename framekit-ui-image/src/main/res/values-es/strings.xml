@@ -90,10 +90,6 @@
     <string name="framekit_overlay_edit_text">Editar texto</string>
     <string name="framekit_overlay_bring_forward">Traer adelante</string>
     <string name="framekit_overlay_send_backward">Enviar atrás</string>
-    <string name="framekit_overlay_move_left">Mover a la izquierda</string>
-    <string name="framekit_overlay_move_right">Mover a la derecha</string>
-    <string name="framekit_overlay_move_up">Mover hacia arriba</string>
-    <string name="framekit_overlay_move_down">Mover hacia abajo</string>
     <string name="framekit_overlay_larger">Agrandar</string>
     <string name="framekit_overlay_smaller">Achicar</string>
     <string name="framekit_tool_photo_canvas">Lienzo</string>

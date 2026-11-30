@@ -241,7 +241,7 @@ private fun BrushKind.label(): Int = when (this) {
     BrushKind.ERASER -> R.string.framekit_brush_eraser
 }
 
-private fun ShapeKind.label(): Int = when (this) {
+internal fun ShapeKind.label(): Int = when (this) {
     ShapeKind.RECTANGLE -> R.string.framekit_shape_rectangle
     ShapeKind.ROUNDED_RECTANGLE -> R.string.framekit_shape_rounded
     ShapeKind.ELLIPSE -> R.string.framekit_shape_ellipse

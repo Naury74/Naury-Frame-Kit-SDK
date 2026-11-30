@@ -91,10 +91,6 @@
     <string name="framekit_overlay_edit_text">Изменить текст</string>
     <string name="framekit_overlay_bring_forward">Переместить вперёд</string>
     <string name="framekit_overlay_send_backward">Переместить назад</string>
-    <string name="framekit_overlay_move_left">Сдвинуть влево</string>
-    <string name="framekit_overlay_move_right">Сдвинуть вправо</string>
-    <string name="framekit_overlay_move_up">Сдвинуть вверх</string>
-    <string name="framekit_overlay_move_down">Сдвинуть вниз</string>
     <string name="framekit_overlay_larger">Увеличить</string>
     <string name="framekit_overlay_smaller">Уменьшить</string>
     <string name="framekit_tool_photo_canvas">Холст</string>

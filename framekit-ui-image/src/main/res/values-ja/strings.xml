@@ -88,10 +88,6 @@
     <string name="framekit_overlay_edit_text">テキストを編集</string>
     <string name="framekit_overlay_bring_forward">前面へ移動</string>
     <string name="framekit_overlay_send_backward">背面へ移動</string>
-    <string name="framekit_overlay_move_left">左へ移動</string>
-    <string name="framekit_overlay_move_right">右へ移動</string>
-    <string name="framekit_overlay_move_up">上へ移動</string>
-    <string name="framekit_overlay_move_down">下へ移動</string>
     <string name="framekit_overlay_larger">大きくする</string>
     <string name="framekit_overlay_smaller">小さくする</string>
     <string name="framekit_tool_photo_canvas">キャンバス</string>

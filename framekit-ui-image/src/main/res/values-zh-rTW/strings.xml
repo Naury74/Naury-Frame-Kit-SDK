@@ -88,10 +88,6 @@
     <string name="framekit_overlay_edit_text">編輯文字</string>
     <string name="framekit_overlay_bring_forward">上移一層</string>
     <string name="framekit_overlay_send_backward">下移一層</string>
-    <string name="framekit_overlay_move_left">向左移動</string>
-    <string name="framekit_overlay_move_right">向右移動</string>
-    <string name="framekit_overlay_move_up">向上移動</string>
-    <string name="framekit_overlay_move_down">向下移動</string>
     <string name="framekit_overlay_larger">放大</string>
     <string name="framekit_overlay_smaller">縮小</string>
     <string name="framekit_tool_photo_canvas">畫布</string>

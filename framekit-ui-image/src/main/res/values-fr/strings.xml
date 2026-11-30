@@ -90,10 +90,6 @@
     <string name="framekit_overlay_edit_text">Modifier le texte</string>
     <string name="framekit_overlay_bring_forward">Avancer</string>
     <string name="framekit_overlay_send_backward">Reculer</string>
-    <string name="framekit_overlay_move_left">Déplacer à gauche</string>
-    <string name="framekit_overlay_move_right">Déplacer à droite</string>
-    <string name="framekit_overlay_move_up">Déplacer vers le haut</string>
-    <string name="framekit_overlay_move_down">Déplacer vers le bas</string>
     <string name="framekit_overlay_larger">Agrandir</string>
     <string name="framekit_overlay_smaller">Réduire</string>
     <string name="framekit_tool_photo_canvas">Canevas</string>

@@ -89,10 +89,6 @@
     <string name="framekit_overlay_edit_text">Edit text</string>
     <string name="framekit_overlay_bring_forward">Bring forward</string>
     <string name="framekit_overlay_send_backward">Send backward</string>
-    <string name="framekit_overlay_move_left">Move left</string>
-    <string name="framekit_overlay_move_right">Move right</string>
-    <string name="framekit_overlay_move_up">Move up</string>
-    <string name="framekit_overlay_move_down">Move down</string>
     <string name="framekit_overlay_larger">Make larger</string>
     <string name="framekit_overlay_smaller">Make smaller</string>
     <string name="framekit_tool_photo_canvas">Canvas</string>
