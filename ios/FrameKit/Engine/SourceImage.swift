@@ -25,7 +25,13 @@ final class SourceImage: @unchecked Sendable {
     /// 2억 5천만 픽셀 초과는 열지 않는다.
     static let maxSourcePixels = 250_000_000
 
-    static let supportedTypes: [UTType] = [.jpeg, .png, .heic, .heif, .webP]
+    /// 읽는 사진 형식. AVIF는 ImageIO가 푸는 iOS 16부터 받는다. 그 아래에서는 `unsupportedFormat`이다.
+    static let supportedTypes: [UTType] = {
+        var types: [UTType] = [.jpeg, .png, .heic, .heif, .webP]
+        if #available(iOS 16, *), let avif = UTType(avifIdentifier) { types.append(avif) }
+        return types
+    }()
+    static let avifIdentifier = "public.avif"
 
     let url: URL
     let type: UTType
