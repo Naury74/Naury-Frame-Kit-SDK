@@ -9,6 +9,8 @@ import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.video.AudioClip
 import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.core.video.CanvasFit
+import com.naury.framekit.core.video.ClipTransition
+import com.naury.framekit.core.video.TransitionKind
 import com.naury.framekit.core.video.TimedOverlay
 import com.naury.framekit.core.video.CanvasSpec
 import com.naury.framekit.core.video.ClipEffects
@@ -42,6 +44,7 @@ public data class VideoProjectSnapshot(
     val overlays: List<TimedOverlaySnapshot> = emptyList(),
     val watermark: WatermarkSnapshot? = null,
     val duckMusic: Boolean = false,
+    val transitions: List<TransitionSnapshot> = emptyList(),
 ) {
     /** 이전 판과 바이너리 호환을 위한 생성자. */
     @Deprecated("duckMusic을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
@@ -64,6 +67,28 @@ public data class VideoProjectSnapshot(
         overlays, watermark, false,
     )
 
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("transitions를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        projectId: String,
+        revision: Long,
+        grainSeed: Long,
+        clips: List<VideoClipSnapshot>,
+        privacyMasks: List<TimedMaskSnapshot>,
+        canvasAspectWidth: Int?,
+        canvasAspectHeight: Int?,
+        canvasFit: String,
+        extraSources: List<SourceReference>,
+        audioSources: List<SourceReference>,
+        audioClips: List<AudioClipSnapshot>,
+        overlays: List<TimedOverlaySnapshot>,
+        watermark: WatermarkSnapshot?,
+        duckMusic: Boolean,
+    ) : this(
+        projectId, revision, grainSeed, clips, privacyMasks, canvasAspectWidth, canvasAspectHeight, canvasFit, extraSources, audioSources, audioClips,
+        overlays, watermark, duckMusic, emptyList(),
+    )
+
     /**
      * @param sources 세션 원본 목록 순서대로 새로 등록한 registry 키.
      * @param audio [audioSources] 순서대로 새로 등록한 registry 키.
@@ -78,6 +103,7 @@ public data class VideoProjectSnapshot(
             privacyMasks = privacyMasks.map(TimedMaskSnapshot::toModel),
             watermark = watermark?.toModel(),
             duckMusic = duckMusic,
+            transitions = transitions.mapNotNull(TransitionSnapshot::toModel),
         ),
         canvas = CanvasSpec(canvasAspectWidth, canvasAspectHeight, CanvasFit.entries.firstOrNull { it.name == canvasFit } ?: CanvasFit.FIT),
         grainSeed = grainSeed,
@@ -102,6 +128,7 @@ public data class VideoProjectSnapshot(
             overlays = project.timeline.overlays.map(TimedOverlaySnapshot::of),
             watermark = project.timeline.watermark?.let(WatermarkSnapshot::of),
             duckMusic = project.timeline.duckMusic,
+            transitions = project.timeline.transitions.map(TransitionSnapshot::of),
         )
     }
 }
@@ -122,7 +149,25 @@ public data class VideoClipSnapshot(
     val filterIntensity: Double = 0.0,
     /** 소리를 끈 원본 구간. start, end를 차례로 담는다. */
     val mutedRanges: List<Long> = emptyList(),
+    val freezeFrame: Boolean = false,
 ) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("freezeFrame을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        id: String,
+        sourceIndex: Int,
+        startUs: Long,
+        endUs: Long,
+        speed: Double = 1.0,
+        muted: Boolean = false,
+        volume: Double = 1.0,
+        geometry: GeometrySnapshot = GeometrySnapshot(),
+        adjustments: AdjustmentsSnapshot = AdjustmentsSnapshot(),
+        filterPresetId: String = FilterCatalog.ORIGINAL_ID,
+        filterIntensity: Double = 0.0,
+        mutedRanges: List<Long> = emptyList(),
+    ) : this(id, sourceIndex, startUs, endUs, speed, muted, volume, geometry, adjustments, filterPresetId, filterIntensity, mutedRanges, false)
+
     public fun toModel(sources: List<SourceId>): VideoClip {
         require(sourceIndex in sources.indices) { "Unknown clip source" }
         return VideoClip(
@@ -134,6 +179,7 @@ public data class VideoClipSnapshot(
             muted = muted,
             volume = volume,
             mutedRanges = mutedRanges.chunked(2).filter { it.size == 2 }.map { TimeRangeUs(it[0], it[1]) },
+            freezeFrame = freezeFrame,
         )
     }
 
@@ -151,6 +197,7 @@ public data class VideoClipSnapshot(
             filterPresetId = clip.effects.filter.presetId,
             filterIntensity = clip.effects.filter.intensity,
             mutedRanges = clip.mutedRanges.flatMap { listOf(it.startUs, it.endExclusiveUs) },
+            freezeFrame = clip.freezeFrame,
         )
     }
 }
@@ -236,5 +283,16 @@ public data class TimedOverlaySnapshot(val overlay: OverlaySnapshot, val startUs
     public companion object {
         public fun of(timed: TimedOverlay): TimedOverlaySnapshot =
             TimedOverlaySnapshot(OverlaySnapshot.of(timed.overlay), timed.range.startUs, timed.range.endExclusiveUs)
+    }
+}
+
+/** 저장 형식의 [ClipTransition]. [kind]는 이름으로 저장해 모르는 종류는 복원 때 뺀다. */
+@Serializable
+public data class TransitionSnapshot(val afterClipId: String, val kind: String, val durationUs: Long = ClipTransition.DEFAULT_DURATION_US) {
+    public fun toModel(): ClipTransition? =
+        TransitionKind.entries.firstOrNull { it.name == kind }?.let { ClipTransition(afterClipId, it, durationUs) }
+
+    public companion object {
+        public fun of(transition: ClipTransition): TransitionSnapshot = TransitionSnapshot(transition.afterClipId, transition.kind.name, transition.durationUs)
     }
 }

@@ -24,6 +24,12 @@ public enum class ExportWarning {
 
     /** 글자 인식 모듈이 있지만(모델 다운로드 중 등) 인식하지 못해 PDF에 글자 레이어 없이 이미지만 넣었다. */
     TEXT_RECOGNITION_SKIPPED,
+
+    /** HEVC로 저장하도록 했지만 기기에 HEVC 인코더가 없어 H.264로 저장했다. */
+    CODEC_FALLBACK,
+
+    /** 목표 파일 크기에 맞추려고 고른 화질보다 낮은 비트레이트로 저장했다. */
+    QUALITY_REDUCED_FOR_SIZE,
 }
 
 /**
