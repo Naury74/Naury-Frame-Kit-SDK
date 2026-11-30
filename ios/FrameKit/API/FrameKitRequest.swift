@@ -64,6 +64,11 @@ public struct FrameKitRequest: Sendable, Hashable {
     /// 고르기 시트에 보일 할 일. 비어 있으면 안 된다.
     public var chooserActions: Set<EditorAction>
     public var mixedSelection: MixedSelection
+    /// 결과 파일을 둘 곳. 사진 보관함(`.photoLibrary`)이면 보관함에 넣을 수 없는 PDF·소리 결과는 앱 결과 폴더에 둔다.
+    public var output: OutputTarget
+    /// 앞서 사진·영상 편집기에서 받은 편집 내용으로 다시 연다. `input`은 처음과 같은 원본을 같은 순서로 넘기는 `.file`·`.files`여야 하고,
+    /// 고르기 시트 없이 그 편집기를 바로 연다.
+    public var project: EditedProject?
 
     /// 고르기 한 번에 고를 수 있는 최대 수.
     public static let maxPickItems = 100
@@ -74,7 +79,8 @@ public struct FrameKitRequest: Sendable, Hashable {
                 motionExport: MotionExportConfig = MotionExportConfig(), audio: AudioEditorConfig = AudioEditorConfig(),
                 audioExport: AudioExportConfig = AudioExportConfig(), ui: EditorUIConfig = EditorUIConfig(),
                 catalog: EditorCatalog = EditorCatalog(), openAnimatedInMotionEditor: Bool = true, chooser: EditorChooser = .auto,
-                chooserActions: Set<EditorAction> = Set(EditorAction.allCases), mixedSelection: MixedSelection = .edit) {
+                chooserActions: Set<EditorAction> = Set(EditorAction.allCases), mixedSelection: MixedSelection = .edit,
+                output: OutputTarget = .appFile, project: EditedProject? = nil) {
         self.input = input
         self.mediaKind = mediaKind
         self.image = image
@@ -91,6 +97,8 @@ public struct FrameKitRequest: Sendable, Hashable {
         self.chooser = chooser
         self.chooserActions = chooserActions
         self.mixedSelection = mixedSelection
+        self.output = output
+        self.project = project
     }
 
     /// 설정 오류 목록. 각 편집기 설정도 함께 검사한다.
@@ -105,17 +113,23 @@ public struct FrameKitRequest: Sendable, Hashable {
         default: break
         }
         if chooserActions.isEmpty { issues.append(.init(path: "chooserActions", reason: .invalidValue)) }
+        if let project { issues += project.issues(input: input, mediaType: project.mediaType) }
         func prefixed(_ list: [ConfigurationIssue], _ prefix: String) -> [ConfigurationIssue] {
             list.filter { !$0.path.hasPrefix("input") }.map { .init(path: "\(prefix).\($0.path)", reason: $0.reason) }
         }
-        issues += prefixed(imageRequest(.pick).validate(), "image")
-        issues += prefixed(videoRequest(.pick).validate(), "video")
+        func checked<R>(_ request: R, _ strip: (inout R) -> Void) -> R {
+            var copy = request
+            strip(&copy)
+            return copy
+        }
+        issues += prefixed(checked(imageRequest(.pick)) { $0.project = nil }.validate(), "image")
+        issues += prefixed(checked(videoRequest(.pick)) { $0.project = nil }.validate(), "video")
         issues += prefixed(motionRequest(.pick).validate(), "motion")
         issues += prefixed(audioRequest(.pick).validate(), "audio")
-        // 같은 ui·catalog 오류가 네 번 나오지 않게 한 번만 남긴다.
+        // 같은 ui·catalog·output 오류가 네 번 나오지 않게 한 번만 남긴다.
         var seen = Set<String>()
         return issues.filter { issue in
-            let key = issue.path.replacingOccurrences(of: #"^(image|video|motion|audio)\.(ui|catalog)"#, with: "$2", options: .regularExpression)
+            let key = issue.path.replacingOccurrences(of: #"^(image|video|motion|audio)\.(ui|catalog|output)"#, with: "$2", options: .regularExpression)
             return seen.insert(key + issue.reason.rawValue).inserted
         }
     }
@@ -123,19 +137,38 @@ public struct FrameKitRequest: Sendable, Hashable {
     func imageRequest(_ input: EditorInput, pdf: Bool = false) -> ImageEditorRequest {
         var export = imageExport
         if pdf { export.format = .pdf }
-        return ImageEditorRequest(input: input, config: image, export: export, ui: ui, catalog: catalog)
+        let target = export.format == .pdf ? outputWithoutPhotos : output
+        return ImageEditorRequest(input: input, config: image, export: export, ui: ui, catalog: catalog, output: target,
+                                  project: pdf || project?.mediaType != .image || !input.isFileList ? nil : project)
     }
 
     func videoRequest(_ input: EditorInput) -> VideoEditorRequest {
-        VideoEditorRequest(input: input, config: video, export: videoExport, ui: ui, catalog: catalog)
+        VideoEditorRequest(input: input, config: video, export: videoExport, ui: ui, catalog: catalog, output: output,
+                           project: project?.mediaType == .video && input.isFileList ? project : nil)
     }
 
     func motionRequest(_ input: EditorInput) -> MotionEditorRequest {
-        MotionEditorRequest(input: input, config: motion, export: motionExport, ui: ui, catalog: catalog)
+        MotionEditorRequest(input: input, config: motion, export: motionExport, ui: ui, catalog: catalog, output: output)
     }
 
     func audioRequest(_ input: EditorInput) -> AudioEditorRequest {
-        AudioEditorRequest(input: input, config: audio, export: audioExport, ui: ui)
+        AudioEditorRequest(input: input, config: audio, export: audioExport, ui: ui, output: outputWithoutPhotos)
+    }
+
+    /// 사진 보관함이 받지 않는 결과(PDF·소리)의 저장 위치.
+    private var outputWithoutPhotos: OutputTarget {
+        if case .photoLibrary = output { return .appFile }
+        return output
+    }
+}
+
+extension EditorInput {
+    /// 호스트가 넘긴 파일(`.file`·`.files`)이다.
+    var isFileList: Bool {
+        switch self {
+        case .file, .files: true
+        default: false
+        }
     }
 }
 

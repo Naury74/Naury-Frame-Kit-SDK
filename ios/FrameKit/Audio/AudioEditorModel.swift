@@ -31,7 +31,14 @@ final class AudioEditorModel: ObservableObject {
     /// 세션을 이어 열지 못했을 때 부른다. 없으면 요청 입력으로 처음부터 연다.
     var onRestoreFailed: (() -> Void)?
 
-    @Published private(set) var phase: Phase { didSet { persistSession() } }
+    @Published private(set) var phase: Phase {
+        didSet {
+            persistSession()
+            if phase == .ready { events.editorOpened() }
+        }
+    }
+    /// 분석용 이벤트.
+    let events = EditorEventRecorder(.audio)
     @Published private(set) var sources: [AudioSource] = []
     @Published private(set) var waveforms: [Int: Waveform] = [:]
     @Published private(set) var history = AudioHistory(AudioProjectState()) { didSet { persistSession() } }
@@ -46,7 +53,7 @@ final class AudioEditorModel: ObservableObject {
     @Published var selectedClipId: String?
     @Published private(set) var range: TimeRangeUs?
     @Published var recordTarget: RecordTarget?
-    @Published private(set) var export: ExportUI?
+    @Published private(set) var export: ExportUI? { didSet { events.exportChanged(from: oldValue, to: export) } }
     @Published var showDiscardDialog = false
     @Published var showFilePicker = false
     /// 호스트가 닫기를 요청해 시트를 닫았다. 시트가 내려간 뒤 버리기 확인을 띄운다.
@@ -111,6 +118,10 @@ final class AudioEditorModel: ObservableObject {
         guard issues.isEmpty else {
             frameKitLog.error("invalid audio configuration: \(issues.map(\.description).joined(separator: ", "), privacy: .public)")
             finish(.failure(EditorError(code: .invalidConfiguration)))
+            return
+        }
+        if let error = OutputDelivery.check(request.output) {
+            finish(.failure(error))
             return
         }
         observePlayer()
@@ -304,8 +315,8 @@ final class AudioEditorModel: ObservableObject {
                 phase = .loading
                 Task {
                     do {
-                        let media = try await AudioExporter.publishRecording(url)
-                        finish(.success(output: media, outputs: [media]))
+                        let media = try await OutputDelivery.deliver([AudioExporter.publishRecording(url)], to: request.output)
+                        finish(.success(output: media[0], outputs: media))
                     } catch {
                         phase = .failed((error as? EditorError) ?? .logged(.outputWriteFailed, "recording: \(error)"))
                     }
@@ -638,7 +649,7 @@ final class AudioEditorModel: ObservableObject {
         guard phase == .ready, export == nil, duration > 0 else { return }
         finishGesture()
         pause()
-        let project = history.current, sources = sources, bitrate = request.export.bitrate
+        let project = history.current, sources = sources, bitrate = request.export.bitrate, target = request.output
         export = .running(nil, 0)
         IdleTimerHold.acquire()
         exportTask = Task {
@@ -649,7 +660,8 @@ final class AudioEditorModel: ObservableObject {
                         Task { @MainActor in if case .running = self.export { self.export = .running(nil, fraction) } }
                     }
                 }
-                finish(.success(output: media, outputs: [media]))
+                let delivered = try await OutputDelivery.deliver([media], to: target)
+                finish(.success(output: delivered[0], outputs: delivered))
             } catch where error is CancellationError || Task.isCancelled {
                 // 취소 중 저장기가 다른 오류로 끝나도 편집기로 돌아간다.
                 export = nil
@@ -706,6 +718,7 @@ final class AudioEditorModel: ObservableObject {
         guard !delivered else { return }
         delivered = true
         session?.discard()
+        events.finished(result, dirty: isDirty)
         rebuildTask?.cancel()
         exportTask?.cancel()
         recorder.cancelPendingStart()

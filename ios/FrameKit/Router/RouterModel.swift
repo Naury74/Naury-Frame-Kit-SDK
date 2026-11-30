@@ -67,6 +67,15 @@ final class RouterModel: ObservableObject {
     }
 
     private func openInput() {
+        // 다시 편집은 그 편집 내용을 만든 편집기로 바로 연다.
+        if let project = request.project, request.input.isFileList {
+            if project.mediaType == .video {
+                open(.video(VideoEditorModel(request: request.videoRequest(request.input), session: session(.video), onFinish: finishEditor)))
+            } else {
+                open(.image(EditorModel(request: request.imageRequest(request.input), session: session(.image), onFinish: finishEditor)))
+            }
+            return
+        }
         let kind = request.mediaKind
         switch request.input {
         case .capture:

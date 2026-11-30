@@ -28,7 +28,14 @@ final class MotionEditorModel: ObservableObject {
     var onRestoreFailed: (() -> Void)?
     private var restoring: (state: MotionSessionState, audio: [AudioSource])?
 
-    @Published private(set) var phase: Phase { didSet { persistSession() } }
+    @Published private(set) var phase: Phase {
+        didSet {
+            persistSession()
+            if phase == .ready { events.editorOpened() }
+        }
+    }
+    /// 분석용 이벤트.
+    let events = EditorEventRecorder(.motion)
     @Published private(set) var sources: [MotionSource] = []
     @Published private(set) var media: MotionMedia?
     @Published var audioSources: [AudioSource] = []
@@ -48,7 +55,7 @@ final class MotionEditorModel: ObservableObject {
     var frame: CGImage? { playback.frame }
     @Published private(set) var thumbnails: [Int: CGImage] = [:]
     @Published var selectedSlide = 0
-    @Published private(set) var export: ExportUI?
+    @Published private(set) var export: ExportUI? { didSet { events.exportChanged(from: oldValue, to: export) } }
     @Published var showDiscardDialog = false
     @Published var showDraftDialog = false
     @Published var showSaveSheet = false
@@ -148,6 +155,10 @@ final class MotionEditorModel: ObservableObject {
         guard issues.isEmpty else {
             frameKitLog.error("invalid motion configuration: \(issues.map(\.description).joined(separator: ", "), privacy: .public)")
             finish(.failure(EditorError(code: .invalidConfiguration)))
+            return
+        }
+        if let error = OutputDelivery.check(request.output) {
+            finish(.failure(error))
             return
         }
         do {
@@ -511,6 +522,7 @@ final class MotionEditorModel: ObservableObject {
         guard phase == .ready, export == nil else { return }
         if tool == .text || tool == .sticker { pause() }
         activeTool = tool
+        events.toolOpened(tool.rawValue)
         if tool == .text { working = history.current } else { toolEntry = history.current }
         if tool != .sticker { selectedOverlayId = nil }
         if tool != .audio { selectedAudioId = nil }
@@ -521,6 +533,7 @@ final class MotionEditorModel: ObservableObject {
 
     func applyTool() {
         guard let tool = activeTool else { return }
+        events.toolApplied(tool.rawValue)
         if tool == .text, var working {
             working.overlays.removeAll { Self.isBlankText($0.overlay) }
             history.commit(working)
@@ -845,7 +858,7 @@ final class MotionEditorModel: ObservableObject {
         let base = request.export.frameRate(for: saveFormat)
         let settings = MotionExportSettings(format: saveFormat, longEdge: saveSize.longEdge(saveFormat),
                                             frameRate: MotionTimeline.frameRate(project, media, base: base), loopCount: request.export.loopCount)
-        let audio = audioSources
+        let audio = audioSources, target = request.output
         // 사진은 저장 크기로 다시 푼다. 움직이는 원본은 미리 보기 프레임을 그대로 쓴다.
         let cache = SlideCache(sources: sources, longEdge: settings.longEdge, capacity: 3)
         let exportMedia = media.kind == .slideshow
@@ -860,7 +873,8 @@ final class MotionEditorModel: ObservableObject {
                         Task { @MainActor in if case .running = self.export { self.export = .running(nil, fraction) } }
                     }
                 }
-                finish(.success(output: output, outputs: [output]))
+                let delivered = try await OutputDelivery.deliver([output], to: target)
+                finish(.success(output: delivered[0], outputs: delivered))
             } catch where error is CancellationError || Task.isCancelled {
                 // 취소 중 저장기가 다른 오류로 끝나도 편집기로 돌아간다.
                 export = nil
@@ -898,6 +912,7 @@ final class MotionEditorModel: ObservableObject {
         guard !delivered else { return }
         delivered = true
         session?.discard()
+        events.finished(result, dirty: isDirty)
         isPlaying = false
         playTask?.cancel()
         exportTask?.cancel()

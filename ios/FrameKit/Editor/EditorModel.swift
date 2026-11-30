@@ -46,7 +46,14 @@ final class EditorModel: ObservableObject {
     /// 세션을 이어 열지 못했을 때 부른다. 없으면 요청 입력으로 처음부터 연다.
     var onRestoreFailed: (() -> Void)?
 
-    @Published private(set) var phase: Phase { didSet { persistSession() } }
+    @Published private(set) var phase: Phase {
+        didSet {
+            persistSession()
+            if phase == .ready { events.editorOpened() }
+        }
+    }
+    /// 분석용 이벤트.
+    let events = EditorEventRecorder(.image)
     /// 편집 중인 사진들. 순서가 저장 순서다.
     @Published var pages: [EditorPage] = [] { didSet { persistSession() } }
     @Published private(set) var pageIndex = 0
@@ -68,7 +75,7 @@ final class EditorModel: ObservableObject {
     @Published var adjustKind: AdjustKind = .brightness
     @Published private(set) var chromeHidden = false
     @Published var showingOriginal = false
-    @Published private(set) var export: ExportUI?
+    @Published private(set) var export: ExportUI? { didSet { events.exportChanged(from: oldValue, to: export) } }
     @Published var showDiscardDialog = false
     @Published var showDraftDialog = false
     /// 호스트가 닫기를 요청해 시트를 닫았다. 시트가 내려간 뒤 버리기 확인을 띄운다.
@@ -188,6 +195,10 @@ final class EditorModel: ObservableObject {
             finish(.failure(EditorError(code: .invalidConfiguration)))
             return
         }
+        if let error = OutputDelivery.check(request.output) {
+            finish(.failure(error))
+            return
+        }
         do {
             try CatalogInstaller.install(request.catalog)
         } catch {
@@ -198,11 +209,23 @@ final class EditorModel: ObservableObject {
     }
 
     private func openInput() {
+        if let project = request.project?.payload {
+            // 다시 편집: 편집 내용이 가리키는 입력만 그 순서로 연다.
+            let urls: [URL] = switch request.input {
+            case .file(let url): [url]
+            case .files(let urls): urls
+            default: []
+            }
+            let indices = (project.pages ?? []).map(\.input).filter { urls.indices.contains($0) }
+            load(indices.map { index in { try Self.copyToTemporary(urls[index]) } }, append: false, inputIndices: indices)
+            return
+        }
         switch request.input {
-        case .file(let url): load([{ try Self.copyToTemporary(url) }], append: false)
+        case .file(let url): load([{ try Self.copyToTemporary(url) }], append: false, inputIndices: [0])
         case .files(let urls):
             if urls.count > request.config.maxImageCount { pendingNotice = "items_truncated" }
-            load(urls.prefix(request.config.maxImageCount).map { url in { try Self.copyToTemporary(url) } }, append: false)
+            let kept = Array(urls.prefix(request.config.maxImageCount))
+            load(kept.map { url in { try Self.copyToTemporary(url) } }, append: false, inputIndices: Array(kept.indices))
         case .data(let data): load([{ try Self.writeTemporary(data) }], append: false)
         case .pick, .pickMultiple: phase = .awaitingSource
         case .capture: startCapture()
@@ -289,12 +312,13 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    private func load(_ prepares: [@Sendable () throws -> URL], append: Bool) {
+    /// - Parameter inputIndices: 호스트 입력에서 온 장이면 장마다 입력 위치.
+    private func load(_ prepares: [@Sendable () throws -> URL], append: Bool, inputIndices: [Int]? = nil) {
         if !append { phase = .loading }
         Task.detached(priority: .userInitiated) {
             var opened: [OpenedPage] = []
             var errors: [EditorError] = []
-            for prepare in prepares {
+            for (position, prepare) in prepares.enumerated() {
                 do {
                     let url = try prepare()
                     let source: SourceImage
@@ -306,7 +330,9 @@ final class EditorModel: ObservableObject {
                     }
                     do {
                         // 처음 보일 장만 미리 보기로 푼다. 나머지는 작은 그림만 만들고 볼 때 푼다.
-                        opened.append(try OpenedPage(source, preview: !append && opened.isEmpty))
+                        var page = try OpenedPage(source, preview: !append && opened.isEmpty)
+                        page.inputIndex = inputIndices?[position]
+                        opened.append(page)
                     } catch {
                         source.close()
                         throw error
@@ -323,6 +349,10 @@ final class EditorModel: ObservableObject {
 
     private func opened(_ items: [OpenedPage], errors: [EditorError], append: Bool) {
         guard !delivered else { items.forEach { $0.source.close() }; return }
+        if !append, let project = request.project?.payload {
+            reopened(project, items, errors: errors)
+            return
+        }
         guard !items.isEmpty else {
             let error = errors.first ?? .logged(.unknown, "no pages")
             if append { showNotice(errorKey(error.code)) } else { phase = .failed(error) }
@@ -356,7 +386,8 @@ final class EditorModel: ObservableObject {
                 return
             }
             edit.geometry = geometry
-            pages.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(edit), thumbnail: item.thumbnail))
+            pages.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(edit), thumbnail: item.thumbnail,
+                                    inputIndex: item.inputIndex))
         }
         if !append {
             pageIndex = 0
@@ -478,7 +509,7 @@ final class EditorModel: ObservableObject {
                 return
             }
             restored.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(current: current, baseline: baseline),
-                                       thumbnail: item.thumbnail))
+                                       thumbnail: item.thumbnail, inputIndex: saved.input))
         }
         pages = restored
         imageStickerIds = (state.imageStickers ?? []).filter { ImageStickers.image(for: $0) != nil }
@@ -510,12 +541,64 @@ final class EditorModel: ObservableObject {
             let file = session.name(for: page.source.url)
             files.insert(file)
             return ImageSessionState.Page(file: file, current: page.history.current, baseline: page.history.baseline,
-                                          cutout: mask(page.history.current.cutout), baselineCutout: mask(page.history.baseline.cutout))
+                                          cutout: mask(page.history.current.cutout), baselineCutout: mask(page.history.baseline.cutout),
+                                          input: page.inputIndex)
         }
         let overlays = pages.flatMap { $0.history.current.overlays + $0.history.baseline.overlays }
         let stickers = imageStickerIds.compactMap(ImageStickers.name(of:))
         session.keepImages(ImageStickers.names(in: overlays).union(stickers), into: &files)
         session.save(ImageSessionState(pages: saved, pageIndex: pageIndex, imageStickers: imageStickerIds), files: files)
+    }
+
+    // MARK: - 다시 편집
+
+    /// 편집 내용으로 연 장들을 채운다. 원본이 하나라도 없거나 다르면 실패로 둔다.
+    private func reopened(_ project: ProjectPayload, _ items: [OpenedPage], errors: [EditorError]) {
+        let saved = project.pages ?? []
+        func fail(_ error: EditorError) {
+            items.forEach { $0.source.close() }
+            phase = .failed(error)
+        }
+        if let error = errors.first { return fail(error) }
+        guard items.count == saved.count else { return fail(.logged(.sourceUnavailable, "project sources")) }
+        var restored: [EditorPage] = []
+        for (page, item) in zip(saved, items) {
+            let fingerprint = ProjectPayload.fingerprint(url: item.source.url, size: item.source.uprightSize)
+            guard project.sources.indices.contains(page.input), project.sources[page.input] == fingerprint else {
+                return fail(.logged(.invalidSource, "project source differs"))
+            }
+            guard page.edit.isValid(uprightSize: item.source.uprightSize), meetsCropConstraints(page.edit.geometry, item.source.uprightSize) else {
+                return fail(.logged(.invalidProject, "project edit out of range"))
+            }
+            restored.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(page.edit), thumbnail: item.thumbnail,
+                                       inputIndex: page.input))
+        }
+        pages = restored
+        pageIndex = min(max(0, project.pageIndex ?? 0), pages.count - 1)
+        working = nil
+        activeTool = nil
+        phase = .ready
+        loadNearbyPreviews()
+        requestRender()
+    }
+
+    /// 지금 장들의 다시 편집용 내용. 호스트 입력에서 오지 않은 장이 있으면 `nil`.
+    private func makeProject(_ edits: [PhotoEdit]) -> EditedProject? {
+        let count: Int
+        switch request.input {
+        case .file: count = 1
+        case .files(let urls): count = urls.count
+        default: return nil
+        }
+        // 열지 않은(지운) 입력의 지문은 비워 둔다. 다시 열 때는 편집 내용이 가리키는 입력만 비교한다.
+        var sources = [ProjectPayload.Fingerprint](repeating: .init(bytes: -1, width: 0, height: 0), count: count)
+        for page in pages {
+            guard let index = page.inputIndex, sources.indices.contains(index) else { return nil }
+            sources[index] = ProjectPayload.fingerprint(url: page.source.url, size: page.source.uprightSize)
+        }
+        let saved = zip(pages, edits).map { ProjectPayload.ImagePage(input: $0.inputIndex ?? 0, edit: $1) }
+        return try? EditedProject(ProjectPayload(kind: ProjectPayload.imageKind, inputCount: count, sources: sources, pages: saved,
+                                                 pageIndex: pageIndex))
     }
 
     // MARK: - 여러 장
@@ -726,6 +809,7 @@ final class EditorModel: ObservableObject {
         showChrome()
         activeTool = tool
         lastTool = tool
+        events.toolOpened(tool.rawValue)
         if tool.isDraft {
             working = history.current
         } else {
@@ -748,6 +832,7 @@ final class EditorModel: ObservableObject {
     /// 적용 단추.
     func applyTool() {
         guard let tool = activeTool else { return }
+        events.toolApplied(tool.rawValue)
         if tool.isDraft, var working {
             // 빈 글자와 빈 워터마크는 넣지 않는다.
             working.overlays.removeAll { overlay in
@@ -991,7 +1076,8 @@ final class EditorModel: ObservableObject {
             if let lockedMark { edit.watermark = lockedMark }
             return (page.source, edit)
         }
-        let config = request.export
+        let config = request.export, target = request.output
+        let project = makeProject(items.map(\.1))
         export = .running(nil, nil)
         exportTask = Task.detached(priority: .userInitiated) {
             let report: @Sendable (ExportStage, Double?) -> Void = { stage, fraction in
@@ -1006,7 +1092,10 @@ final class EditorModel: ObservableObject {
                 } else {
                     outputs = [try ImageExporter.export(source: items[0].0, edit: items[0].1, config: config) { report($0, nil) }]
                 }
-                await MainActor.run { self.finish(.success(output: outputs[0], outputs: outputs)) }
+                var final = try await OutputDelivery.deliver(outputs, to: target)
+                final[0].project = project
+                let results = final
+                await MainActor.run { self.finish(.success(output: results[0], outputs: results)) }
             } catch is CancellationError {
                 await MainActor.run { self.export = nil }
             } catch let error as EditorError {
@@ -1116,6 +1205,7 @@ final class EditorModel: ObservableObject {
         guard !delivered else { return }
         delivered = true
         session?.discard()
+        events.finished(result, dirty: isDirty)
         onExternalFinish?(result)
         renderTask?.cancel()
         exportTask?.cancel()

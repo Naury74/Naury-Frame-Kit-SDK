@@ -44,8 +44,9 @@ public enum ExportWarning: String, Sendable {
 
 /// 저장된 결과 파일.
 public struct EditedMedia: Sendable, Hashable {
-    /// 앱 Application Support 안의 파일 URL. 파일은 호스트 앱 소유이며 SDK가 지우지 않는다.
-    public let url: URL
+    /// 결과 파일 URL. 기본은 앱 Application Support 안이고, `OutputTarget.directory`면 그 폴더 안이다.
+    /// 파일은 호스트 앱 소유이며 SDK가 지우지 않는다.
+    public internal(set) var url: URL
     public let mediaType: MediaType
     /// 인코딩된 픽셀 너비. PDF는 첫 쪽의 pt 너비.
     public let width: Int
@@ -64,4 +65,16 @@ public struct EditedMedia: Sendable, Hashable {
     public let recognizedText: String?
     /// 편집하지 않은 원본을 그대로 돌려준 경우 `true`.
     public let isOriginal: Bool
+    /// `OutputTarget.photoLibrary`로 사진 보관함에 더한 항목의 `PHAsset.localIdentifier`. 그 밖에는 `nil`.
+    public internal(set) var photoAssetIdentifier: String? = nil
+    /// 같은 편집을 다시 열 수 있는 편집 내용. 첫 결과(`output`)에만 담는다. 만들 수 없으면 `nil`([EditedProject] 참고).
+    public internal(set) var project: EditedProject? = nil
+}
+
+extension FrameKitResult {
+    /// 성공 결과의 다시 편집용 내용. 없으면 `nil`.
+    public var project: EditedProject? {
+        if case .success(let output, _) = self { return output.project }
+        return nil
+    }
 }

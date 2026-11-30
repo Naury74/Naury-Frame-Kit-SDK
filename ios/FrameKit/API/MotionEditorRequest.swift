@@ -107,14 +107,17 @@ public struct MotionEditorRequest: Sendable, Hashable {
     public var export: MotionExportConfig
     public var ui: EditorUIConfig
     public var catalog: EditorCatalog
+    /// 결과 파일을 둘 곳.
+    public var output: OutputTarget
 
     public init(input: EditorInput, config: MotionEditorConfig = MotionEditorConfig(), export: MotionExportConfig = MotionExportConfig(),
-                ui: EditorUIConfig = EditorUIConfig(), catalog: EditorCatalog = EditorCatalog()) {
+                ui: EditorUIConfig = EditorUIConfig(), catalog: EditorCatalog = EditorCatalog(), output: OutputTarget = .appFile) {
         self.input = input
         self.config = config
         self.export = export
         self.ui = ui
         self.catalog = catalog
+        self.output = output
     }
 
     /// 설정 오류 목록. 비어 있으면 열 수 있다.
@@ -139,6 +142,7 @@ public struct MotionEditorRequest: Sendable, Hashable {
         if !(0...0xFFFF).contains(export.loopCount) { issues.append(.init(path: "export.loopCount", reason: .outOfRange)) }
         issues += ui.issues(catalog: catalog)
         issues += catalog.issues()
+        issues += output.issues(path: "output", mediaTypes: [.video, .animatedImage])
         return issues
     }
 }

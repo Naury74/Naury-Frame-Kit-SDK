@@ -7,19 +7,27 @@ public struct ImageEditorRequest: Sendable, Hashable {
     public var export: ImageExportConfig
     public var ui: EditorUIConfig
     public var catalog: EditorCatalog
+    /// 결과 파일을 둘 곳.
+    public var output: OutputTarget
+    /// 앞서 받은 편집 내용으로 다시 연다. `input`은 처음과 같은 원본을 같은 순서로 넘기는 `.file`·`.files`여야 한다.
+    public var project: EditedProject?
 
     public init(
         input: EditorInput,
         config: ImageEditorConfig = ImageEditorConfig(),
         export: ImageExportConfig = ImageExportConfig(),
         ui: EditorUIConfig = EditorUIConfig(),
-        catalog: EditorCatalog = EditorCatalog()
+        catalog: EditorCatalog = EditorCatalog(),
+        output: OutputTarget = .appFile,
+        project: EditedProject? = nil
     ) {
         self.input = input
         self.config = config
         self.export = export
         self.ui = ui
         self.catalog = catalog
+        self.output = output
+        self.project = project
     }
 
     /// 설정 오류 목록. 비어 있으면 편집기를 열 수 있다. 오류가 있으면 편집기는 `invalidConfiguration`으로 끝난다.
@@ -59,6 +67,8 @@ public struct ImageEditorRequest: Sendable, Hashable {
             issues.append(.init(path: "export.maxOutputPixels", reason: .outOfRange))
         }
         issues += ui.issues(catalog: catalog)
+        issues += output.issues(path: "output", mediaTypes: [export.format == .pdf ? .document : .image])
+        if let project { issues += project.issues(input: input, mediaType: .image) }
         return issues
     }
 }

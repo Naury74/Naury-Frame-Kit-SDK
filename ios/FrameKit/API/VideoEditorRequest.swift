@@ -162,14 +162,21 @@ public struct VideoEditorRequest: Sendable, Hashable {
     public var export: VideoExportConfig
     public var ui: EditorUIConfig
     public var catalog: EditorCatalog
+    /// 결과 파일을 둘 곳.
+    public var output: OutputTarget
+    /// 앞서 받은 편집 내용으로 다시 연다. `input`은 처음과 같은 원본을 같은 순서로 넘기는 `.file`·`.files`여야 한다.
+    public var project: EditedProject?
 
     public init(input: EditorInput, config: VideoEditorConfig = VideoEditorConfig(), export: VideoExportConfig = VideoExportConfig(),
-                ui: EditorUIConfig = EditorUIConfig(), catalog: EditorCatalog = EditorCatalog()) {
+                ui: EditorUIConfig = EditorUIConfig(), catalog: EditorCatalog = EditorCatalog(), output: OutputTarget = .appFile,
+                project: EditedProject? = nil) {
         self.input = input
         self.config = config
         self.export = export
         self.ui = ui
         self.catalog = catalog
+        self.output = output
+        self.project = project
     }
 
     /// 설정 오류 목록. 비어 있으면 열 수 있다.
@@ -213,6 +220,8 @@ public struct VideoEditorRequest: Sendable, Hashable {
         if let size = export.maxFileSize, size < 100_000 { issues.append(.init(path: "export.maxFileSize", reason: .outOfRange)) }
         issues += ui.issues(catalog: catalog)
         issues += catalog.issues()
+        issues += output.issues(path: "output", mediaTypes: [.video])
+        if let project { issues += project.issues(input: input, mediaType: .video) }
         return issues
     }
 }

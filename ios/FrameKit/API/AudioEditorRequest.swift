@@ -93,13 +93,16 @@ public struct AudioEditorRequest: Sendable, Hashable {
     public var config: AudioEditorConfig
     public var export: AudioExportConfig
     public var ui: EditorUIConfig
+    /// 결과 파일을 둘 곳. 사진 보관함(`.photoLibrary`)은 소리를 받지 않으므로 `invalidConfiguration`이다.
+    public var output: OutputTarget
 
     public init(input: EditorInput, config: AudioEditorConfig = AudioEditorConfig(), export: AudioExportConfig = AudioExportConfig(),
-                ui: EditorUIConfig = EditorUIConfig()) {
+                ui: EditorUIConfig = EditorUIConfig(), output: OutputTarget = .appFile) {
         self.input = input
         self.config = config
         self.export = export
         self.ui = ui
+        self.output = output
     }
 
     /// 설정 오류 목록. 비어 있으면 열 수 있다.
@@ -118,6 +121,7 @@ public struct AudioEditorRequest: Sendable, Hashable {
         if !(1...AudioEditorConfig.maxSources).contains(config.maxSourceCount) { issues.append(.init(path: "config.maxSourceCount", reason: .outOfRange)) }
         if !(32_000...320_000).contains(export.bitrate) { issues.append(.init(path: "export.bitrate", reason: .outOfRange)) }
         issues += ui.issues(catalog: nil)
+        issues += output.issues(path: "output", mediaTypes: [.audio])
         return issues
     }
 

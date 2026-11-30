@@ -8,6 +8,8 @@ struct ImageSessionState: Codable {
         var baseline: PhotoEdit
         var cutout: String?
         var baselineCutout: String?
+        /// 호스트 입력에서의 위치. 이전 세션에는 없다.
+        var input: Int?
     }
 
     var pages: [Page]
@@ -28,6 +30,8 @@ struct VideoSessionState: Codable {
     var audio: [SessionAudioFile]
     var current: VideoEdit
     var baseline: VideoEdit
+    /// 앞쪽에서 호스트 입력으로 연 원본 수. 이전 세션에는 없다.
+    var hostSources: Int?
 }
 
 /// 세션에 남기는 움직이는 이미지 편집.

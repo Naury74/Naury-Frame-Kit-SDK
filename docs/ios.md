@@ -40,6 +40,7 @@ SDK에는 권한 사용 설명이 들어 있지 않습니다. 카메라나 마�
 | --- | --- | --- |
 | `NSCameraUsageDescription` | `.capture`로 사진을 찍거나 영상을 녹화할 때 | `.capture`가 `invalidConfiguration`으로 끝남 |
 | `NSMicrophoneUsageDescription` | 영상 녹화(`.capture`), 음성 녹음, 영상·움직이는 이미지의 녹음 | 영상 녹화와 음성 `.capture`는 `invalidConfiguration`, 녹음 도구는 숨김 |
+| `NSPhotoLibraryAddUsageDescription` | 결과를 사진 보관함에 저장할 때(`output: .photoLibrary()`) | 편집기가 열리지 않고 `invalidConfiguration`으로 끝남 |
 
 사진·영상 고르기는 시스템 사진 선택기를 써서 사진 접근 권한(`NSPhotoLibraryUsageDescription`)이 필요 없습니다.
 
@@ -394,7 +395,7 @@ FrameKitRequest(
 
 | 필드 | 설명 |
 | --- | --- |
-| `url` | 앱 `Application Support/FrameKit/Exports` 안 파일 URL |
+| `url` | 앱 `Application Support/FrameKit/Exports` 안 파일 URL(`output: .directory`면 그 폴더 안) |
 | `mediaType` | `.image`, `.video`, `.document`(PDF), `.animatedImage`(GIF), `.audio` |
 | `width`, `height` | 실제 인코딩된 픽셀 크기. 소리는 0 |
 | `durationMs` | 영상·움직이는 이미지·소리 길이. 사진·PDF는 `nil` |
@@ -404,6 +405,8 @@ FrameKitRequest(
 | `fileSize` | 바이트 |
 | `warnings` | `colorSpaceConvertedToSRGB`, `hdrGainMapDropped`, `hdrConvertedToSDR`, `frameRateReduced`, `codecFallback`, `qualityReducedForSize`, `textRecognitionSkipped` |
 | `isOriginal` | 편집 없이 보낸 원본이면 `true` |
+| `photoAssetIdentifier` | 사진 보관함에 저장했으면 그 항목의 `PHAsset.localIdentifier`. 그 밖에는 `nil` |
+| `project` | 다시 편집용 내용([다시 편집](#다시-편집)). 첫 결과에만 담기고 만들 수 없으면 `nil`. `result.project`로도 읽을 수 있음 |
 
 ### 오류 처리
 
@@ -428,6 +431,73 @@ FrameKitRequest(
 
 - 결과 파일은 앱 소유이며 SDK가 지우지 않습니다.
 - 필요 없어진 결과는 `FrameKitOutputs.delete(url)`로 지웁니다. FrameKit이 만든 파일이 아니면 `false`를 돌려주고 아무것도 지우지 않습니다.
+
+### 저장 위치
+
+모든 편집기 요청(`ImageEditorRequest`·`VideoEditorRequest`·`MotionEditorRequest`·`AudioEditorRequest`·`FrameKitRequest`)의 `output`으로 정합니다.
+
+| 값 | 결과 |
+| --- | --- |
+| `.appFile` (기본) | 앱 `Application Support/FrameKit/Exports` |
+| `.photoLibrary(fileNamePattern:)` | 사진 보관함에 더함(추가 전용 권한). `url`은 결과 폴더의 파일 그대로이고 `photoAssetIdentifier`에 보관함 항목이 담김 |
+| `.directory(URL, fileNamePattern:)` | 앱이 정한 폴더로 옮김. 폴더가 없으면 만들고, 보안 범위 URL이면 옮기는 동안 접근을 엶. `url`은 그 폴더 안 파일 |
+
+```swift
+ImageEditorRequest(input: .pick, output: .photoLibrary(fileNamePattern: "Trip_{date}_{time}"))
+VideoEditorRequest(input: .pick, output: .directory(documentsURL.appendingPathComponent("Clips"), fileNamePattern: "clip"))
+```
+
+- `fileNamePattern`은 확장자를 뺀 이름입니다. `{date}`는 `yyyyMMdd`, `{time}`은 `HHmmss`로 바뀌고 확장자는 SDK가 붙입니다. 기본값은 `FrameKit_{date}_{time}`입니다. 비었거나 100자를 넘거나 `/ \ : * ? " < > |`·제어 문자가 있으면 `invalidConfiguration`입니다.
+- 폴더에 같은 이름이 있거나 한 번에 여러 개를 저장하면 `_1`, `_2`를 붙입니다.
+- 사진 보관함 권한은 저장할 때 처음 묻습니다. 거부되면 저장이 `permissionDenied`(`suggestedAction == .openSettings`)로 실패하고 편집 화면에 남으므로, 설정에서 허용한 뒤 다시 저장할 수 있습니다. 보관함 앨범은 고를 수 없습니다(앨범은 전체 접근 권한이 필요).
+- 사진 보관함은 PDF·소리를 받지 않습니다. 사진 편집기의 PDF 저장, 음성 편집기에 `.photoLibrary`를 주면 `invalidConfiguration`입니다. `FrameKitRequest`에서는 PDF·소리 결과만 `.appFile`에 둡니다.
+- `.photoLibrary`로 저장한 뒤 결과 폴더의 파일이 필요 없으면 `FrameKitOutputs.delete(url)`로 지웁니다. `.directory`로 옮긴 파일은 `FrameKitOutputs.delete`가 지우지 않습니다.
+- 편집 없이 보낸 원본(`isOriginal`)은 옮기지 않습니다.
+
+## 다시 편집
+
+사진 편집기(한 장·여러 장)와 영상 편집기는 저장한 편집 내용(`EditedProject`)을 결과와 함께 돌려줍니다. 앱이 `project.value`(문자열)와 원본 파일을 보관했다가 넘기면 같은 편집으로 다시 엽니다.
+
+```swift
+// 저장
+if let project = result.project { store.save(project.value, sources: urls) }
+
+// 다시 열기: 처음과 같은 원본을 같은 순서로
+let project = try EditedProject(value: store.value)
+ImageEditorRequest(input: .files(urls), project: project)
+```
+
+- `input`은 `.file`·`.files`이고 원본 수는 `project.sourceCount`와 같아야 합니다. 다르면 `invalidConfiguration`입니다. `FrameKitRequest`에 넘기면 고르기 시트 없이 그 편집기를 엽니다(`project.mediaType`이 `.image` 또는 `.video`).
+- 원본 파일이 없으면 `sourceUnavailable`, 크기(바이트·픽셀)나 영상 길이가 다른 파일이면 `invalidSource`로 편집기가 실패 화면을 보입니다. 지금 자르기 제약에 맞지 않는 편집은 `invalidProject`입니다.
+- 여러 장에서 지운 사진은 다시 열지 않고, 바꾼 순서도 그대로 엽니다.
+- 만들지 않는 경우: 입력이 `.pick`·`.pickMultiple`·`.capture`·`.data`일 때, 편집기 안에서 사진·영상·음악·녹음을 더했을 때. PDF로 저장해도 사진 편집 내용은 만듭니다.
+- 배경 제거 결과는 담지 않습니다. 다시 열면 배경 제거 전 모습이니 다시 적용합니다.
+- 값의 형식은 정하지 않았습니다(Android 값과도 다름). 판이 올라가도 이전 값을 읽고, 이 판이 모르는 항목은 무시합니다. 이 판이 읽을 수 없는 새 형식이면 `EditedProject(value:)`가 `invalidProject`를 던집니다.
+- 앱이 종료돼 남은 세션이 있으면 같은 입력으로 열 때 세션을 먼저 이어 엽니다.
+
+## 이벤트
+
+분석 도구에 넘길 편집기 이벤트를 앱 전체에서 한 곳으로 받습니다. 앱 시작 때 한 번 정합니다.
+
+```swift
+FrameKitEvents.handler = { event in
+    Analytics.log("framekit_\(event.kind.rawValue)", ["editor": event.editor.rawValue, "tool": event.toolId ?? ""])
+}
+```
+
+| `kind` | 언제 | 함께 오는 값 |
+| --- | --- | --- |
+| `editorOpened` | 원본을 열어 편집할 수 있게 됨(편집기마다 한 번) | |
+| `toolOpened`·`toolApplied` | 도구를 열었을 때, 적용해 닫았을 때 | `toolId`(도구 값의 `rawValue`, 예: `crop`) |
+| `exportStarted` | 저장 시작 | |
+| `exportFinished` | 저장 성공(저장 위치로 옮긴 뒤) | `durationMs`, `outputCount` |
+| `exportFailed` | 저장 실패(편집 화면에 남음) | `errorCode`, `durationMs` |
+| `exportCancelled` | 사용자가 저장을 취소함 | `durationMs` |
+| `editorCancelled`·`editsDiscarded` | 바꾼 것 없이 닫음, 편집을 버리고 닫음 | |
+
+- 모든 이벤트에 `editor`(`.image`·`.video`·`.motion`·`.audio`)와 `sessionId`(편집기를 열 때마다 새로 만드는 임의 값)가 있습니다. 글자·파일 이름·경로 같은 사용자 내용은 담지 않습니다.
+- 주 스레드에서 순서대로 부릅니다. 오래 걸리는 일은 다른 큐로 넘기세요.
+- 음성 편집기는 도구 이벤트를 보내지 않습니다(녹음·나누기 등은 패널이 아니라 바로 실행됨). 혼합 편집에서는 항목마다 그 편집기의 이벤트가 따로 옵니다.
 
 ### 다른 앱에 공유
 
@@ -699,11 +769,12 @@ present(FrameKitAudioEditorViewController(request: AudioEditorRequest(input: .ca
 
 | 종류 | 읽기 | 저장 |
 | --- | --- | --- |
-| 사진 | JPEG, PNG, HEIC/HEIF, WebP(움직이지 않는 것) | JPEG, PNG, HEIC, PDF |
+| 사진 | JPEG, PNG, HEIC/HEIF, AVIF(iOS 16+), WebP(움직이지 않는 것) | JPEG, PNG, HEIC, PDF |
 | 움직이는 이미지 | GIF, 움직이는 WebP, APNG | MP4, GIF |
 | 영상 | iOS가 재생하는 형식(MP4, MOV 등) | MP4(H.264 + AAC) |
 | 소리 | M4A, AAC, MP3, WAV, AIFF, CAF 등 | M4A(AAC) |
 
+- HEIC/HEIF·AVIF는 ImageIO로 읽고 방향(EXIF orientation·irot)을 적용합니다. 여러 장이 든 HEIC는 대표 이미지를 씁니다. AVIF는 iOS 15에서 `unsupportedFormat`이고, 움직이는 AVIF는 열지 않습니다(`unsupportedFormat`).
 - 넓은 색 영역(Display P3) 사진은 sRGB로 저장하고 `colorSpaceConvertedToSRGB` 경고를 붙입니다. HDR 게인 맵은 저장하지 않습니다.
 - 메모리가 모자라면 `insufficientMemory`, 저장 공간이 모자라면 `insufficientStorage`로 실패합니다. `maxOutputPixels`를 줄이면 피할 수 있습니다.
 
@@ -716,6 +787,7 @@ iOS에서 쓸 수 없거나 같은 결과를 낼 수 없는 기능은 iOS SDK에
 - WebP로 저장할 수 없습니다(사진·움직이는 이미지). 사진은 HEIC로 저장할 수 있습니다.
 - 화면 없이 코드로 처리하는 API는 없습니다.
 - 앱이 종료된 뒤 이어 편집하려면 앱이 같은 편집기를 같은 입력으로 다시 열어야 합니다. Android처럼 시스템이 화면을 되살려 주지 않습니다.
-- 결과 위치(`OutputTarget`)는 따로 고르지 않습니다.
+- 결과 위치(`OutputTarget`): 사진 보관함은 `.photoLibrary`이며 앨범을 고를 수 없고(Android `Gallery`의 폴더 이름에 해당하는 것 없음), 결과 `url`은 결과 폴더의 파일 그대로입니다(Android는 MediaStore Uri). 보관함 항목은 `photoAssetIdentifier`로 알려 줍니다. 폴더 저장은 `.directory(URL, ...)`입니다.
+- 다시 편집용 값(`EditedProject.value`)은 플랫폼마다 형식이 달라 서로 바꿔 쓸 수 없습니다.
 - 영상 인코더 대체(`allowFallback`)는 없습니다.
 - 이름이 다른 설정: 워터마크 `style`·`anchor`(Android `pattern`·`position`), 언어 `localeIdentifier`(Android `localeTag`), 시간 값은 초 단위 `TimeInterval`(`maxTimelineDuration`, `maxRecordingDuration`).

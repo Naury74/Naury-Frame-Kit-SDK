@@ -305,6 +305,8 @@ struct EditorPage {
     var preview: UprightImage?
     var history: EditHistory
     var thumbnail: CGImage?
+    /// 호스트 입력(`.file`·`.files`)에서의 위치. 편집기 안에서 더한 장은 `nil`.
+    var inputIndex: Int? = nil
 }
 
 /// 막 연 장. 처음 보일 장만 미리 보기를 푼다.
@@ -315,6 +317,8 @@ struct OpenedPage: @unchecked Sendable {
     let source: SourceImage
     let preview: UprightImage?
     let thumbnail: CGImage?
+    /// 호스트 입력에서의 위치.
+    var inputIndex: Int?
 
     init(_ source: SourceImage, preview decodePreview: Bool) throws(EditorError) {
         self.source = source

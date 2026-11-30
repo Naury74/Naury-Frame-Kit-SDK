@@ -74,7 +74,16 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     var onRestoreFailed: (() -> Void)?
     private var started = false
 
-    @Published private(set) var phase: Phase { didSet { persistSession() } }
+    @Published private(set) var phase: Phase {
+        didSet {
+            persistSession()
+            if phase == .ready { events.editorOpened() }
+        }
+    }
+    /// 분석용 이벤트.
+    let events = EditorEventRecorder(.video)
+    /// [sources] 앞쪽에서 호스트 입력(`.file`·`.files`)으로 연 원본 수. 다시 편집용 내용은 이 원본만 쓸 때 만든다.
+    private var hostSourceCount = 0
     @Published private(set) var sources: [VideoSource] = []
     @Published var audioSources: [AudioSource] = []
     /// 소리 원본 위치별 파형.
@@ -95,7 +104,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     private let playbackSession = PlaybackAudioSession()
     @Published private(set) var previewFailed = false
     @Published private(set) var renderSize = CGSize(width: 16, height: 9)
-    @Published private(set) var export: ExportUI?
+    @Published private(set) var export: ExportUI? { didSet { events.exportChanged(from: oldValue, to: export) } }
     @Published var showDiscardDialog = false
     @Published var showDraftDialog = false
     /// 호스트가 닫기를 요청해 시트를 닫았다. 시트가 내려간 뒤 버리기 확인을 띄운다.
@@ -222,6 +231,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             finish(.failure(EditorError(code: .invalidConfiguration)))
             return
         }
+        if let error = OutputDelivery.check(request.output) {
+            finish(.failure(error))
+            return
+        }
         do {
             try CatalogInstaller.install(request.catalog)
         } catch {
@@ -232,6 +245,15 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     }
 
     private func openInput() {
+        if let project = request.project?.payload, let edit = project.video {
+            let urls: [URL] = switch request.input {
+            case .file(let url): [url]
+            case .files(let urls): urls
+            default: []
+            }
+            reopen(urls, project: project, edit: edit)
+            return
+        }
         switch request.input {
         case .file(let url): open([url], append: false, copy: true)
         case .files(let urls):
@@ -351,6 +373,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
                 used += end
             }
             sources += opened
+            if !append && copy { hostSourceCount = sources.count }
             thumbnailer = VideoThumbnailer(sources: sources)
             if append {
                 busy = false
@@ -421,6 +444,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             current.pruneTransitions()
             baseline.pruneTransitions()
             history = VideoHistory(current: current, baseline: baseline)
+            hostSourceCount = min(state.hostSources ?? 0, sources.count)
             selectedClipId = state.current.clips.first?.id
             phase = .ready
             observePlayer()
@@ -451,7 +475,64 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         }
         let audio = session.audioFiles(audioSources, into: &files)
         session.keepImages(ImageStickers.names(in: (history.current.overlays + history.baseline.overlays).map(\.overlay)), into: &files)
-        session.save(VideoSessionState(sources: videos, audio: audio, current: history.current, baseline: history.baseline), files: files)
+        session.save(VideoSessionState(sources: videos, audio: audio, current: history.current, baseline: history.baseline,
+                                       hostSources: hostSourceCount), files: files)
+    }
+
+    // MARK: - 다시 편집
+
+    /// 호스트 입력을 모두 열고 편집 내용을 놓는다. 원본이 없거나 다르면 실패로 둔다.
+    private func reopen(_ urls: [URL], project: ProjectPayload, edit: VideoEdit) {
+        phase = .loading
+        Task {
+            var opened: [VideoSource] = []
+            @MainActor func fail(_ error: EditorError) {
+                opened.forEach { $0.close() }
+                phase = .failed(error)
+            }
+            guard urls.count == project.inputCount else { return fail(.logged(.sourceUnavailable, "project sources")) }
+            for (index, url) in urls.enumerated() {
+                do {
+                    let local = try await OutputStore.copyToTemporaryInBackground(url, fallbackExtension: "mov")
+                    let source: VideoSource
+                    do {
+                        source = try await VideoSource.open(url: local, removeOnClose: true)
+                    } catch {
+                        OutputStore.discardTemporary(local)
+                        throw error
+                    }
+                    opened.append(source)
+                    guard ProjectPayload.fingerprint(url: source.url, size: source.uprightSize, durationUs: source.duration) == project.sources[index] else {
+                        return fail(.logged(.invalidSource, "project source differs"))
+                    }
+                } catch {
+                    return fail((error as? EditorError) ?? .logged(.unknown, "reopen video: \(error)"))
+                }
+                if delivered { opened.forEach { $0.close() }; return }
+            }
+            let valid = edit.clips.allSatisfy { clip in
+                opened.indices.contains(clip.source) && clip.sourceRange.start >= 0 && clip.sourceRange.end <= opened[clip.source].duration
+                    && clip.sourceRange.end > clip.sourceRange.start
+            }
+            guard valid, edit.audio.isEmpty else { return fail(.logged(.invalidProject, "project clips out of range")) }
+            sources = opened
+            hostSourceCount = opened.count
+            thumbnailer = VideoThumbnailer(sources: sources)
+            history = VideoHistory(edit)
+            selectedClipId = edit.clips.first?.id
+            phase = .ready
+            observePlayer()
+            rebuildPreview(immediately: true)
+        }
+    }
+
+    /// 지금 편집의 다시 편집용 내용. 편집기 안에서 더한 영상·음악·녹음을 쓰면 `nil`.
+    private func makeProject(_ edit: VideoEdit) -> EditedProject? {
+        guard request.input.isFileList, hostSourceCount > 0, edit.audio.isEmpty, edit.clips.allSatisfy({ $0.source < hostSourceCount }) else { return nil }
+        let fingerprints = sources.prefix(hostSourceCount).map {
+            ProjectPayload.fingerprint(url: $0.url, size: $0.uprightSize, durationUs: $0.duration)
+        }
+        return try? EditedProject(ProjectPayload(kind: ProjectPayload.videoKind, inputCount: hostSourceCount, sources: Array(fingerprints), video: edit))
     }
 
     /// 선택기가 넘긴 항목.
@@ -546,6 +627,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         guard phase == .ready, export == nil, tool != .transition else { return }
         if tool.isDraft || tool == .sticker || tool == .frame { pause() }
         activeTool = tool
+        events.toolOpened(tool.rawValue)
         if tool.isDraft { working = history.current } else { toolEntry = history.current }
         if tool == .crop { cropAspect = entryAspect(currentGeometry) }
         if tool == .filter { makeFilterThumbnails() }
@@ -564,6 +646,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     func applyTool() {
         guard let tool = activeTool else { return }
+        events.toolApplied(tool.rawValue)
         if tool.isDraft, var working {
             working.overlays.removeAll { timed in
                 if case .text(let text, _) = timed.overlay.content { return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -831,11 +914,12 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         lastExport = (config, useWriter)
         var edit = history.current
         if let config = request.config.watermark, config.locked { edit.watermark = config.spec }
-        let sources = sources, audio = audioSources
+        let sources = sources, audio = audioSources, target = request.output
         if VideoExporter.plan(edit, sources: sources, audio: audio, config: config).unreachableBytes != nil {
             sizeUnreachable()
             return
         }
+        let project = makeProject(history.current)
         export = .running(.encoding, nil)
         IdleTimerHold.acquire()
         exportTask = Task {
@@ -854,7 +938,9 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
                     throw error
                 }
                 grabbedFrames = []
-                finish(.success(output: media, outputs: outputs))
+                var delivered = try await OutputDelivery.deliver(outputs, to: target)
+                delivered[0].project = project
+                finish(.success(output: delivered[0], outputs: delivered))
             } catch is CancellationError {
                 export = nil
             } catch is VideoSizeUnreachable {
@@ -907,6 +993,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         // 저장하지 않고 끝나면 모아 둔 프레임 사진을 지운다.
         if case .success = result {} else { grabbedFrames.forEach { try? FileManager.default.removeItem(at: $0.url) } }
         grabbedFrames = []
+        events.finished(result, dirty: isDirty)
         onExternalFinish?(result)
         rebuildTask?.cancel()
         exportTask?.cancel()
