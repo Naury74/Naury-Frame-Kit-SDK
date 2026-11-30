@@ -45701,6 +45701,89 @@
         }
       }
     },
+    "video_too_small": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Video ist kleiner als die benötigte Größe. Wähle ein größeres Video."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is smaller than the required size. Choose a larger video."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este video es más pequeño que el tamaño necesario. Elige un video más grande."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette vidéo est plus petite que la taille requise. Choisissez une vidéo plus grande."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video ini lebih kecil dari ukuran yang diperlukan. Pilih video yang lebih besar."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必要なサイズより小さい動画です。もっと大きい動画を選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "필요한 크기보다 작은 영상이에요. 더 큰 영상을 골라 주세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este vídeo é menor que o tamanho necessário. Escolha um vídeo maior."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это видео меньше нужного размера. Выберите видео побольше."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วิดีโอนี้เล็กกว่าขนาดที่ต้องการ โปรดเลือกวิดีโอที่ใหญ่กว่านี้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video này nhỏ hơn kích thước cần thiết. Hãy chọn video lớn hơn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个视频小于所需尺寸。请选择更大的视频。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部影片小於所需尺寸。請選擇更大的影片。"
+          }
+        }
+      }
+    },
     "voice_failed": {
       "extractionState": "manual",
       "localizations": {
