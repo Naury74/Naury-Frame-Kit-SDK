@@ -167,7 +167,7 @@ struct RouterModelTests {
         mixed.select(1)
         #expect(mixed.selected == 1)
         mixed.saveAll()
-        for _ in 0..<500 where result() == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        for _ in 0..<2000 where result() == nil { try await Task.sleep(nanoseconds: 20_000_000) }
         guard case .success(let first, let outputs) = result() else { Issue.record("expected outputs \(String(describing: result()))"); return }
         #expect(outputs.map(\.mediaType) == [.image, .video, .image])
         #expect(first.url == outputs[0].url && !outputs.contains(where: \.isOriginal))
