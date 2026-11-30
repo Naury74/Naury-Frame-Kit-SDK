@@ -2,6 +2,8 @@ package com.naury.framekit.ui.motion.editor
 
 import com.naury.framekit.android.session.AdjustmentsSnapshot
 import com.naury.framekit.android.session.OverlaySnapshot
+import com.naury.framekit.android.session.TextAnimationSnapshot
+import com.naury.framekit.core.overlay.TextAnimation
 import com.naury.framekit.core.effect.FilterSelection
 import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.motion.model.CameraMotion
@@ -45,7 +47,7 @@ internal data class MotionSessionSnapshot(
     val duckMusic: Boolean = false,
 ) {
     @Serializable
-    data class OverlayItem(val overlay: OverlaySnapshot, val animation: String)
+    data class OverlayItem(val overlay: OverlaySnapshot, val animation: String, val textAnimation: TextAnimationSnapshot? = null)
 
     @Serializable
     data class AudioItem(
@@ -80,7 +82,7 @@ internal data class MotionSessionSnapshot(
         backgroundArgb = backgroundArgb,
         adjustments = adjustments.toModel(),
         filter = FilterSelection(filterId, filterIntensity),
-        overlays = overlays.map { MotionOverlay(it.overlay.toModel(), OverlayAnimation.valueOf(it.animation)) },
+        overlays = overlays.map { MotionOverlay(it.overlay.toModel(), OverlayAnimation.valueOf(it.animation), it.textAnimation?.toModel() ?: TextAnimation.NONE) },
         audio = audio.map {
             MotionAudio(
                 it.id, ids[it.source], AudioRole.valueOf(it.role), it.sourceStartMs, it.sourceDurationMs, it.timelineStartMs, it.volume, it.loop,
@@ -116,7 +118,7 @@ internal data class MotionSessionSnapshot(
                 adjustments = AdjustmentsSnapshot.of(project.adjustments),
                 filterId = project.filter.presetId,
                 filterIntensity = project.filter.intensity,
-                overlays = project.overlays.map { OverlayItem(OverlaySnapshot.of(it.overlay), it.animation.name) },
+                overlays = project.overlays.map { OverlayItem(OverlaySnapshot.of(it.overlay), it.animation.name, it.textAnimation.takeUnless { a -> a.isNone }?.let(TextAnimationSnapshot::of)) },
                 audio = project.audio.map {
                     AudioItem(
                         ids.indexOf(it.sourceId), it.role.name, it.sourceStartMs, it.sourceDurationMs, it.timelineStartMs, it.volume, it.loop, it.id,

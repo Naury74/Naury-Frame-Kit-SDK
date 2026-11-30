@@ -71,6 +71,7 @@ import com.naury.framekit.core.model.PixelSize
 import com.naury.framekit.core.overlay.ImageOverlay
 import com.naury.framekit.image.overlay.OverlayRenderer
 import com.naury.framekit.motion.model.MotionKind
+import com.naury.framekit.motion.model.OverlayAnimation
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionTimeline
 import com.naury.framekit.ui.component.ApplyDraftDialog
@@ -98,6 +99,7 @@ import com.naury.framekit.ui.tool.AdjustToolPanel
 import com.naury.framekit.ui.tool.FilterToolPanel
 import com.naury.framekit.ui.tool.StickerToolPanel
 import com.naury.framekit.ui.source.rememberOverlayImagePicker
+import com.naury.framekit.ui.tool.TextAnimationPanel
 import com.naury.framekit.ui.tool.TextToolPanel
 import java.util.Locale
 import kotlin.math.abs
@@ -501,7 +503,9 @@ private fun ToolArea(state: MotionEditorUiState.Ready, viewModel: MotionEditorVi
                     val editing = project.overlays.firstOrNull { it.overlay.id == state.editingTextId }
                     val text = editing?.overlay as? ImageOverlay.Text
                     if (editing != null && text != null) {
-                        OverlayAnimationChips(editing.animation, viewModel::setOverlayAnimation)
+                        val movement = editing.animation.takeUnless { it.isEntrance } ?: OverlayAnimation.NONE
+                        OverlayAnimationChips(movement, viewModel::setOverlayAnimation, MotionTextAnimation.textMovements)
+                        TextAnimationPanel(animation = MotionTextAnimation.view(editing), onChange = viewModel::setTextAnimation)
                         TextToolPanel(text = text, onText = viewModel::updateText, onStyle = viewModel::updateTextStyle, onOpacity = viewModel::updateTextOpacity)
                     }
                 }

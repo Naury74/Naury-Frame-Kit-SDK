@@ -39,6 +39,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import com.naury.framekit.core.overlay.TextAnimation
+import com.naury.framekit.core.overlay.TextAnimationEffect
+import com.naury.framekit.ui.motion.editor.MotionTextAnimation
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -121,6 +124,24 @@ class MotionEditorViewModelTest {
         val file = File(context.filesDir, "framekit/exports").listFiles()!!.single { it.extension == "gif" }
         val decoded = GifDecoder.decode(file.readBytes(), 1000, 500, 500_000_000)
         assertThat(decoded.frames.size).isGreaterThan(2)
+    }
+
+    @Test
+    fun `text enter and exit effects are one step and an older entrance moves into them`() {
+        val viewModel = viewModel(EditorInput.Multiple(listOf(photo("a.png", Color.RED), photo("b.png", Color.BLUE))))
+        viewModel.selectTool(MotionTool.TEXT)
+        viewModel.updateText("Hi")
+        viewModel.setOverlayAnimation(OverlayAnimation.POP)
+        val shown = MotionTextAnimation.view(ready(viewModel).displayed.overlays.single())
+        assertThat(shown.enter).isEqualTo(TextAnimationEffect.POP)
+        viewModel.setTextAnimation(shown.copy(exit = TextAnimationEffect.FADE))
+        viewModel.applyTool()
+
+        val item = ready(viewModel).displayed.overlays.single()
+        assertThat(item.animation).isEqualTo(OverlayAnimation.NONE)
+        assertThat(item.textAnimation).isEqualTo(TextAnimation(TextAnimationEffect.POP, TextAnimationEffect.FADE, 450_000, TextAnimation.DEFAULT_DURATION_US))
+        viewModel.undo()
+        assertThat(ready(viewModel).displayed.overlays).isEmpty()
     }
 
     @Test

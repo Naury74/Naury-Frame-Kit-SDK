@@ -332,9 +332,9 @@ private fun SmallAction(icon: androidx.compose.ui.graphics.painter.Painter, labe
 
 /** 텍스트·스티커의 움직임 고르기. */
 @Composable
-internal fun OverlayAnimationChips(selected: OverlayAnimation, onSelect: (OverlayAnimation) -> Unit) {
+internal fun OverlayAnimationChips(selected: OverlayAnimation, onSelect: (OverlayAnimation) -> Unit, options: List<OverlayAnimation> = OverlayAnimation.entries) {
     SectionTitle(stringResource(R.string.framekit_motion_overlay_animation))
-    ChoiceChips(options = OverlayAnimation.entries, selected = selected, label = { stringResource(it.labelRes()) }, onSelect = onSelect)
+    ChoiceChips(options = options, selected = selected, label = { stringResource(it.labelRes()) }, onSelect = onSelect)
 }
 
 /** 스티커 도구 위쪽: 고른 항목의 움직임과 삭제, 고르는 법 안내. */

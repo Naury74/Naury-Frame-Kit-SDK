@@ -52,6 +52,7 @@ import com.naury.framekit.motion.model.MotionOverlay
 import com.naury.framekit.motion.model.MotionProject
 import com.naury.framekit.motion.model.MotionTransition
 import com.naury.framekit.motion.model.OverlayAnimation
+import com.naury.framekit.core.overlay.TextAnimation
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionRenderer
 import com.naury.framekit.motion.render.MotionTimeline
@@ -870,11 +871,26 @@ internal class MotionEditorViewModel(
         requestRender()
     }
 
-    /** 고른 텍스트·스티커의 움직임을 바꾼다. */
+    /** 고른 텍스트·스티커의 움직임을 바꾼다. 텍스트의 이전 등장 움직임은 먼저 등장 효과로 옮겨 남긴다. */
     fun setOverlayAnimation(animation: OverlayAnimation) {
         val ready = ready() ?: return
         val id = ready.selectedOverlayId ?: return
-        val change: (MotionProject) -> MotionProject = { project -> project.copy(overlays = project.overlays.map { if (it.overlay.id == id) it.copy(animation = animation) else it }) }
+        val change: (MotionProject) -> MotionProject = { project ->
+            project.copy(overlays = project.overlays.map { if (it.overlay.id == id) MotionTextAnimation.migrated(it).copy(animation = animation) else it })
+        }
+        updateOverlays(ready, change)
+    }
+
+    /** 편집 중인 텍스트의 등장·퇴장 효과를 바꾼다. 텍스트 도구를 적용할 때 다른 변경과 함께 한 단계가 된다. */
+    fun setTextAnimation(animation: TextAnimation) {
+        val ready = ready() ?: return
+        val id = ready.editingTextId ?: return
+        updateOverlays(ready) { project ->
+            project.copy(overlays = project.overlays.map { if (it.overlay.id == id) MotionTextAnimation.migrated(it).copy(textAnimation = animation) else it })
+        }
+    }
+
+    private fun updateOverlays(ready: MotionEditorUiState.Ready, change: (MotionProject) -> MotionProject) {
         if (ready.transaction.isActive) {
             updateReady { it.copy(transaction = it.transaction.update(change(checkNotNull(it.transaction.draft)))) }
             requestRender()
