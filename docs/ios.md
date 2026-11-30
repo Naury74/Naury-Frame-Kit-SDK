@@ -353,7 +353,7 @@ PDF는 `PdfOptions`로 정합니다.
 - `EditorPalette().contrastWarnings(themeMode:primaryARGB:)`로 명암비가 낮은 색 조합을 미리 확인할 수 있습니다.
 - 글자 크기는 시스템 글자 크기 설정을 따르고, 조작부가 가려지지 않도록 접근성 1단계 크기까지만 커집니다.
 
-## 앱 전용 필터, 스티커, 글꼴
+## 앱 전용 필터, 스티커, 글꼴, 글자 스타일
 
 ```swift
 FrameKitRequest(
@@ -361,14 +361,18 @@ FrameKitRequest(
     catalog: EditorCatalog(
         filters: [CustomFilter(id: "brand.warm", label: "Warm", temperature: 0.4)],
         stickers: [CustomSticker(id: "logo", label: "Logo", file: Bundle.main.url(forResource: "logo", withExtension: "png")!)],
-        fonts: [CustomFont(id: "brand", label: "Brand", file: Bundle.main.url(forResource: "Brand", withExtension: "ttf")!)]
+        fonts: [CustomFont(id: "brand", label: "Brand", file: Bundle.main.url(forResource: "Brand", withExtension: "ttf")!)],
+        textStyles: [CustomTextStyle(id: "brand.badge", label: "Badge", fontId: "brand", color: 0xFFFF_FFFF,
+                                     background: .init(color: 0xFF63_5BFF, paddingRatio: 0.012, cornerRatio: 0.02))]
     )
 )
 ```
 
 - 스티커는 PNG·HEIC·JPEG(긴 변 512px로 읽음), 글꼴은 TTF·OTF입니다. 글꼴은 이 앱 안에서만 등록합니다.
 - 편집 결과에는 id만 남으므로 앱 버전이 바뀌어도 id를 유지하세요.
-- `showDefaultFilters`·`showDefaultStickers`·`showDefaultFonts`를 `false`로 하면 기본 목록을 숨깁니다.
+- `showDefaultFilters`·`showDefaultStickers`·`showDefaultFonts`·`showDefaultTextStyles`를 `false`로 하면 기본 목록을 숨깁니다. 기본 글꼴만 숨기면 기본 글자 스타일의 글꼴은 '기본'으로 바뀝니다.
+- 글자 스타일(`CustomTextStyle`, 최대 50개)은 텍스트 도구 위쪽 스타일 줄의 기본 프리셋 뒤에 붙습니다. 누르면 글꼴·색·정렬·자간·외곽선·그림자·배경이 한 번에 적용되고 글자 크기·줄바꿈 너비·행간은 그대로입니다. 그 뒤로 평소처럼 고칠 수 있고, 텍스트 도구를 적용할 때까지가 실행 취소 한 단계입니다. 사진·영상·움직이는 이미지 편집기에 같이 나옵니다.
+- `fontId`는 기본 글꼴이나 같은 목록의 `fonts` id, 꾸밈 크기(캔버스 높이 대비)는 0~0.05, 자간은 -0.1~0.5em입니다. id는 기본 프리셋(`classic`·`outline`·`label`·`caption`·`highlight`·`neon`·`elegant`·`mono`)과 겹치면 안 됩니다. 어기면 `invalidConfiguration`입니다.
 
 ### 사진·로고 스티커
 
@@ -548,7 +552,8 @@ MotionEditorRequest(input: .file(gifURL), export: MotionExportConfig(format: .gi
 
 - 원본이 하나이고 움직이면 그 이미지를 편집하고, 아니면 사진들로 슬라이드쇼를 만듭니다. 슬라이드쇼에 넣은 움직이는 이미지는 첫 프레임만 씁니다.
 - 원본: `.pick`·`.pickMultiple`, `.file`·`.files`, `.data`. `.capture`는 쓸 수 없습니다.
-- 도구(`MotionTool`): 움직임(사진마다 확대·이동), 전환(페이드·밀기·줌), 길이(사진당 시간, 움직이는 원본은 구간·속도), 반복(반복·부메랑), 화면 비율(채우기·맞추기, 배경 색), 보정, 필터, 텍스트·스티커(나타나기·팝·올라오기·통통·흔들기·두근두근), 소리(음악·음성 파일, 녹음, 음량 맞추기, 음성 나올 때 음악 줄이기). 소리 다듬기는 [음성 편집기](#소리-다듬기)와 같습니다.
+- 도구(`MotionTool`): 움직임(사진마다 확대·이동), 전환(페이드·밀기·줌), 길이(사진당 시간, 움직이는 원본은 구간·속도), 반복(반복·부메랑), 화면 비율(채우기·맞추기, 배경 색), 보정, 필터, 텍스트·스티커(나타나기·팝·올라오기·통통·흔들기·두근두근, 텍스트는 등장·퇴장 효과도 고름), 소리(음악·음성 파일, 녹음, 음량 맞추기, 음성 나올 때 음악 줄이기). 소리 다듬기는 [음성 편집기](#소리-다듬기)와 같습니다.
+- 텍스트의 등장·퇴장 효과는 [영상과 같고](#텍스트-등장퇴장-효과) 결과 한 번 재생의 처음과 끝에 적용됩니다. 텍스트 패널의 움직임 줄은 반복 움직임(통통·흔들기·두근두근)만 고르고, 이전 판에서 텍스트에 고른 등장 움직임은 등장 효과로 보이며 고치면 등장 효과로 옮겨집니다.
 - 저장할 때 사용자가 형식과 크기를 고릅니다. `MotionExportConfig.formats`로 고를 수 있는 형식을, `format`·`size`로 처음 선택값을 정합니다.
 
 | 형식 | 크기(작게·보통·크게, 긴 변) | 특징 |
@@ -665,6 +670,13 @@ VideoExportConfig(maxShortSide: 720, quality: .standard, codec: .hevc, maxFileSi
 - 앞 클립 끝 절반 동안 색으로 사라지고 다음 클립 처음 절반 동안 나타납니다. 결과 길이는 바뀌지 않으며, 클립이 짧으면 그 클립 길이의 절반까지만 씁니다.
 - 화면에만 적용하고 소리는 그대로 이어집니다. 텍스트·스티커·가리기·워터마크는 전환 위에 그대로 보입니다.
 - 전환은 앞 클립을 따라갑니다. 클립 순서를 바꾸면 함께 옮겨지고, 마지막 자리로 가면 쓰이지 않으며, 클립을 지우면 함께 지워집니다.
+
+### 텍스트 등장·퇴장 효과
+
+텍스트 도구에서 나타날 때·사라질 때 효과를 고릅니다: 없음·페이드·올라오기(캔버스 높이의 12% 이동)·팝·타자기(글자를 앞에서부터 보이고 뒤에서부터 지움). 효과마다 시간은 0.1~3초(0.1초 단위, 기본 0.5초)이고, 두 시간의 합이 텍스트 구간보다 길면 같은 비율로 줄입니다.
+
+- 미리 보기와 저장 결과가 Android와 같은 계산을 씁니다. 텍스트 도구에서는 재생하는 동안만 효과가 보이고, 멈춘 동안은 옮기기 쉽게 놓인 자리 그대로 보입니다.
+- 텍스트 도구의 다른 변경과 함께 실행 취소 한 단계입니다. 이전 판 세션·`EditedProject`는 효과 없이 열립니다.
 
 ### 프레임 사진과 정지 화면
 
