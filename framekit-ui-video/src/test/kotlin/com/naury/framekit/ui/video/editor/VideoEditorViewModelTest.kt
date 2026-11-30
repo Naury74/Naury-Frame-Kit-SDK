@@ -280,6 +280,16 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `retrying the preview rebuilds it for the same project`() {
+        val viewModel = viewModel(durationUs = 10_000_000)
+        val before = engine.plans.size
+
+        viewModel.retryPreview()
+
+        assertThat(engine.plans.size).isEqualTo(before + 1)
+    }
+
+    @Test
     fun `watermark is drawn by the screen while editing and exported after apply`() {
         val viewModel = viewModel(durationUs = 4_000_000)
         viewModel.selectTool(VideoTool.WATERMARK)

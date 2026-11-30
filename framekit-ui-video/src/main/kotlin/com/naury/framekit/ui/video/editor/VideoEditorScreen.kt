@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import com.naury.kinetica.ui.KButton
+import com.naury.kinetica.ui.KButtonSize
 import com.naury.kinetica.ui.KIconButton
 import com.naury.kinetica.ui.KProgressRing
 import com.naury.kinetica.ui.KTone
@@ -347,16 +349,22 @@ private fun CanvasArea(state: VideoEditorUiState.Ready, viewModel: VideoEditorVi
         val previewError = playback.error
         if (previewFailed || previewError != null) {
             // 재생할 수 없어도(원본 삭제·권한 상실·디코더 부족) 편집과 저장 시도는 계속할 수 있다.
-            Text(
-                stringResource(R.string.framekit_preview_unavailable) + (previewError?.let { "\n" + stringResource(it.messageRes()) } ?: ""),
-                color = FrameKitTheme.colors.foreground,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
+            Column(
+                Modifier
                     .align(Alignment.Center)
                     .padding(24.dp)
                     .background(FrameKitTheme.colors.surface.copy(alpha = 0.9f), MaterialTheme.shapes.medium)
                     .padding(16.dp),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.framekit_preview_unavailable) + (previewError?.let { "\n" + stringResource(it.messageRes()) } ?: ""),
+                    color = FrameKitTheme.colors.foreground,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                // 권한을 되찾거나 다른 앱이 디코더를 놓았으면 다시 시도로 재생할 수 있다.
+                KButton(stringResource(UiR.string.framekit_action_retry), onClick = viewModel::retryPreview, variant = KVariant.Text, size = KButtonSize.Small)
+            }
         }
         if (state.activeTool?.isDraft != true) {
             val history = state.transaction.history

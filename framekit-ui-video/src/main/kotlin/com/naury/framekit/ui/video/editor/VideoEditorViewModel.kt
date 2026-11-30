@@ -472,6 +472,14 @@ internal class VideoEditorViewModel(
         }
     }
 
+    /** 미리보기를 같은 프로젝트로 다시 구성한다. 구성이나 재생에 실패한 뒤 다시 시도할 때 쓴다. */
+    fun retryPreview() {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val project = previewProject(ready)
+        lastPreviewProject = project
+        showPreview(project)
+    }
+
     fun togglePlayback() {
         if (engine.state.value.isPlaying) engine.pause() else engine.play()
     }
