@@ -971,11 +971,16 @@ internal class MotionEditorViewModel(
     private fun hitTest(ready: MotionEditorUiState.Ready, x: Double, y: Double, canvas: PixelSize): String? =
         overlayRenderer.hitTest(ready.displayed.overlays.map { it.overlay }, x * canvas.width, y * canvas.height, canvas, HIT_SLOP_PX)
 
-    /** 고른 항목을 끌기·확대·회전하기 시작한다. */
-    fun beginOverlayGesture(x: Double, y: Double, canvas: PixelSize): Boolean {
+    /** 스티커 도구에서 항목 [id]를 고른다. */
+    fun selectOverlay(id: String) = updateReady { ready ->
+        if (ready.activeTool != MotionTool.STICKER || ready.displayed.overlays.none { it.overlay.id == id }) ready else ready.copy(selectedOverlayId = id)
+    }
+
+    /** 항목 [id]를 끌기·확대·회전하기 시작한다. 텍스트 도구에서는 고치는 텍스트만 다룬다. 시작하지 못하면 `false`다. */
+    fun beginOverlayGesture(id: String): Boolean {
         val ready = ready() ?: return false
         if (ready.activeTool != MotionTool.STICKER && ready.activeTool != MotionTool.TEXT) return false
-        val id = if (ready.activeTool == MotionTool.TEXT) ready.editingTextId else hitTest(ready, x, y, canvas) ?: ready.selectedOverlayId
+        if (ready.activeTool == MotionTool.TEXT && id != ready.editingTextId) return false
         val overlay = ready.displayed.overlays.firstOrNull { it.overlay.id == id }?.overlay ?: return false
         gestureStart = overlay
         updateReady { it.copy(selectedOverlayId = overlay.id, transaction = it.transaction.begin()) }

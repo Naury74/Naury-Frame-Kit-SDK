@@ -12,14 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateRotation
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,12 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -77,6 +70,8 @@ import com.naury.framekit.motion.model.MotionKind
 import com.naury.framekit.motion.model.OverlayAnimation
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionTimeline
+import com.naury.framekit.ui.canvas.OverlayBoxCallbacks
+import com.naury.framekit.ui.canvas.OverlayTransformBox
 import com.naury.framekit.ui.component.ApplyDraftDialog
 import com.naury.framekit.ui.component.DiscardChangesDialog
 import com.naury.framekit.ui.component.EditorErrorView
@@ -105,7 +100,6 @@ import com.naury.framekit.ui.source.rememberOverlayImagePicker
 import com.naury.framekit.ui.tool.TextAnimationPanel
 import com.naury.framekit.ui.tool.TextToolPanel
 import java.util.Locale
-import kotlin.math.abs
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.ui.picker.MediaPickerContract
 import com.naury.framekit.ui.picker.MediaPickerRequest
@@ -256,13 +250,11 @@ private fun PreviewArea(state: MotionEditorUiState.Ready, viewModel: MotionEdito
 }
 
 /**
- * 미리보기와 손가락 조작. 텍스트·스티커 도구에서는 항목을 눌러 고르고 끌기·두 손가락으로 크기·회전을 바꾼다.
+ * 미리보기와 손가락 조작. 텍스트·스티커 도구에서는 항목마다 놓인 변환 상자로 고르고 끌기·손잡이·두 손가락으로 크기·회전을 바꾼다.
  */
 @Composable
 private fun MotionCanvas(state: MotionEditorUiState.Ready, frame: Bitmap?, viewModel: MotionEditorViewModel, modifier: Modifier) {
     var boxSize by remember { mutableStateOf(PixelSize(1, 1)) }
-    val touchSlop = LocalViewConfiguration.current.touchSlop
-    val accent = FrameKitTheme.colors.accent
     val overlayRenderer = remember { OverlayRenderer() }
     // 미리보기 그림이 상자 안에서 차지하는 자리(px). 프레임마다 비트맵이 바뀌어도 크기가 같으면 같은 값을 쓴다.
     val frameWidth = frame?.width ?: 0
@@ -292,69 +284,69 @@ private fun MotionCanvas(state: MotionEditorUiState.Ready, frame: Bitmap?, viewM
                         overlayRenderer.hitTest(texts, x, y, canvas, 24.0)?.let(viewModel::editText)
                     },
                 )
-            }
-            .pointerInput(state.activeTool) {
-                if (state.activeTool != MotionTool.TEXT && state.activeTool != MotionTool.STICKER) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val rect = currentRect ?: return@awaitEachGesture
-                    var started = false
-                    var travelled = 0f
-                    var panX = 0f
-                    var panY = 0f
-                    var zoom = 1f
-                    var rotation = 0f
-                    // 제스처가 중간에 끊겨도(화면 회전 등) 초안이 열린 채 남지 않게 끝을 꼭 알린다.
-                    try {
-                    do {
-                        val event = awaitPointerEvent()
-                        val pan = event.calculatePan()
-                        val z = event.calculateZoom()
-                        val r = event.calculateRotation()
-                        if (!started) {
-                            travelled += event.changes.firstOrNull()?.positionChange()?.getDistance() ?: 0f
-                            if (travelled > touchSlop || abs(z - 1f) > 0.02f || abs(r) > 2f) {
-                                val canvas = PixelSize(rect[2].toInt(), rect[3].toInt())
-                                started = viewModel.beginOverlayGesture(((down.position.x - rect[0]) / rect[2]).toDouble(), ((down.position.y - rect[1]) / rect[3]).toDouble(), canvas)
-                                if (!started) break
-                            }
-                        }
-                        if (started) {
-                            panX += pan.x
-                            panY += pan.y
-                            zoom *= z
-                            rotation += r
-                            viewModel.updateOverlayGesture((panX / rect[2]).toDouble(), (panY / rect[3]).toDouble(), zoom.toDouble(), rotation.toDouble())
-                            event.changes.forEach { it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    } finally {
-                        if (started) viewModel.finishOverlayGesture()
-                    }
-                }
             },
         contentAlignment = Alignment.Center,
     ) {
         if (frame != null && !frame.isRecycled) {
             Image(frame.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         }
-        // 고른 텍스트·스티커 둘레에 테두리를 그려 무엇을 고쳤는지 보이게 한다.
-        val selected = state.displayed.overlays.firstOrNull { it.overlay.id == state.selectedOverlayId }?.overlay
-        if (selected != null && frameRect != null && (state.activeTool == MotionTool.STICKER || state.activeTool == MotionTool.TEXT)) {
-            Canvas(Modifier.fillMaxSize()) {
-                val canvas = PixelSize(frameRect[2].toInt().coerceAtLeast(1), frameRect[3].toInt().coerceAtLeast(1))
-                val corners = overlayRenderer.corners(selected, canvas)
-                if (corners.size == 4) {
-                    val path = Path().apply {
-                        corners.forEachIndexed { i, p ->
-                            val point = Offset(frameRect[0] + p.x.toFloat(), frameRect[1] + p.y.toFloat())
-                            if (i == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+        if (frameRect != null) MotionOverlayBoxes(state, frameRect, overlayRenderer, viewModel)
+    }
+}
+
+/**
+ * 텍스트·스티커 도구에서 항목마다 변환 상자를 둔다. 상자가 고르기·끌기·크기·회전을 받고, 그림은 미리보기 프레임이 그린다.
+ * 텍스트 도구에서는 고치는 텍스트만 다룬다. 텍스트를 두 번 누르면 고치러 들어간다.
+ *
+ * @param frameRect 미리보기 그림이 상자 안에서 차지하는 자리 [left, top, width, height](px).
+ */
+@Composable
+private fun MotionOverlayBoxes(state: MotionEditorUiState.Ready, frameRect: FloatArray, overlayRenderer: OverlayRenderer, viewModel: MotionEditorViewModel) {
+    val tool = state.activeTool
+    if (tool != MotionTool.STICKER && tool != MotionTool.TEXT) return
+    val accent = FrameKitTheme.colors.accent
+    val doubleTapMillis = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    // 텍스트 두 번 누름을 알아보려고 마지막으로 누른 항목과 시각을 둔다.
+    val lastTap = remember { arrayOfNulls<Pair<String, Long>>(1) }
+    val canvas = PixelSize(frameRect[2].toInt().coerceAtLeast(1), frameRect[3].toInt().coerceAtLeast(1))
+    val area = Rect(frameRect[0], frameRect[1], frameRect[0] + frameRect[2], frameRect[1] + frameRect[3])
+    val focusId = if (tool == MotionTool.TEXT) state.editingTextId else state.selectedOverlayId
+    val overlays = state.displayed.overlays.map { it.overlay }.filter { tool == MotionTool.STICKER || it.id == state.editingTextId }
+    val textName = stringResource(UiR.string.framekit_tool_text)
+    val stickerName = stringResource(UiR.string.framekit_tool_sticker)
+    // 고른 것을 마지막에 두어 손잡이가 다른 항목 아래에 가리지 않게 한다.
+    overlays.sortedBy { it.id == focusId }.forEach { overlay ->
+        key(overlay.id) {
+            val id = overlay.id
+            val box = overlayRenderer.layout(overlay, canvas)
+            OverlayTransformBox(
+                transform = overlay.transform,
+                size = Size(box.width, box.height),
+                area = area,
+                label = (overlay as? ImageOverlay.Text)?.text?.ifBlank { textName } ?: stickerName,
+                selected = id == focusId,
+                callbacks = OverlayBoxCallbacks(
+                    onSelect = { viewModel.selectOverlay(id) },
+                    onGestureStart = { viewModel.beginOverlayGesture(id) },
+                    onGesture = { panX, panY, zoom, rotation -> viewModel.updateOverlayGesture(panX, panY, zoom, rotation) },
+                    onGestureEnd = viewModel::finishOverlayGesture,
+                    onTap = if (overlay is ImageOverlay.Text && tool == MotionTool.STICKER) {
+                        { _ ->
+                            val now = System.currentTimeMillis()
+                            val last = lastTap[0]
+                            if (last != null && last.first == id && now - last.second <= doubleTapMillis) {
+                                lastTap[0] = null
+                                viewModel.editText(id)
+                            } else {
+                                lastTap[0] = id to now
+                            }
                         }
-                        close()
-                    }
-                    drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
-                }
-            }
+                    } else {
+                        null
+                    },
+                ),
+                color = accent,
+            )
         }
     }
 }
