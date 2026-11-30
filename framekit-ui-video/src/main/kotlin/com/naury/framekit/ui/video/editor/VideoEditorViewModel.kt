@@ -181,6 +181,8 @@ internal class VideoEditorViewModel(
     private val frameGrabber: FrameGrabber? = null,
     private val deleteOutput: (Uri) -> Unit = {},
     private val hevcSupported: () -> Boolean = { false },
+    // 담은 장면 사진을 영상과 같은 저장 위치(갤러리·호스트 폴더)로 옮긴다.
+    private val deliverPhotos: (List<EditedMedia>) -> List<EditedMedia> = { it },
 ) : ViewModel(), VideoCanvasActions {
 
     // 사진으로 담은 장면. 영상을 저장하면 결과에 함께 넣고, 저장하지 않고 닫으면 지운다.
@@ -1986,7 +1988,7 @@ internal class VideoEditorViewModel(
                     ready.music.mapValues { it.value.info },
                     exportConfig,
                 ) { progress -> updateReady { current -> current.withProgress(progress) } }
-                val photos = grabbedFrames.toList()
+                val photos = withContext(ioDispatcher + NonCancellable) { deliverPhotos(grabbedFrames.toList()) }
                 grabbedFrames.clear()
                 finish(FrameKitResult.Success(media, listOf(media) + photos, project = editedProject(ready, snapshot)))
             } catch (cancelled: CancellationException) {

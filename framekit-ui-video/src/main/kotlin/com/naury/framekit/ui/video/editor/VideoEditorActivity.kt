@@ -173,6 +173,7 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
             frameGrabber = FrameGrabber(grabber::grab),
             deleteOutput = { uri -> outputStore.delete(uri) },
             hevcSupported = VideoExportEstimator::isHevcSupported,
+            deliverPhotos = { photos -> OutputDelivery.deliver(outputStore, photos, request.output) },
         )
     }
 }
