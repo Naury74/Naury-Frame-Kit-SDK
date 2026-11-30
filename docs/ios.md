@@ -554,7 +554,7 @@ present(FrameKitAudioEditorViewController(request: AudioEditorRequest(input: .ca
 
 - 녹음은 Info.plist에 `NSMicrophoneUsageDescription`이 있을 때만 보입니다. 권한은 녹음 버튼을 처음 누를 때 묻고, 거부하면 설정에서 허용하라는 안내가 나옵니다.
 - 녹음하는 동안 오디오 세션을 녹음용으로 바꾸고, 끝나면 앱이 쓰던 카테고리·모드·옵션으로 돌립니다.
-- 미리 보기 소리는 앱의 오디오 세션 설정을 따릅니다. 카테고리가 `.ambient`·`.soloAmbient`면 무음 모드에서 소리가 나지 않습니다.
+- 앱의 카테고리가 `.ambient`·`.soloAmbient`면 미리 듣는 동안만 `.playback`으로 바꿔 무음 모드에서도 소리가 나게 하고, 멈추거나 닫으면 앱이 쓰던 설정으로 돌립니다. `.ambient`였으면 다른 앱 소리와 섞어 냅니다. `.playback`·`.playAndRecord` 등 앱이 정한 카테고리는 바꾸지 않습니다.
 
 ## 배경 제거
 
