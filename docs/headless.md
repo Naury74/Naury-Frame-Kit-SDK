@@ -1,6 +1,6 @@
 # Android 화면 없이 처리
 
-`ImageProcessor`(사진)와 `VideoProcessor`(영상)는 편집 화면 없이 편집하고 저장합니다. 편집 화면과 같은 디코더·렌더러·저장 경로를 쓰므로, 같은 프로젝트는 같은 결과를 냅니다.
+`ImageProcessor`(사진), `VideoProcessor`(영상), `MotionProcessor`(슬라이드쇼·GIF), `AudioProcessor`(소리)는 편집 화면 없이 편집하고 저장합니다. 편집 화면과 같은 디코더·렌더러·저장 경로를 쓰므로, 같은 프로젝트는 같은 결과를 냅니다.
 
 ## 흐름
 
@@ -83,9 +83,47 @@ val result = handle.awaitResult()
 - `ExportState.Running.progress`는 Media3가 추정할 수 있을 때 `0..1`입니다.
 - 앱 시작 때 `deleteStalePartials()`로 이전에 중단된 임시 파일을 지울 수 있습니다.
 
+## 움직이는 이미지
+
+사진 여러 장으로 슬라이드쇼를, GIF·움직이는 WebP로 움직이는 이미지를 만들어 MP4·GIF·움직이는 WebP로 저장합니다(`framekit-motion`).
+
+```kotlin
+val processor = MotionProcessor(context)
+val slides = processor.openSlideshow(uris.map(EditorInput::UriSource))   // 또는 openAnimation(EditorInput.UriSource(gifUri))
+val project = processor.newProject(slides).copy(slideDurationMs = 1_500, transition = MotionTransition.FADE)
+val handle = processor.startExport(project, slides, MotionProcessor.settings(MotionFormat.GIF, MotionSize.MEDIUM), scope = lifecycleScope)
+val result = handle.awaitResult()   // Success.output.mediaType == ANIMATED_IMAGE(GIF·WebP) 또는 VIDEO(MP4)
+```
+
+- `openSlideshow`는 사진 1..100장, `openAnimation`은 GIF·움직이는 WebP 하나를 엽니다. 움직이지 않는 이미지는 `UNSUPPORTED_FORMAT`입니다.
+- `settings(format, size, frameRate, loopCount)`는 편집기 저장 화면과 같은 긴 변(`MotionSize`)과 초당 프레임 수(기본 MP4 30, WebP 20, GIF 15)를 씁니다. `MotionExportSettings`를 직접 만들면 긴 변 64..2160px, 초당 프레임 5..60, WebP 품질 1..100, 반복 0..65535입니다.
+- 소리는 MP4에만 들어갑니다. `registerAudio(input)`이 돌려준 id를 `MotionAudio.sourceId`에 씁니다.
+- 움직이는 원본의 프레임은 메모리에 풀어 두므로 `MotionProcessor(context, maxAnimationFrames = 300)`(10..1000)과 기기 메모리 예산의 1/3(최대 256MB)까지만 읽습니다. 넘는 프레임은 버립니다.
+- 프로젝트가 원본과 맞지 않거나(종류·id) 값이 범위를 벗어나면 `startExport`가 즉시 `INVALID_PROJECT`를 던집니다.
+
+## 소리
+
+`AudioProcessor`(`framekit-video`)는 소리 편집(`AudioProject`)을 M4A(AAC)로 저장하고 음량을 맞춥니다. 음성 편집기와 같은 섞기·계산입니다.
+
+```kotlin
+val processor = AudioProcessor(context)
+val sources = uris.map { processor.open(EditorInput.UriSource(it)) }
+val project = processor.normalize(processor.newProject(sources), sources)   // 조각마다 −14 dBFS로
+val result = processor.startExport(project, sources, bitrate = 128_000, scope = lifecycleScope).awaitResult()
+```
+
+- `newProject`는 원본을 순서대로 이어 붙입니다(모두 본 줄 `AudioRole.VOICE`). 자르기·겹치기는 `AudioProject.clips`를 고치거나 `AudioProjectEditing`을 씁니다.
+- `normalize`는 [음량 맞추기](configuration.md#소리-다듬기)와 같은 계산으로 조각 볼륨(0~2)을 정합니다. 원본을 끝까지 읽으므로 시간이 걸리고, 소리가 거의 없거나 20분이 넘는 원본의 조각은 그대로 둡니다.
+- 비트레이트는 32 000..320 000 bps입니다. 원본에 없는 조각, 원본 길이를 넘는 구간, 0~2 밖의 볼륨은 `INVALID_PROJECT`입니다.
+- Media3 Transformer로 섞으므로 영상과 같이 앱 프로세스 안에서 부릅니다.
+
+## iOS
+
+iOS SDK에는 화면 없는 처리기가 없습니다.
+
 ## 카탈로그
 
-호스트 필터·스티커·폰트를 쓰는 프로젝트는 처리기에도 같은 카탈로그를 넘깁니다: `ImageProcessor(context, catalog = catalog)`, `VideoProcessor(context, catalog = catalog)`. `catalog`를 생략(`null`)하면 이미 등록된 카탈로그(열려 있는 편집기가 등록한 것 포함)를 그대로 씁니다.
+호스트 필터·스티커·폰트를 쓰는 프로젝트는 처리기에도 같은 카탈로그를 넘깁니다: `ImageProcessor(context, catalog = catalog)`, `VideoProcessor(context, catalog = catalog)`, `MotionProcessor(context, catalog)`. `catalog`를 생략(`null`)하면 이미 등록된 카탈로그(열려 있는 편집기가 등록한 것 포함)를 그대로 씁니다.
 
 ## 입력
 
