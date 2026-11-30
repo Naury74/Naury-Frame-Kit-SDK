@@ -69,18 +69,15 @@
     <string name="framekit_selection_done">Done</string>
     <string name="framekit_mute_range_help">Drag the handles to choose the part to mute.</string>
     <string name="framekit_sound_timeline_help">Added sounds appear on the timeline. Tap a piece there to split, move, trim or fade it.</string>
-<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Clip start 0.1 s earlier</string>
     <string name="framekit_timeline_start_later">Clip start 0.1 s later</string>
     <string name="framekit_timeline_end_earlier">Clip end 0.1 s earlier</string>
     <string name="framekit_timeline_end_later">Clip end 0.1 s later</string>
     <string name="framekit_timeline_previous_clip">Select previous clip</string>
     <string name="framekit_timeline_next_clip">Select next clip</string>
-=======
     <string name="framekit_loudness_match">Match volume</string>
     <string name="framekit_loudness_matched">Volume matched.</string>
     <string name="framekit_loudness_unavailable">Couldn\'t read the loudness yet. Try again in a moment.</string>
     <string name="framekit_duck_music">Lower music under voice</string>
     <string name="framekit_duck_music_help">Music gets quieter while a voice or recording plays, in the preview and the saved file.</string>
->>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

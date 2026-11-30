@@ -67,18 +67,15 @@
     <string name="framekit_selection_done">閉じる</string>
     <string name="framekit_mute_range_help">ハンドルをドラッグしてミュートする範囲を選びます。</string>
     <string name="framekit_sound_timeline_help">追加した音声はタイムラインに表示されます。タップして分割・移動・カット・フェードができます。</string>
-<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">クリップの開始を0.1秒早く</string>
     <string name="framekit_timeline_start_later">クリップの開始を0.1秒遅く</string>
     <string name="framekit_timeline_end_earlier">クリップの終了を0.1秒早く</string>
     <string name="framekit_timeline_end_later">クリップの終了を0.1秒遅く</string>
     <string name="framekit_timeline_previous_clip">前のクリップを選択</string>
     <string name="framekit_timeline_next_clip">次のクリップを選択</string>
-=======
     <string name="framekit_loudness_match">音量をそろえる</string>
     <string name="framekit_loudness_matched">音量をそろえました。</string>
     <string name="framekit_loudness_unavailable">まだ音の大きさを読み取れていません。少し待ってからもう一度お試しください。</string>
     <string name="framekit_duck_music">声が流れるときに音楽を下げる</string>
     <string name="framekit_duck_music_help">声や録音が流れる間、BGMを小さくします。プレビューと保存したファイルの両方に反映されます。</string>
->>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

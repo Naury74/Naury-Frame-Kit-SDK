@@ -67,18 +67,15 @@
     <string name="framekit_selection_done">关闭</string>
     <string name="framekit_mute_range_help">拖动手柄选择要静音的片段。</string>
     <string name="framekit_sound_timeline_help">添加的声音会显示在时间轴上，点按片段即可分割、移动、裁剪或淡入淡出。</string>
-<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">片段开头提前 0.1 秒</string>
     <string name="framekit_timeline_start_later">片段开头延后 0.1 秒</string>
     <string name="framekit_timeline_end_earlier">片段结尾提前 0.1 秒</string>
     <string name="framekit_timeline_end_later">片段结尾延后 0.1 秒</string>
     <string name="framekit_timeline_previous_clip">选择上一个片段</string>
     <string name="framekit_timeline_next_clip">选择下一个片段</string>
-=======
     <string name="framekit_loudness_match">统一音量</string>
     <string name="framekit_loudness_matched">已统一音量。</string>
     <string name="framekit_loudness_unavailable">尚未读取到响度，请稍后再试。</string>
     <string name="framekit_duck_music">人声出现时降低音乐</string>
     <string name="framekit_duck_music_help">播放人声或录音时调低背景音乐，预览和保存的文件都会生效。</string>
->>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

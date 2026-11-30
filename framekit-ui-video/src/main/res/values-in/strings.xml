@@ -67,18 +67,15 @@
     <string name="framekit_selection_done">Selesai</string>
     <string name="framekit_mute_range_help">Seret pegangan untuk memilih bagian yang akan dibisukan.</string>
     <string name="framekit_sound_timeline_help">Suara yang ditambahkan muncul di linimasa. Ketuk potongan untuk memisahkan, memindahkan, memangkas, atau memberi fade.</string>
-<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Awal klip 0,1 detik lebih cepat</string>
     <string name="framekit_timeline_start_later">Awal klip 0,1 detik lebih lambat</string>
     <string name="framekit_timeline_end_earlier">Akhir klip 0,1 detik lebih cepat</string>
     <string name="framekit_timeline_end_later">Akhir klip 0,1 detik lebih lambat</string>
     <string name="framekit_timeline_previous_clip">Pilih klip sebelumnya</string>
     <string name="framekit_timeline_next_clip">Pilih klip berikutnya</string>
-=======
     <string name="framekit_loudness_match">Samakan volume</string>
     <string name="framekit_loudness_matched">Volume disamakan.</string>
     <string name="framekit_loudness_unavailable">Belum bisa membaca kerasnya suara. Coba lagi sebentar lagi.</string>
     <string name="framekit_duck_music">Kecilkan musik saat ada suara</string>
     <string name="framekit_duck_music_help">Musik dikecilkan saat suara atau rekaman diputar, di pratinjau dan file yang disimpan.</string>
->>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

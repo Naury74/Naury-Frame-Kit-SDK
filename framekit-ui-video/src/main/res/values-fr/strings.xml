@@ -71,18 +71,15 @@
     <string name="framekit_selection_done">OK</string>
     <string name="framekit_mute_range_help">Faites glisser les poignées pour choisir la partie sans son.</string>
     <string name="framekit_sound_timeline_help">Les sons ajoutés apparaissent sur la timeline. Touchez un morceau pour le diviser, le déplacer, le couper ou ajouter un fondu.</string>
-<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Début du clip 0,1 s plus tôt</string>
     <string name="framekit_timeline_start_later">Début du clip 0,1 s plus tard</string>
     <string name="framekit_timeline_end_earlier">Fin du clip 0,1 s plus tôt</string>
     <string name="framekit_timeline_end_later">Fin du clip 0,1 s plus tard</string>
     <string name="framekit_timeline_previous_clip">Sélectionner le clip précédent</string>
     <string name="framekit_timeline_next_clip">Sélectionner le clip suivant</string>
-=======
     <string name="framekit_loudness_match">Égaliser le volume</string>
     <string name="framekit_loudness_matched">Volume égalisé.</string>
     <string name="framekit_loudness_unavailable">Impossible de lire le niveau sonore pour l\'instant. Réessayez dans un instant.</string>
     <string name="framekit_duck_music">Baisser la musique sous la voix</string>
     <string name="framekit_duck_music_help">La musique baisse pendant qu\'une voix ou un enregistrement joue, dans l\'aperçu et le fichier enregistré.</string>
->>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>
