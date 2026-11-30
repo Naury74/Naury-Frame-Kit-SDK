@@ -268,10 +268,46 @@ FrameKitRequest(
 )
 ```
 
-- `enabledTools`의 순서가 도구 줄의 순서입니다. 사진 도구: `crop`, `rotate`, `cutout`(배경 제거), `adjust`, `filter`, `text`, `sticker`, `draw`, `privacy`(가리기), `watermark`.
+- `enabledTools`의 순서가 도구 줄의 순서입니다. 사진 도구: `crop`, `rotate`, `cutout`(배경 제거), `adjust`, `filter`, `canvas`(틀), `text`, `sticker`, `draw`, `privacy`(가리기), `watermark`. 기본값 `ImageTool.defaults`는 모두입니다.
+- `adjust`의 '자동'은 사진 밝기 분포로 노출·대비·밝은 영역·어두운 영역·채도·색온도·색조를 정해 실행 취소 한 단계로 넣습니다. 슬라이더로 이어서 고칠 수 있고, 이미 고르게 찍힌 사진은 거의 바뀌지 않습니다. Android와 같은 계산(core)을 씁니다. 사진 편집기에만 있습니다.
+- `canvas`(틀)는 사진을 자르지 않고 원본·1:1·4:5·9:16·16:9 비율의 바탕 안에 맞춰 넣고, 둘레를 색이나 흐린 사진으로 채웁니다. 여백은 바탕 짧은 변 대비 0~30%입니다. 저장 크기는 바탕 크기(사진을 줄이지 않는 크기를 `imageExport` 한도 안으로)이고, PDF 쪽도 바탕 비율입니다. 텍스트·스티커·그리기·가리기는 사진 영역 기준, 워터마크는 바탕 전체 기준입니다. 적용할 때까지가 실행 취소 한 단계입니다.
+- `initialTool`: 사진을 연 뒤 바로 열 도구(예: 프로필 사진은 `.crop`). `enabledTools`에 있어야 하고 잠긴 워터마크는 안 됩니다. 이 기기에서 쓸 수 없는 `cutout`이면 열지 않습니다. 여러 장이면 첫 사진에서 한 번만 엽니다.
 - `enabledTools`를 비우면 도구 없이 보고 저장만 하는 화면이 됩니다.
 - `allowUndo`·`allowRedo`로 실행 취소·다시 실행 버튼을 숨길 수 있습니다(`allowRedo`만 켤 수는 없음).
 - 범위를 벗어난 설정은 `request.validate()`로 미리 확인할 수 있습니다. 그대로 열면 편집기가 `invalidConfiguration`으로 끝납니다.
+
+### 자르기 제약
+
+`ImageEditorConfig.crop: CropConfig`. 영상 편집기 자르기에는 적용되지 않습니다.
+
+| `CropConfig` | 기본값 | 내용 |
+| --- | --- | --- |
+| `aspects` | `CropAspect.presets` | 칩에 보일 비율(`.free`, `.original`, `.fixed(w, h)`), 1~16개, 중복 불가, `.fixed`는 1~9999. 하나뿐이면 칩 줄을 숨김. `.free`가 있을 때만 '직접 입력'이 보임 |
+| `circleGuide` | `false` | 자르기 틀 안에 원 안내선. 결과는 사각형 그대로이고 원으로 오리는 것은 앱 몫. `true`면 `aspects`가 1:1 하나여야 함 |
+| `minWidthPx`·`minHeightPx` | 0 | 자르기 영역 최소 크기(원본 px), 0~16384. 손잡이와 수평 맞추기가 이 크기에서 멈춤 |
+
+- `aspects`에 `.free`가 없으면 결과는 늘 목록의 비율입니다. 사진을 열 때 첫 비율의 가장 큰 가운데 자르기로 시작하고(원본 비율이 목록에 있으면 그대로), 자르기 도구를 열지 않고 저장해도 같습니다. 회전 도구로 90° 돌려도 비율을 유지합니다.
+- 원본(또는 첫 비율의 가장 큰 자르기)이 최소 크기를 채우지 못하면 편집기는 오류 화면을 보이고 `sourceTooSmall`(`.chooseAnotherSource`)로 끝납니다. 사진 추가로 넣은 사진이면 그 사진만 넣지 않고 알립니다.
+- `imageExport`의 `maxWidth`·`maxHeight`·`maxOutputPixels`가 최소 크기보다 작으면 `invalidConfiguration`입니다.
+
+```swift
+// 1:1 프로필 사진, 자르기부터, 최소 400×400 px
+ImageEditorConfig(
+    enabledTools: [.crop, .rotate, .adjust, .filter],
+    initialTool: .crop,
+    crop: CropConfig(aspects: [.fixed(1, 1)], circleGuide: true, minWidthPx: 400, minHeightPx: 400)
+)
+```
+
+### 도구 한도
+
+`ImageEditorConfig.toolOptions: ToolOptions`. `nil`이면 SDK 기본 동작입니다.
+
+| `ToolOptions` | 기본값 | 내용 |
+| --- | --- | --- |
+| `maxTextLength` | 없음 | 텍스트 하나의 최대 글자 수, 1~2000. 넘게 입력하면 잘림 |
+| `maxOverlayCount` | 없음 | 사진 한 장의 텍스트·스티커·도형 수 합, 1~200. 다 차면 추가·복제하지 않고 알림. 그리기 획·가리기는 세지 않음 |
+| `colorSwatches` | 없음 | 텍스트·그리기 색 견본(0xAARRGGBB, 알파 무시), 1~24개, 중복 불가. 새 텍스트와 펜은 첫 색으로 시작 |
 
 ### 사진 저장
 
@@ -279,7 +315,7 @@ FrameKitRequest(
 | --- | --- | --- |
 | `format` | `.jpeg` | `.jpeg`, `.png`, `.heic`, `.pdf` |
 | `quality` | 92 | 0~100. PNG는 무시 |
-| `maxWidth`·`maxHeight` | 없음 | 결과 크기 상한(px). 원본보다 키우지 않음 |
+| `maxWidth`·`maxHeight` | 없음 | 결과 크기 상한(px). 원본보다 키우지 않음. 틀이 있으면 바탕 크기에 적용 |
 | `maxOutputPixels` | 16 000 000 | 결과 픽셀 수 상한 |
 | `metadataPolicy` | `.safe` | `.safe`는 촬영 시각·카메라 설정만, `.none`은 아무것도, `.all`은 위치 정보까지 옮김. 방향은 항상 '정상'으로 저장 |
 | `jpegBackgroundARGB` | 검정 | JPEG에서 투명 영역(배경 제거 등)을 채울 색 |
@@ -375,6 +411,7 @@ FrameKitRequest(
 | `decodeFailed` | 손상되었거나 빈 파일. 같은 파일로 다시 해도 안 되므로 `recoverable == false` | 다른 파일 선택 |
 | `unsupportedOperation` | 사진·영상을 섞고 `.reject`, 소리를 다른 종류와 섞음 | 입력 수정 |
 | `cameraUnavailable` | 카메라가 없음 | 사진 선택으로 대체 |
+| `sourceTooSmall` | 사진이 `CropConfig`의 최소 자르기 크기(비율 제약 포함)보다 작음 | 더 큰 사진 선택 |
 
 저장 단계 오류(`insufficientMemory`, `insufficientStorage`, `encodeFailed`, `outputWriteFailed`)는 편집 화면의 다시 시도 창으로 처리됩니다. 저장 공간이 모자라면 `insufficientStorage`, 앱이 오래 뒤로 가 있거나 미디어 서비스가 끊겨 멈추면 `outputWriteFailed`(다시 시도)입니다. `resultUnavailable`은 Android와 코드를 맞추려고 둔 값이며 iOS에서는 나오지 않습니다. 여러 장을 저장하다 한 장이라도 실패하면 그 호출에서 만든 파일을 모두 지우므로 일부만 남지 않습니다.
 
