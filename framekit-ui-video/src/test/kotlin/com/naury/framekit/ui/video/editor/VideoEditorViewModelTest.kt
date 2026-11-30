@@ -53,7 +53,6 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import android.graphics.Bitmap
 import org.robolectric.annotation.GraphicsMode
-import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.core.geometry.CropAspectRatio
 import com.naury.framekit.core.geometry.CropHandle
 import com.naury.framekit.core.geometry.GeometryFrame
