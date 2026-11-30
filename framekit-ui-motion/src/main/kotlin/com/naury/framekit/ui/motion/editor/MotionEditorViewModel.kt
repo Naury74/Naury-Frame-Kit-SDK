@@ -626,13 +626,16 @@ internal class MotionEditorViewModel(
         seekTo(index * ready.displayed.slideDurationMs + slideEntryMs(ready.displayed, index))
     }
 
-    fun moveSlide(delta: Int) {
+    /** [id] 사진을 [to] 자리(0부터)로 옮긴다. 실행 취소 한 단계이고, 고른 사진은 그대로 고른 채 둔다. 없는 사진이나 범위 밖 자리면 무시한다. */
+    fun moveSlide(id: String, to: Int) {
         val ready = ready() ?: return
-        val from = ready.selectedSlide
-        val to = from + delta
-        if (to !in ready.displayed.sourceIds.indices) return
-        commit { project -> project.copy(sourceIds = project.sourceIds.toMutableList().apply { add(to, removeAt(from)) }) }
-        updateReady { it.copy(selectedSlide = to) }
+        val ids = ready.displayed.sourceIds
+        val from = ids.indexOf(id)
+        if (from < 0 || from == to || to !in ids.indices) return
+        val selectedId = ids.getOrNull(ready.selectedSlide)
+        val moved = ids.toMutableList().apply { add(to, removeAt(from)) }
+        commit { project -> project.copy(sourceIds = moved) }
+        updateReady { it.copy(selectedSlide = moved.indexOf(selectedId).coerceAtLeast(0)) }
     }
 
     fun removeSlide() {

@@ -101,8 +101,16 @@ class MotionEditorViewModelTest {
         val viewModel = viewModel(EditorInput.Multiple(listOf(photo("a.png", Color.RED), photo("b.png", Color.BLUE), photo("c.png", Color.GREEN))))
         val ids = ready(viewModel).displayed.sourceIds
         viewModel.selectSlide(0)
-        viewModel.moveSlide(1)
+        viewModel.moveSlide(ids[0], 1)
         assertThat(ready(viewModel).displayed.sourceIds).containsExactly(ids[1], ids[0], ids[2]).inOrder()
+        assertThat(ready(viewModel).selectedSlide).isEqualTo(1)
+        // 고르지 않은 사진을 옮겨도 고른 사진은 그대로다.
+        viewModel.moveSlide(ids[2], 0)
+        assertThat(ready(viewModel).displayed.sourceIds).containsExactly(ids[2], ids[1], ids[0]).inOrder()
+        assertThat(ready(viewModel).selectedSlide).isEqualTo(2)
+        viewModel.undo()
+        assertThat(ready(viewModel).displayed.sourceIds).containsExactly(ids[1], ids[0], ids[2]).inOrder()
+        viewModel.selectSlide(1)
         viewModel.removeSlide()
         assertThat(ready(viewModel).displayed.sourceIds).containsExactly(ids[1], ids[2]).inOrder()
     }

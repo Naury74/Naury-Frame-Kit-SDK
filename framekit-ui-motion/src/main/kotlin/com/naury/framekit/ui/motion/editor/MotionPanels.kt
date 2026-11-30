@@ -24,7 +24,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,21 +31,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.annotation.StringRes
 import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.IntOffset
+import com.naury.kinetica.ui.reorderable
 import com.naury.kinetica.ui.KSwitch
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KIconButton
@@ -368,7 +371,10 @@ internal fun StickerSelection(selected: MotionOverlay?, viewModel: MotionEditorV
     )
 }
 
-/** 슬라이드쇼의 사진 목록. 눌러서 그 사진으로 옮기고, 추가·순서 바꾸기·빼기를 한다. */
+/**
+ * 슬라이드쇼의 사진 목록. 눌러서 그 사진으로 옮기고, 길게 눌러 끌어 순서를 바꾸고, 추가·빼기를 한다.
+ * TalkBack은 사진마다 앞뒤로 옮기는 동작을, 키보드는 Alt+방향키를 쓴다.
+ */
 @Composable
 internal fun SlideStrip(state: MotionEditorUiState.Ready, viewModel: MotionEditorViewModel) {
     val colors = FrameKitTheme.colors
@@ -387,19 +393,38 @@ internal fun SlideStrip(state: MotionEditorUiState.Ready, viewModel: MotionEdito
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.weight(1f),
             )
-            SlideAction(Icons.AutoMirrored.Filled.ArrowBack, R.string.framekit_motion_slide_earlier, enabled && state.selectedSlide > 0) { viewModel.moveSlide(-1) }
-            SlideAction(Icons.AutoMirrored.Filled.ArrowForward, R.string.framekit_motion_slide_later, enabled && state.selectedSlide < ids.lastIndex) { viewModel.moveSlide(1) }
-            SlideAction(Icons.Filled.Delete, R.string.framekit_motion_slide_remove, enabled && ids.size > 1, viewModel::removeSlide)
+            KIconButton(
+                Icons.Filled.Delete,
+                stringResource(R.string.framekit_motion_slide_remove),
+                viewModel::removeSlide,
+                variant = KVariant.Text,
+                tone = KTone.Neutral,
+                size = 48.dp,
+                enabled = enabled && ids.size > 1,
+            )
         }
-        val scroll = rememberScrollState()
-        Row(
-            Modifier.fillMaxWidth().horizontalFadingEdges(scroll).horizontalScroll(scroll).padding(horizontal = 12.dp, vertical = 4.dp),
+        val listState = rememberLazyListState()
+        val (reorder, order) = rememberSlideReorder(ids, listState, viewModel::moveSlide)
+        val selectedId = ids.getOrNull(state.selectedSlide)
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().horizontalFadingEdges(listState),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ids.forEachIndexed { index, id ->
-                SlideThumb(thumbnails[id], index, selected = index == state.selectedSlide) { viewModel.selectSlide(index) }
+            itemsIndexed(order, key = { _, id -> id }) { index, id ->
+                val held = reorder.isDragging(id)
+                SlideThumb(
+                    thumbnails[id],
+                    index,
+                    selected = id == selectedId,
+                    // 끄는 사진은 손가락을 따라가고 나머지만 비켜난다.
+                    modifier = Modifier
+                        .animateItem(placementSpec = if (held) null else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold))
+                        .then(if (enabled) Modifier.reorderable(reorder, id, RoundedCornerShape(10.dp)) else Modifier),
+                ) { viewModel.selectSlide(ids.indexOf(id)) }
             }
-            if (ids.size < viewModel.config.maxImageCount) {
+            if (ids.size < viewModel.config.maxImageCount) item(key = ADD_SLIDE_KEY) {
                 Box(
                     Modifier.size(THUMB_DP.dp).clip(RoundedCornerShape(10.dp)).background(colors.raised)
                         .clickable(enabled = enabled, role = Role.Button) { picker.launch(MediaPickerRequest(MediaKind.IMAGE, maxItems = maxOf(1, viewModel.config.maxImageCount - ids.size), style = ui.picker, ui = ui)) },
@@ -411,15 +436,10 @@ internal fun SlideStrip(state: MotionEditorUiState.Ready, viewModel: MotionEdito
 }
 
 @Composable
-private fun SlideAction(icon: ImageVector, @StringRes label: Int, enabled: Boolean, onClick: () -> Unit) {
-    KIconButton(icon, stringResource(label), onClick, variant = KVariant.Text, tone = KTone.Neutral, size = 48.dp, enabled = enabled)
-}
-
-@Composable
-private fun SlideThumb(bitmap: Bitmap?, index: Int, selected: Boolean, onClick: () -> Unit) {
+private fun SlideThumb(bitmap: Bitmap?, index: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = FrameKitTheme.colors
     Box(
-        Modifier
+        modifier
             .size(THUMB_DP.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.raised)
@@ -621,4 +641,5 @@ private val SPEEDS = listOf(0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
 private const val MIN_TRANSITION_MS = 200L
 private const val MIN_TRIM_MS = 100L
 private const val THUMB_DP = 56
+private const val ADD_SLIDE_KEY = "add"
 private const val MAX_FADE_S = 5f
