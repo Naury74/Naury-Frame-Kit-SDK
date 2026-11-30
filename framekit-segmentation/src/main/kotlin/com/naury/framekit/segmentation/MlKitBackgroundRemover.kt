@@ -30,9 +30,10 @@ import java.util.UUID
  * [modelState]를 부르면 [OnDeviceModelState.Downloading]으로 알려 진행 상황을 다시 따라갈 수 있다.
  * Play 서비스가 없는 기기에서는 이 모듈을 사용할 수 없다.
  *
- * 모델은 앱과 다른 프로세스(`:framekit_segmentation`)에서 돈다. 모델의 네이티브 코드가 기기 CPU에서 프로세스를 강제
- * 종료시키면(일부 에뮬레이터·기기의 SIGILL) 앱은 그대로 두고 `UNSUPPORTED_OPERATION`으로 실패하며, 그 뒤로는
- * [isAvailable]이 `false`가 되어 에디터가 배경 제거 도구를 숨긴다. 앱이나 OS가 업데이트되면 다시 시도한다.
+ * 모델은 앱과 다른 프로세스(`:framekit_segmentation`)에서 돈다. 배경을 지우는 동안 그 프로세스가 죽으면 앱은 그대로 두고
+ * `UNKNOWN`으로 실패해 다시 시도할 수 있다. 연달아 두 번 죽으면(일부 에뮬레이터·기기의 SIGILL 등) `UNSUPPORTED_OPERATION`으로
+ * 실패하며, 그 뒤로는 [isAvailable]이 `false`가 되어 에디터가 배경 제거 도구를 숨긴다. 앱이나 OS가 업데이트되면 다시 시도한다.
+ * 모델 확인·내려받기 중에 프로세스가 끝나면 [OnDeviceModelState.DownloadFailed]이며 막지 않는다.
  * 분리 프로세스도 호스트 `Application.onCreate`를 거치므로, 호스트는 그곳에서 무거운 초기화를 기본 프로세스로 한정하는 것이 좋다.
  */
 public class MlKitBackgroundRemover(context: Context) : BackgroundRemover {
@@ -57,7 +58,7 @@ public class MlKitBackgroundRemover(context: Context) : BackgroundRemover {
                 SegmentationContract.RESULT_NO_PLAY_SERVICES -> OnDeviceModelState.Unavailable(OnDeviceModelState.Unsupported.NO_PLAY_SERVICES)
                 else -> OnDeviceModelState.DownloadFailed(OnDeviceModelState.Failure.OTHER)
             }
-            IsolatedResult.Crashed -> crashed()
+            // 확인 중에 끊긴 것은 메모리 부족 등일 수 있어 막지 않고 다시 시도하게 한다.
             else -> OnDeviceModelState.DownloadFailed(OnDeviceModelState.Failure.OTHER)
         }
     }
@@ -89,7 +90,7 @@ public class MlKitBackgroundRemover(context: Context) : BackgroundRemover {
                 SegmentationContract.RESULT_NO_PLAY_SERVICES -> OnDeviceModelState.Unavailable(OnDeviceModelState.Unsupported.NO_PLAY_SERVICES)
                 else -> OnDeviceModelState.DownloadFailed(if (hasNetwork()) OnDeviceModelState.Failure.OTHER else OnDeviceModelState.Failure.NO_NETWORK)
             }
-            IsolatedResult.Crashed -> crashed()
+            // 받는 동안 프로세스가 끝나도(백그라운드에서 메모리 회수 등) 막지 않고 다시 받을 수 있게 한다.
             else -> OnDeviceModelState.DownloadFailed(OnDeviceModelState.Failure.OTHER)
         }
         downloadRequested = false
@@ -115,16 +116,19 @@ public class MlKitBackgroundRemover(context: Context) : BackgroundRemover {
                 putInt(SegmentationContract.KEY_WIDTH, width)
                 putInt(SegmentationContract.KEY_HEIGHT, height)
             }
-            when (val result = client.call(request)) {
+            val result = client.call(request)
+            if (result is IsolatedResult.Success) guard.recordSuccess()
+            when (result) {
                 is IsolatedResult.Success -> when (result.code) {
                     SegmentationContract.RESULT_OK -> Unit
                     SegmentationContract.RESULT_NEEDS_DOWNLOAD, SegmentationContract.RESULT_NO_PLAY_SERVICES ->
                         throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "Segmentation model is not available yet")
                     else -> throw FrameKitException(EditorErrorCode.UNKNOWN, "Subject segmentation failed")
                 }
-                IsolatedResult.Crashed -> {
-                    guard.block()
-                    throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "Segmentation process stopped; disabled on this device")
+                IsolatedResult.Crashed -> if (guard.recordCrash()) {
+                    throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "Segmentation process stopped again; disabled on this device")
+                } else {
+                    throw FrameKitException(EditorErrorCode.UNKNOWN, "Segmentation process stopped")
                 }
                 else -> throw FrameKitException(EditorErrorCode.UNKNOWN, "Subject segmentation failed")
             }
@@ -136,12 +140,6 @@ public class MlKitBackgroundRemover(context: Context) : BackgroundRemover {
                 output.delete()
             }
         }
-    }
-
-    private fun crashed(): OnDeviceModelState {
-        guard.block()
-        downloadRequested = false
-        return OnDeviceModelState.Unavailable(OnDeviceModelState.Unsupported.DEVICE)
     }
 
     private var downloadRequested: Boolean

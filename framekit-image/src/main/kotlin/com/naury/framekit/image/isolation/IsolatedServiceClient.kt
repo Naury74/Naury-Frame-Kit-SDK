@@ -24,7 +24,10 @@ public sealed interface IsolatedResult {
     /** 서비스의 [IsolatedWorkerService.handle]이 예외를 던졌다. 다시 시도할 수 있다. */
     public data object Failed : IsolatedResult
 
-    /** 결과를 보내기 전에 서비스 프로세스가 죽었다. 같은 기기에서 다시 시도해도 대개 또 죽는다. */
+    /**
+     * 결과를 보내기 전에 서비스 프로세스가 죽었다. 네이티브 코드가 죽였을 수도, 메모리가 부족해 시스템이 끝냈을 수도 있다.
+     * 기능을 막을지는 [ProcessCrashGuard.recordCrash]로 정한다.
+     */
     public data object Crashed : IsolatedResult
 
     /** 서비스에 연결하지 못했다(manifest 누락 등). */

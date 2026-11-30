@@ -25,9 +25,9 @@ import java.util.UUID
  * (integration 문서 참고). 사진을 서버로 보내지 않는다.
  * Play 서비스가 없는 기기에서는 이 모듈을 사용할 수 없다.
  *
- * 인식은 앱과 다른 프로세스(`:framekit_ocr`)에서 돈다. 모델이 이 기기에서 프로세스를 강제 종료시키면 앱은 그대로 두고
- * `UNSUPPORTED_OPERATION`으로 실패하며, 그 뒤로는 [isAvailable]이 `false`가 되어 인식을 건너뛴다(PDF는 이미지만 담고
- * `TEXT_RECOGNITION_SKIPPED` 경고). 앱이나 OS가 업데이트되면 다시 시도한다.
+ * 인식은 앱과 다른 프로세스(`:framekit_ocr`)에서 돈다. 인식하는 동안 그 프로세스가 죽으면 앱은 그대로 두고 `UNKNOWN`으로
+ * 실패한다. 연달아 두 번 죽으면 `UNSUPPORTED_OPERATION`으로 실패하며, 그 뒤로는 [isAvailable]이 `false`가 되어 인식을
+ * 건너뛴다(PDF는 이미지만 담고 `TEXT_RECOGNITION_SKIPPED` 경고). 앱이나 OS가 업데이트되면 다시 시도한다.
  */
 public class MlKitTextRecognizer(context: Context) : TextRecognizer {
 
@@ -52,10 +52,11 @@ public class MlKitTextRecognizer(context: Context) : TextRecognizer {
                 putInt(TextRecognitionContract.KEY_HEIGHT, image.height)
             }
             val data = when (val result = client.call(request)) {
-                is IsolatedResult.Success -> result.data
-                IsolatedResult.Crashed -> {
-                    guard.block()
-                    throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "Text recognition process stopped; disabled on this device")
+                is IsolatedResult.Success -> result.data.also { guard.recordSuccess() }
+                IsolatedResult.Crashed -> if (guard.recordCrash()) {
+                    throw FrameKitException(EditorErrorCode.UNSUPPORTED_OPERATION, "Text recognition process stopped again; disabled on this device")
+                } else {
+                    throw FrameKitException(EditorErrorCode.UNKNOWN, "Text recognition process stopped")
                 }
                 else -> throw FrameKitException(EditorErrorCode.UNKNOWN, "Text recognition failed")
             }
