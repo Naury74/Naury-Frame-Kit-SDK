@@ -56,6 +56,9 @@ public enum class EditorErrorCode(
 
     /** 촬영 입력인데 기기에 카메라 앱이 없거나 카메라를 쓸 수 없다. */
     CAMERA_UNAVAILABLE(true, SuggestedAction.CHOOSE_ANOTHER_SOURCE),
+
+    /** 원본이 호스트가 정한 최소 자르기 크기(가로·세로 px, 비율 제약 포함)보다 작다. */
+    SOURCE_TOO_SMALL(true, SuggestedAction.CHOOSE_ANOTHER_SOURCE),
 }
 
 /** 사용자가 다음에 할 수 있는 조치. */

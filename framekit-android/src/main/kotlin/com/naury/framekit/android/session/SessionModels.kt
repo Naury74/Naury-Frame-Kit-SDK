@@ -3,6 +3,8 @@ package com.naury.framekit.android.session
 import com.naury.framekit.core.overlay.WatermarkPosition
 import com.naury.framekit.core.overlay.WatermarkPattern
 import com.naury.framekit.core.overlay.Watermark
+import com.naury.framekit.core.canvas.CanvasBackground
+import com.naury.framekit.core.canvas.PhotoCanvas
 import com.naury.framekit.core.effect.Adjustments
 import com.naury.framekit.core.effect.FilterCatalog
 import com.naury.framekit.core.effect.FilterSelection
@@ -90,7 +92,34 @@ public data class ImageProjectSnapshot(
     val privacyMasks: List<PrivacyMaskSnapshot> = emptyList(),
     val cutoutMaskAssetId: String? = null,
     val watermark: WatermarkSnapshot? = null,
+    val canvas: PhotoCanvasSnapshot? = null,
 ) {
+    @Deprecated("이전 판과의 바이너리 호환용", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        projectId: String,
+        revision: Long,
+        quarterTurns: Int,
+        straightenDegrees: Double,
+        flipX: Boolean,
+        flipY: Boolean,
+        cropLeft: Double,
+        cropTop: Double,
+        cropRight: Double,
+        cropBottom: Double,
+        adjustments: AdjustmentsSnapshot = AdjustmentsSnapshot(),
+        filterPresetId: String = FilterCatalog.ORIGINAL_ID,
+        filterIntensity: Double = 0.0,
+        grainSeed: Long = 0L,
+        overlays: List<OverlaySnapshot> = emptyList(),
+        drawing: List<StrokeSnapshot> = emptyList(),
+        privacyMasks: List<PrivacyMaskSnapshot> = emptyList(),
+        cutoutMaskAssetId: String? = null,
+        watermark: WatermarkSnapshot? = null,
+    ) : this(
+        projectId, revision, quarterTurns, straightenDegrees, flipX, flipY, cropLeft, cropTop, cropRight, cropBottom,
+        adjustments, filterPresetId, filterIntensity, grainSeed, overlays, drawing, privacyMasks, cutoutMaskAssetId, watermark, null,
+    )
+
     public fun toProject(source: SourceId): ImageProject = ImageProject(
         id = ProjectId(projectId),
         source = source,
@@ -110,6 +139,7 @@ public data class ImageProjectSnapshot(
         cutout = cutoutMaskAssetId?.let(::SubjectCutout),
         watermark = watermark?.toModel(),
         revision = revision,
+        canvas = canvas?.toModel(),
     )
 
     public companion object {
@@ -134,8 +164,36 @@ public data class ImageProjectSnapshot(
                 privacyMasks = project.privacyMasks.map(PrivacyMaskSnapshot::of),
                 cutoutMaskAssetId = project.cutout?.maskAssetId,
                 watermark = project.watermark?.let(WatermarkSnapshot::of),
+                canvas = project.canvas?.let(PhotoCanvasSnapshot::of),
             )
         }
+    }
+}
+
+/** [PhotoCanvas]의 저장 형태. [blurStrength]가 있으면 흐린 바탕, 없으면 [color] 바탕이다. */
+@Serializable
+public data class PhotoCanvasSnapshot(
+    val aspectWidth: Int? = null,
+    val aspectHeight: Int? = null,
+    val color: Int = PhotoCanvas.DEFAULT_BACKGROUND_ARGB,
+    val blurStrength: Double? = null,
+    val margin: Double = 0.0,
+) {
+    public fun toModel(): PhotoCanvas = PhotoCanvas(
+        aspectWidth = aspectWidth,
+        aspectHeight = aspectHeight,
+        background = blurStrength?.let(CanvasBackground::Blur) ?: CanvasBackground.Solid(color),
+        margin = margin,
+    )
+
+    public companion object {
+        public fun of(canvas: PhotoCanvas): PhotoCanvasSnapshot = PhotoCanvasSnapshot(
+            aspectWidth = canvas.aspectWidth,
+            aspectHeight = canvas.aspectHeight,
+            color = (canvas.background as? CanvasBackground.Solid)?.argb ?: PhotoCanvas.DEFAULT_BACKGROUND_ARGB,
+            blurStrength = (canvas.background as? CanvasBackground.Blur)?.strength,
+            margin = canvas.margin,
+        )
     }
 }
 
