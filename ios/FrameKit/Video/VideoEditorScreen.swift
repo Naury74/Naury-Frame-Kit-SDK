@@ -375,7 +375,13 @@ struct VideoEditorScreen: View {
         case .canvas: CanvasPanel(model: model)
         case .speed: SpeedPanel(model: model)
         case .audio: VideoAudioPanel(model: model)
-        case .text: TextPanel(model: model)
+        case .text:
+            VStack(spacing: 8) {
+                TextPanel(model: model)
+                if model.editingText != nil {
+                    TextAnimationPanel(animation: model.selectedTextAnimation) { model.setTextAnimation($0) }
+                }
+            }
         case .sticker:
             VStack(spacing: 8) {
                 TimedRangeRow(model: model, help: strings("sticker_help"))

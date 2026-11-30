@@ -703,10 +703,30 @@ final class MotionEditorModel: ObservableObject {
 
     var selectedAnimation: OverlayAnimation? { displayed.overlays.first { $0.overlay.id == selectedOverlayId }?.animation }
 
+    /// 글자의 이전 등장 움직임은 먼저 등장 효과로 옮겨 남긴다.
     func setSelectedAnimation(_ animation: OverlayAnimation) {
         guard let id = selectedOverlayId else { return }
         change { project in
-            if let i = project.overlays.firstIndex(where: { $0.overlay.id == id }) { project.overlays[i].animation = animation }
+            if let i = project.overlays.firstIndex(where: { $0.overlay.id == id }) {
+                project.overlays[i] = project.overlays[i].migrated
+                project.overlays[i].animation = animation
+            }
+        }
+    }
+
+    /// 고른 글자의 등장·퇴장 효과. 이전 등장 움직임도 등장 효과로 보인다.
+    var selectedTextAnimation: TextAnimationState {
+        displayed.overlays.first { $0.overlay.id == selectedOverlayId }?.migrated.textAnimation ?? TextAnimationState()
+    }
+
+    /// 고른 글자의 등장·퇴장 효과를 바꾼다. 글자 도구를 적용할 때 다른 변경과 함께 한 단계가 된다.
+    func setTextAnimation(_ animation: TextAnimationState) {
+        guard let id = selectedOverlayId else { return }
+        change(commit: false) { project in
+            if let i = project.overlays.firstIndex(where: { $0.overlay.id == id }) {
+                project.overlays[i] = project.overlays[i].migrated
+                project.overlays[i].textAnimation = animation.isNone ? nil : animation
+            }
         }
     }
 

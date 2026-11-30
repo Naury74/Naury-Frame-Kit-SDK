@@ -70,17 +70,20 @@ enum OverlayRenderer {
     }
 
     /// 그리기 레이어, 요소를 차례로 그린다.
-    static func draw(in context: CGContext, canvas: CGSize, overlays: [Overlay], drawing: [DrawingStroke]) {
+    /// - Parameter revealed: 글자 id별로 앞에서부터 보일 길이(UTF-16 단위). 상자와 줄바꿈은 전체 글자 기준 그대로다. 없는 id는 모두 그린다.
+    static func draw(in context: CGContext, canvas: CGSize, overlays: [Overlay], drawing: [DrawingStroke], revealed: [String: Int] = [:]) {
         context.saveGState()
         context.clip(to: CGRect(origin: .zero, size: canvas))
         UIGraphicsPushContext(context)
         if !drawing.isEmpty { drawStrokes(context, canvas: canvas, strokes: drawing) }
-        for overlay in overlays { drawOverlay(context, canvas: canvas, overlay: overlay) }
+        for overlay in overlays { drawOverlay(context, canvas: canvas, overlay: overlay, revealed: revealed[overlay.id]) }
         UIGraphicsPopContext()
         context.restoreGState()
     }
 
-    private static func drawOverlay(_ context: CGContext, canvas: CGSize, overlay: Overlay) {
+    private static func drawOverlay(_ context: CGContext, canvas: CGSize, overlay: Overlay, revealed: Int?) {
+        // 글자가 하나도 보이지 않으면 배경 상자도 그리지 않는다.
+        if let revealed, revealed <= 0, overlay.isText { return }
         let box = layout(overlay, canvas: canvas)
         let t = overlay.transform
         context.saveGState()
@@ -90,7 +93,7 @@ enum OverlayRenderer {
         context.rotate(by: t.rotationDegrees * .pi / 180)
         context.translateBy(x: -box.width / 2, y: -box.height / 2)
         switch overlay.content {
-        case .text(let text, let style): drawText(context, text: text, style: style, scale: t.scale, canvas: canvas, box: box)
+        case .text(let text, let style): drawText(context, text: text, style: style, scale: t.scale, canvas: canvas, box: box, revealed: revealed)
         case .sticker(let assetId, _): drawSticker(context, assetId: assetId, box: box)
         case .shape(let kind, _, _, let style): drawShape(context, kind: kind, style: style, canvas: canvas, box: box)
         }
@@ -151,7 +154,7 @@ enum OverlayRenderer {
         return max(stroke + shadow, background)
     }
 
-    private static func drawText(_ context: CGContext, text: String, style: TextStyle, scale: Double, canvas: CGSize, box: CGSize) {
+    private static func drawText(_ context: CGContext, text: String, style: TextStyle, scale: Double, canvas: CGSize, box: CGSize, revealed: Int?) {
         let unit = canvas.height * scale
         if let background = style.background {
             let corner = background.cornerRatio * unit
@@ -163,23 +166,29 @@ enum OverlayRenderer {
         let margin = textMargin(style, scale: scale, canvas: canvas)
         let rect = CGRect(x: margin, y: margin, width: measured.size.width, height: measured.size.height)
         let fontSize = max(1, style.fontSizeRatio * canvas.height * scale)
+        let length = measured.string.length
+        // 아직 보이지 않는 뒤쪽 글자. 색만 투명하게 바꿔 줄바꿈과 글자 위치는 전체 글자와 같게 둔다.
+        let visible = min(max(revealed ?? length, 0), length)
+        let hidden = NSRange(location: visible, length: length - visible)
         if let stroke = style.stroke {
             let outlined = NSMutableAttributedString(attributedString: measured.string)
             let range = NSRange(location: 0, length: outlined.length)
             // 글자 크기 대비 백분율. 양수면 테두리만 그린다.
             outlined.addAttributes([.strokeColor: UIColor(cgColor: CGColor.argb(stroke.color)),
                                     .strokeWidth: stroke.widthRatio * unit / fontSize * 100], range: range)
+            if hidden.length > 0 { outlined.addAttribute(.strokeColor, value: UIColor.clear, range: hidden) }
             context.setLineJoin(.round)
             outlined.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         }
         let filled = NSMutableAttributedString(attributedString: measured.string)
-        if let shadow = style.shadow {
+        if let shadow = style.shadow, visible > 0 {
             let s = NSShadow()
             s.shadowColor = UIColor(cgColor: CGColor.argb(shadow.color))
             s.shadowOffset = CGSize(width: shadow.offsetXRatio * unit, height: shadow.offsetYRatio * unit)
             s.shadowBlurRadius = max(0.01, shadow.blurRatio * unit)
-            filled.addAttribute(.shadow, value: s, range: NSRange(location: 0, length: filled.length))
+            filled.addAttribute(.shadow, value: s, range: NSRange(location: 0, length: visible))
         }
+        if hidden.length > 0 { filled.addAttribute(.foregroundColor, value: UIColor.clear, range: hidden) }
         filled.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
     }
 

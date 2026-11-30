@@ -41,8 +41,12 @@ enum MotionRenderer {
         layer.draw(image, in: CGRect(origin: .zero, size: size))
         layer.translateBy(x: 0, y: size.height)
         layer.scaleBy(x: 1, y: -1)
-        let overlays = project.overlays.map { animateOverlays ? animate($0, timeMs: timeMs) : $0.overlay }
-        OverlayRenderer.draw(in: layer, canvas: size, overlays: overlays, drawing: [])
+        let durationMs = MotionTimeline.durationMs(project, media)
+        let drawn: [(overlay: Overlay, revealed: Int?)] = project.overlays.map {
+            animateOverlays ? animate($0, timeMs: timeMs, durationMs: durationMs) : (overlay: $0.overlay, revealed: nil)
+        }
+        let revealed = Dictionary(drawn.compactMap { item in item.revealed.map { (item.overlay.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        OverlayRenderer.draw(in: layer, canvas: size, overlays: drawn.map(\.overlay), drawing: [], revealed: revealed)
         return layer.makeImage() ?? image
     }
 
@@ -104,6 +108,13 @@ enum MotionRenderer {
         context.scaleBy(x: 1, y: -1)
         context.draw(image, in: rect)
         context.restoreGState()
+    }
+
+    /// [timeMs](결과 시각)의 움직임과 등장·퇴장 효과를 반영한 텍스트·스티커와 보일 글자 수. 퇴장은 [durationMs](한 번 재생 길이)에 끝난다.
+    static func animate(_ item: MotionOverlay, timeMs: Int64, durationMs: Int64) -> (overlay: Overlay, revealed: Int?) {
+        let moved = animate(item, timeMs: timeMs)
+        let range = MotionOverlay.effectRange(durationMs: durationMs)
+        return TextAnimationMath.apply(moved, item.textAnimation, start: range.start, end: range.end, at: timeMs * 1000)
     }
 
     /// [timeMs](결과 시각)의 움직임을 반영한 텍스트·스티커.

@@ -38,6 +38,30 @@ enum OverlayAnimation: String, Hashable, Sendable, Codable, CaseIterable {
 struct MotionOverlay: Hashable, Sendable, Codable {
     var overlay: Overlay
     var animation = OverlayAnimation.none
+    /// 결과 한 번 재생의 처음·끝에 주는 등장·퇴장 효과. 효과가 없으면 `nil`로 두어 이전 판 세션과 같게 비교된다.
+    var textAnimation: TextAnimationState?
+
+    /// 글자 패널의 움직임 줄에 보일 항목. 등장 효과는 등장·퇴장 줄에서 고른다.
+    static let textMovements = OverlayAnimation.allCases.filter { !$0.isEntrance }
+
+    /// 글자의 이전 등장 움직임을 같은 곡선·시간의 등장 효과로 옮긴다. 결과가 효과 시간보다 길면 그려지는 모습은 같다.
+    var migrated: MotionOverlay {
+        guard overlay.isText, animation.isEntrance, (textAnimation?.enter ?? TextEffect.none) == TextEffect.none else { return self }
+        var item = self
+        var state = textAnimation ?? TextAnimationState()
+        // MotionRenderer의 이전 등장 움직임 시간과 같다.
+        switch animation {
+        case .fadeIn: (state.enter, state.enterDuration) = (.fade, 500_000)
+        case .pop: (state.enter, state.enterDuration) = (.pop, 450_000)
+        default: (state.enter, state.enterDuration) = (.slideUp, 500_000)
+        }
+        item.animation = .none
+        item.textAnimation = state
+        return item
+    }
+
+    /// 한 번 재생 길이 [durationMs]일 때 등장·퇴장 효과 구간(µs). 마지막 시각도 보이게 끝을 1ms 넘긴다. Android MotionRenderer와 같다.
+    static func effectRange(durationMs: Int64) -> (start: Int64, end: Int64) { (0, (max(1, durationMs) + 1) * 1000) }
 }
 
 /// 움직이는 이미지 편집 상태. 시간은 밀리초, 소리 조각만 마이크로초다.
@@ -211,6 +235,12 @@ enum MotionTimeline {
     static func staticKey(_ project: MotionProject, _ media: MotionMedia, _ timeMs: Int64) -> Int64? {
         if project.overlays.contains(where: { !$0.animation.isEntrance && $0.animation != .none }) { return nil }
         if project.overlays.contains(where: { $0.animation.isEntrance }) && timeMs < entranceMs { return nil }
+        if project.overlays.contains(where: { $0.textAnimation != nil }) {
+            let range = MotionOverlay.effectRange(durationMs: durationMs(project, media))
+            if project.overlays.contains(where: { TextAnimationMath.isAnimating($0.textAnimation, start: range.start, end: range.end, at: timeMs * 1000) }) {
+                return nil
+            }
+        }
         switch project.kind {
         case .animation:
             return Int64(animationFrame(project, media, timeMs))

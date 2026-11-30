@@ -297,6 +297,10 @@ struct TextPanel<Host: LayerToolHost>: View {
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color.gray.opacity(0.18)))
                     .padding(.horizontal, 16)
                     .onAppear { focused = editing.text.isEmpty }
+                // 프리셋을 먼저 고르고 아래 설정으로 다듬게 한다.
+                TextStylePresetRow(presets: model.catalog.textStylePresets, style: style) { preset in
+                    model.setTextStyle { $0 = TextStylePresetItem.apply(preset, to: $0) }
+                }
                 chips((model.catalog.showDefaultFonts ? fonts : ["sans"]) + FontAssets.ids, selected: style.fontId, title: { id in
                     FontAssets.label(for: id) ?? strings(CatalogLabelKeys.font(id))
                 }) { id in model.setTextStyle { $0.fontId = id } }
@@ -365,6 +369,136 @@ struct TextPanel<Host: LayerToolHost>: View {
     }
 
     private func contrast(_ argb: UInt32) -> UInt32 { EditorTheme.readableOn(argb) == 0xFFFF_FFFF ? 0xFFFF_FFFF : 0xFF00_0000 }
+}
+
+/// 글자 스타일 프리셋 줄. 지금 모양과 같은 프리셋을 고른 것으로 표시한다.
+struct TextStylePresetRow: View {
+    let presets: [TextStylePresetItem]
+    let style: TextStyle
+    let onApply: (TextStyle) -> Void
+    @Environment(\.strings) private var strings
+    @Environment(\.editorTheme) private var theme
+    @Environment(\.haptics) private var haptics
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        if !presets.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(presets, id: \.id) { preset in tile(preset) }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func tile(_ preset: TextStylePresetItem) -> some View {
+        let selected = TextStylePresetItem.matches(preset.style, style)
+        let label = preset.label ?? strings(preset.labelKey)
+        return Button {
+            haptics.selection()
+            onApply(preset.style)
+        } label: {
+            VStack(spacing: 6) {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let image = TextStyleSamples.image(preset.style, side: Self.side, scale: displayScale) {
+                            Image(decorative: image, scale: displayScale)
+                        }
+                    }
+                    .frame(width: Self.side, height: Self.side)
+                    // 흰 글자 프리셋도 보이도록 화면 밝기와 상관없이 어두운 바탕에 보여 준다.
+                    .background(Color(argb: 0xFF48_484A))
+                    .clipShape(RoundedRectangle(cornerRadius: theme.radius / 2))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: theme.radius / 2).strokeBorder(theme.accent, lineWidth: selected ? 2.5 : 0)
+                    }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 16))
+                            .foregroundStyle(theme.onAccent, theme.accent)
+                            .offset(x: 4, y: 4)
+                    }
+                }
+                Text(label).scaledFont(11, weight: .medium).lineLimit(1)
+                    .foregroundStyle(selected ? theme.foreground : theme.foregroundMuted)
+                    .frame(width: Self.side + 4)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    static let side: CGFloat = 60
+}
+
+/// 프리셋 견본 그림. 저장과 같은 렌더러로 그려 꾸밈 비율이 결과와 같다.
+@MainActor
+enum TextStyleSamples {
+    private static var cache: [String: CGImage] = [:]
+
+    static func image(_ style: TextStyle, side: CGFloat, scale: CGFloat) -> CGImage? {
+        let key = "\(style)|\(side)|\(scale)"
+        if let cached = cache[key] { return cached }
+        let px = side * scale
+        // 글자 크기가 견본 크기의 1/3이 되도록 캔버스 높이를 정하고, 가운데 정사각형만 그린다.
+        let canvas = CGSize(width: px, height: px / 3 / max(0.01, style.fontSizeRatio))
+        guard let context = BitmapContext.make(width: Int(px), height: Int(px)) else { return nil }
+        context.translateBy(x: 0, y: px)
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: 0, y: -(canvas.height - px) / 2)
+        let overlay = Overlay(id: "sample", content: .text("Aa", style))
+        OverlayRenderer.draw(in: context, canvas: canvas, overlays: [overlay], drawing: [])
+        guard let image = context.makeImage() else { return nil }
+        if cache.count > 64 { cache.removeAll() }
+        cache[key] = image
+        return image
+    }
+}
+
+/// 시간이 정해진 글자의 등장·퇴장 효과와 시간. 효과를 고르면 그 아래에 시간 슬라이더가 나온다.
+struct TextAnimationPanel: View {
+    let animation: TextAnimationState
+    let onChange: (TextAnimationState) -> Void
+    @Environment(\.strings) private var strings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label("text_animation_enter")
+            chips(TextEffect.allCases.map(\.rawValue), selected: animation.enter.rawValue, title: { strings(TextEffect(rawValue: $0)?.labelKey ?? $0) }) { raw in
+                var next = animation
+                next.enter = TextEffect(rawValue: raw) ?? .none
+                onChange(next)
+            }
+            if animation.enter != .none {
+                duration("text_animation_enter_duration", animation.enterDuration) { var next = animation; next.enterDuration = $0; onChange(next) }
+            }
+            label("text_animation_exit")
+            chips(TextEffect.allCases.map(\.rawValue), selected: animation.exit.rawValue, title: { strings(TextEffect(rawValue: $0)?.labelKey ?? $0) }) { raw in
+                var next = animation
+                next.exit = TextEffect(rawValue: raw) ?? .none
+                onChange(next)
+            }
+            if animation.exit != .none {
+                duration("text_animation_exit_duration", animation.exitDuration) { var next = animation; next.exitDuration = $0; onChange(next) }
+            }
+        }
+    }
+
+    private func label(_ key: String) -> some View {
+        Text(strings(key)).scaledFont(14, weight: .medium).foregroundStyle(.secondary).padding(.horizontal, 16)
+    }
+
+    private func duration(_ key: String, _ us: Int64, onChange: @escaping (Int64) -> Void) -> some View {
+        let min = Double(TextAnimationState.minDuration) / 1_000_000, max = Double(TextAnimationState.maxDuration) / 1_000_000
+        return ValueSlider(label: strings(key), value: Swift.min(Swift.max(Double(us) / 1_000_000, min), max), range: min...max,
+                           format: { String(format: "%.1fs", $0) }) { seconds in
+            // 0.1초 단위로 맞춰 미리 보기와 저장이 같은 값을 쓰게 한다.
+            let us = Int64((seconds * 10).rounded()) * 100_000
+            onChange(Swift.min(Swift.max(us, TextAnimationState.minDuration), TextAnimationState.maxDuration))
+        }
+    }
 }
 
 /// 가로로 스크롤하는 칩 줄.

@@ -229,6 +229,13 @@ struct AudioClipState: Hashable, Sendable, Codable, Identifiable {
 struct TimedOverlay: Hashable, Sendable, Codable {
     var overlay: Overlay
     var range: TimeRangeUs
+    /// 등장·퇴장 효과. 효과가 없으면 `nil`로 두어 이전 판 세션과 같게 비교된다.
+    var animation: TextAnimationState?
+
+    /// [t] 시각 모습(효과 적용)과 보일 글자 수.
+    func visible(at t: Micros) -> (overlay: Overlay, revealed: Int?) {
+        TextAnimationMath.apply(overlay, animation, start: range.start, end: range.end, at: t)
+    }
 }
 
 struct TimedMask: Hashable, Sendable, Codable {
@@ -398,7 +405,7 @@ struct VideoEdit: Hashable, Sendable, Codable {
     mutating func clampTimed() {
         let total = duration
         func clamp(_ r: TimeRangeUs) -> TimeRangeUs { TimeRangeUs(start: min(r.start, total), end: min(r.end, total)) }
-        overlays = overlays.map { TimedOverlay(overlay: $0.overlay, range: clamp($0.range)) }.filter { !$0.range.isEmpty }
+        overlays = overlays.map { var item = $0; item.range = clamp(item.range); return item }.filter { !$0.range.isEmpty }
         masks = masks.map { TimedMask(mask: $0.mask, range: clamp($0.range)) }.filter { !$0.range.isEmpty }
         audio = audio.filter { $0.timelineStart < total }
     }

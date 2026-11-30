@@ -68,13 +68,17 @@ final class VideoFrameExtras: @unchecked Sendable {
     func overlayImage(at t: Micros) -> CIImage? {
         let active = overlays.filter { $0.range.contains(t) }
         guard !active.isEmpty || watermark != nil else { return nil }
+        // 등장·퇴장 효과가 움직이는 동안은 프레임마다 다시 그리고 저장해 두지 않는다.
+        let animating = active.contains { TextAnimationMath.isAnimating($0.animation, start: $0.range.start, end: $0.range.end, at: t) }
         let key = active.map(\.overlay.id).joined(separator: "|")
-        if let cached = lock.withLock({ overlayCache[key] }) { return cached }
+        if !animating, let cached = lock.withLock({ overlayCache[key] }) { return cached }
         let w = Int(size.width), h = Int(size.height)
         guard let context = BitmapContext.make(width: w, height: h) else { return nil }
         context.translateBy(x: 0, y: CGFloat(h))
         context.scaleBy(x: 1, y: -1)
-        OverlayRenderer.draw(in: context, canvas: size, overlays: active.map(\.overlay), drawing: [])
+        let visible = active.map { $0.visible(at: t) }
+        let revealed = Dictionary(visible.compactMap { item in item.revealed.map { (item.overlay.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        OverlayRenderer.draw(in: context, canvas: size, overlays: visible.map(\.overlay), drawing: [], revealed: revealed)
         if let watermark {
             UIGraphicsPushContext(context)
             WatermarkRenderer.draw(watermark, canvas: size, context: context)
@@ -82,6 +86,7 @@ final class VideoFrameExtras: @unchecked Sendable {
         }
         guard let cg = context.makeImage() else { return nil }
         let image = CIImage(cgImage: cg)
+        if animating { return image }
         lock.withLock {
             if overlayCache.count > 16 { overlayCache.removeAll() }
             overlayCache[key] = image

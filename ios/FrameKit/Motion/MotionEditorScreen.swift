@@ -282,7 +282,10 @@ struct MotionEditorScreen: View {
         case .filter: FilterPanel(model: model)
         case .text:
             VStack(spacing: 8) {
-                OverlayAnimationChips(model: model)
+                OverlayAnimationChips(model: model, options: MotionOverlay.textMovements)
+                if model.editingText != nil {
+                    TextAnimationPanel(animation: model.selectedTextAnimation) { model.setTextAnimation($0) }
+                }
                 TextPanel(model: model)
             }
         case .sticker:
@@ -614,15 +617,18 @@ struct MotionCanvasPanel: View {
 /// 고른 텍스트·스티커의 움직임.
 struct OverlayAnimationChips: View {
     @ObservedObject var model: MotionEditorModel
+    var options = OverlayAnimation.allCases
     @Environment(\.strings) private var strings
     @Environment(\.editorTheme) private var theme
 
     var body: some View {
-        if let current = model.selectedAnimation {
+        if let selected = model.selectedAnimation {
+            // 고를 수 없는 이전 등장 움직임은 등장·퇴장 줄에 보이므로 여기서는 없음으로 보인다.
+            let current = options.contains(selected) ? selected : .none
             VStack(alignment: .leading, spacing: 4) {
                 Text(strings("motion_overlay_animation")).scaledFont(14, weight: .medium).foregroundStyle(theme.foregroundMuted)
                     .padding(.horizontal, 16)
-                chips(OverlayAnimation.allCases.map(\.rawValue), selected: current.rawValue, title: { Self.title($0, strings) }) { id in
+                chips(options.map(\.rawValue), selected: current.rawValue, title: { Self.title($0, strings) }) { id in
                     model.setSelectedAnimation(OverlayAnimation(rawValue: id) ?? .none)
                 }
             }

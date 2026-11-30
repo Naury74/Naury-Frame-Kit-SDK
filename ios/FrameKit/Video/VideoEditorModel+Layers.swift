@@ -30,7 +30,11 @@ extension VideoEditorModel: LayerToolHost {
     func refreshOverlayImage(force: Bool = false) {
         let edit = displayed
         let active = edit.overlays.filter { $0.range.contains(position) || $0.overlay.id == selectedOverlayId && activeTool != nil }
-        let key = active.map { "\($0.overlay)" }.joined(separator: "|") + "\(String(describing: edit.watermark))" + "\(renderSize)"
+        // 글자·스티커 도구에서 멈춘 동안은 손으로 옮기기 쉽게 놓인 자리 그대로 그리고, 그 밖에는 저장 결과와 같은 효과를 그린다.
+        let animate = isPlaying || !(activeTool == .text || activeTool == .sticker)
+        let visible: [(overlay: Overlay, revealed: Int?)] = active.map { animate ? $0.visible(at: position) : (overlay: $0.overlay, revealed: nil) }
+        let revealed = Dictionary(visible.compactMap { item in item.revealed.map { (item.overlay.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        let key = visible.map { "\($0.overlay)\($0.revealed ?? -1)" }.joined(separator: "|") + "\(String(describing: edit.watermark))" + "\(renderSize)"
         guard force || key != overlayKey else { return }
         overlayKey = key
         guard !active.isEmpty || edit.watermark?.isValid == true else { if overlayImage != nil { overlayImage = nil }; return }
@@ -38,7 +42,7 @@ extension VideoEditorModel: LayerToolHost {
         guard let context = BitmapContext.make(width: Int(size.width), height: Int(size.height)) else { return }
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
-        OverlayRenderer.draw(in: context, canvas: size, overlays: active.map(\.overlay), drawing: [])
+        OverlayRenderer.draw(in: context, canvas: size, overlays: visible.map(\.overlay), drawing: [], revealed: revealed)
         if let watermark = edit.watermark, watermark.isValid {
             UIGraphicsPushContext(context)
             WatermarkRenderer.draw(watermark, canvas: size, context: context)
@@ -109,6 +113,21 @@ extension VideoEditorModel: LayerToolHost {
                 overlay.content = .text(text, style)
             }
         }
+    }
+
+    /// 고른 글자의 등장·퇴장 효과.
+    var selectedTextAnimation: TextAnimationState {
+        displayed.overlays.first { $0.overlay.id == selectedOverlayId }?.animation ?? TextAnimationState()
+    }
+
+    /// 고른 글자의 등장·퇴장 효과를 바꾼다. 글자 도구를 적용할 때 다른 변경과 함께 한 단계가 된다.
+    func setTextAnimation(_ animation: TextAnimationState) {
+        guard let id = selectedOverlayId else { return }
+        change(commit: false) { edit in
+            guard let index = edit.overlays.firstIndex(where: { $0.overlay.id == id }) else { return }
+            edit.overlays[index].animation = animation.isNone ? nil : animation
+        }
+        refreshOverlayImage(force: true)
     }
 
     func mutateSelected(_ body: (inout Overlay) -> Void) {
