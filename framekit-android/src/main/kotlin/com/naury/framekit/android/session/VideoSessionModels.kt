@@ -12,6 +12,8 @@ import com.naury.framekit.core.video.CanvasFit
 import com.naury.framekit.core.video.ClipTransition
 import com.naury.framekit.core.video.TransitionKind
 import com.naury.framekit.core.video.TimedOverlay
+import com.naury.framekit.core.overlay.TextAnimation
+import com.naury.framekit.core.overlay.TextAnimationEffect
 import com.naury.framekit.core.video.CanvasSpec
 import com.naury.framekit.core.video.ClipEffects
 import com.naury.framekit.core.video.TimeRangeUs
@@ -275,14 +277,54 @@ public data class AudioClipSnapshot(
     }
 }
 
-/** 저장 형식의 [TimedOverlay]. 구간은 출력 시간(µs)이다. */
+/**
+ * 저장 형식의 [TimedOverlay]. 구간은 출력 시간(µs)이다.
+ *
+ * @property animation 등장·퇴장 효과. 효과가 없거나 이전 판 세션이면 `null`이다.
+ */
 @Serializable
-public data class TimedOverlaySnapshot(val overlay: OverlaySnapshot, val startUs: Long, val endUs: Long) {
-    public fun toModel(): TimedOverlay = TimedOverlay(overlay.toModel(), TimeRangeUs(startUs, endUs))
+public data class TimedOverlaySnapshot(
+    val overlay: OverlaySnapshot,
+    val startUs: Long,
+    val endUs: Long,
+    val animation: TextAnimationSnapshot? = null,
+) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("animation을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(overlay: OverlaySnapshot, startUs: Long, endUs: Long) : this(overlay, startUs, endUs, null)
+
+    public fun toModel(): TimedOverlay = TimedOverlay(overlay.toModel(), TimeRangeUs(startUs, endUs), animation?.toModel() ?: TextAnimation.NONE)
 
     public companion object {
-        public fun of(timed: TimedOverlay): TimedOverlaySnapshot =
-            TimedOverlaySnapshot(OverlaySnapshot.of(timed.overlay), timed.range.startUs, timed.range.endExclusiveUs)
+        public fun of(timed: TimedOverlay): TimedOverlaySnapshot = TimedOverlaySnapshot(
+            OverlaySnapshot.of(timed.overlay),
+            timed.range.startUs,
+            timed.range.endExclusiveUs,
+            timed.animation.takeUnless { it.isNone }?.let(TextAnimationSnapshot::of),
+        )
+    }
+}
+
+/** 저장 형식의 [TextAnimation]. 효과는 이름으로 저장해 모르는 효과는 복원 때 없음으로 읽는다. 시간은 µs다. */
+@Serializable
+public data class TextAnimationSnapshot(
+    val enter: String = TextAnimationEffect.NONE.name,
+    val exit: String = TextAnimationEffect.NONE.name,
+    val enterDurationUs: Long = TextAnimation.DEFAULT_DURATION_US,
+    val exitDurationUs: Long = TextAnimation.DEFAULT_DURATION_US,
+) {
+    public fun toModel(): TextAnimation = TextAnimation(
+        enter = effectOf(enter),
+        exit = effectOf(exit),
+        enterDurationUs = enterDurationUs.coerceIn(TextAnimation.MIN_DURATION_US, TextAnimation.MAX_DURATION_US),
+        exitDurationUs = exitDurationUs.coerceIn(TextAnimation.MIN_DURATION_US, TextAnimation.MAX_DURATION_US),
+    )
+
+    public companion object {
+        public fun of(animation: TextAnimation): TextAnimationSnapshot =
+            TextAnimationSnapshot(animation.enter.name, animation.exit.name, animation.enterDurationUs, animation.exitDurationUs)
+
+        private fun effectOf(name: String): TextAnimationEffect = TextAnimationEffect.entries.firstOrNull { it.name == name } ?: TextAnimationEffect.NONE
     }
 }
 
