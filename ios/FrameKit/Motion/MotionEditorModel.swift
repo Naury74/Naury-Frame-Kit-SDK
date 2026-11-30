@@ -477,13 +477,13 @@ final class MotionEditorModel: ObservableObject {
     /// 음악·음성 미리 보기. 소리 조각이 바뀌면 다시 만든다.
     private func rebuildAudio() {
         let clips = displayed.audio
-        let key = "\(clips)|\(duration)|\(audioSources.count)"
+        let key = "\(clips)|\(duration)|\(audioSources.count)|\(displayed.duckMusic)"
         guard key != audioKey else { return }
         audioKey = key
         guard !clips.isEmpty else { audioPlayer.replaceCurrentItem(with: nil); return }
         let composition = AVMutableComposition()
         let mix = AVMutableAudioMix()
-        mix.inputParameters = AudioClipMixer.add(clips, sources: audioSources, duration: durationUs, to: composition)
+        mix.inputParameters = AudioClipMixer.add(clips, sources: audioSources, duration: durationUs, to: composition, duckMusic: displayed.duckMusic)
         let item = AVPlayerItem(asset: composition)
         item.audioMix = mix
         audioPlayer.replaceCurrentItem(with: item)
@@ -748,6 +748,22 @@ final class MotionEditorModel: ObservableObject {
     func changeSelectedAudio(commit: Bool = true, _ body: (inout AudioClipState) -> Void) {
         guard let id = selectedAudioId else { return }
         change(commit: commit) { project in if let i = project.audio.firstIndex(where: { $0.id == id }) { body(&project.audio[i]) } }
+    }
+
+    /// 고른 조각을 목표 크기(AudioLoudness.targetDb)에 맞춘다. 파형을 아직 읽지 못했으면 알리기만 한다.
+    func matchSelectedAudioLoudness() {
+        guard let clip = selectedAudio, let wave = audioWaves[clip.source], !wave.peaks.isEmpty,
+              let match = AudioLoudness.match(clip, levels: wave.levels, duration: durationUs) else {
+            showNotice("motion_loudness_unavailable")
+            return
+        }
+        changeSelectedAudio { $0.volume = match.volume }
+        showNotice("motion_loudness_matched")
+    }
+
+    /// 음성이 나오는 동안 배경 음악을 줄일지.
+    func setDuckMusic(_ enabled: Bool) {
+        change { $0.duckMusic = enabled }
     }
 
     func deleteSelectedAudio() {

@@ -97,7 +97,7 @@ enum VideoCompositionBuilder {
         }
         let duration = cursor
         var params: [AVMutableAudioMixInputParameters] = originalParams.map { [$0] } ?? []
-        params += AudioClipMixer.add(edit.audio, sources: audio, duration: duration, to: composition)
+        params += AudioClipMixer.add(edit.audio, sources: audio, duration: duration, to: composition, duckMusic: edit.duckMusic)
         let videoComposition = AVMutableVideoComposition()
         videoComposition.customVideoCompositorClass = FrameKitCompositor.self
         videoComposition.renderSize = size
@@ -122,11 +122,12 @@ enum VideoCompositionBuilder {
     }
 }
 
-/// 음악·음성 조각을 합성에 넣고 볼륨·페이드를 정한다.
+/// 음악·음성 조각을 합성에 넣고 볼륨·페이드를 정한다. [duckMusic]이면 음성이 나오는 동안 음악을 줄인다(AudioDucking).
 enum AudioClipMixer {
-    static func add(_ clips: [AudioClipState], sources: [AudioSource], duration: Micros, to composition: AVMutableComposition)
-        -> [AVMutableAudioMixInputParameters] {
+    static func add(_ clips: [AudioClipState], sources: [AudioSource], duration: Micros, to composition: AVMutableComposition,
+                    duckMusic: Bool = false) -> [AVMutableAudioMixInputParameters] {
         var params: [AVMutableAudioMixInputParameters] = []
+        let duck = duckMusic ? AudioDucking.duckRanges(clips, duration: duration) : []
         for clip in clips where sources.indices.contains(clip.source) {
             let segments = clip.segments(videoDuration: duration)
             guard !segments.isEmpty, let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
@@ -139,17 +140,42 @@ enum AudioClipMixer {
             let range = clip.outputRange(videoDuration: duration)
             let volume = Float(clip.volume)
             let fadeIn = min(clip.fadeIn, range.duration / 2), fadeOut = min(clip.fadeOut, range.duration / 2)
-            p.setVolume(fadeIn > 0 ? 0 : volume, at: .zero)
-            if fadeIn > 0 {
-                p.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: range.start.cmTime, duration: fadeIn.cmTime))
-            }
-            if fadeOut > 0 {
-                p.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0,
-                                timeRange: CMTimeRange(start: (range.end - fadeOut).cmTime, duration: fadeOut.cmTime))
+            let ducked = clip.role == .music ? duck.filter { $0.start < range.end && $0.end > range.start } : []
+            if ducked.isEmpty {
+                p.setVolume(fadeIn > 0 ? 0 : volume, at: .zero)
+                if fadeIn > 0 {
+                    p.setVolumeRamp(fromStartVolume: 0, toEndVolume: volume, timeRange: CMTimeRange(start: range.start.cmTime, duration: fadeIn.cmTime))
+                }
+                if fadeOut > 0 {
+                    p.setVolumeRamp(fromStartVolume: volume, toEndVolume: 0,
+                                    timeRange: CMTimeRange(start: (range.end - fadeOut).cmTime, duration: fadeOut.cmTime))
+                }
+            } else {
+                rampEnvelope(p, points: envelope(range: range, volume: Double(clip.volume), fadeIn: fadeIn, fadeOut: fadeOut, duck: ducked))
             }
             params.append(p)
         }
         return params
+    }
+
+    /// 페이드와 음악 줄이기를 곱한 볼륨 곡선의 꺾이는 지점(결과 시각, 볼륨). 지점 사이는 직선으로 잇는다.
+    static func envelope(range: TimeRangeUs, volume: Double, fadeIn: Micros, fadeOut: Micros, duck: [TimeRangeUs]) -> [(Micros, Double)] {
+        var times: Set<Micros> = [range.start, range.end, range.start + fadeIn, range.end - fadeOut]
+        for (t, _) in AudioDucking.gainPoints(duck) where t > range.start && t < range.end { times.insert(t) }
+        return times.sorted().map { t in
+            var gain = volume * AudioDucking.gain(at: t, duck)
+            if fadeIn > 0 { gain *= min(1, max(0, Double(t - range.start) / Double(fadeIn))) }
+            if fadeOut > 0 { gain *= min(1, max(0, Double(range.end - t) / Double(fadeOut))) }
+            return (t, gain)
+        }
+    }
+
+    private static func rampEnvelope(_ p: AVMutableAudioMixInputParameters, points: [(Micros, Double)]) {
+        guard let first = points.first else { return }
+        p.setVolume(Float(first.1), at: .zero)
+        for (a, b) in zip(points, points.dropFirst()) where b.0 > a.0 {
+            p.setVolumeRamp(fromStartVolume: Float(a.1), toEndVolume: Float(b.1), timeRange: CMTimeRange(start: a.0.cmTime, duration: (b.0 - a.0).cmTime))
+        }
     }
 }
 

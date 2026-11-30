@@ -148,6 +148,15 @@ struct VideoEdit: Hashable, Sendable, Codable {
     var watermark: WatermarkSpec?
     var canvas = CanvasState()
     var grainSeed: Int64 = Int64.random(in: Int64.min...Int64.max)
+    /// 저장 값. 이전 세션에는 없어 선택 값으로 둔다. [duckMusic]으로 읽고 쓴다.
+    var duckMusicSetting: Bool?
+
+    /// 음성 조각이 나오는 동안 배경 음악을 줄인다(AudioDucking). 미리보기와 저장에 같이 적용한다.
+    var duckMusic: Bool {
+        get { duckMusicSetting ?? false }
+        // 끈 상태는 늘 nil로 두어, 켰다 끈 편집이 처음 상태와 같게 비교되게 한다.
+        set { duckMusicSetting = newValue ? true : nil }
+    }
 
     var duration: Micros { clips.reduce(0) { $0 + $1.outputDuration } }
 
@@ -182,6 +191,6 @@ struct VideoEdit: Hashable, Sendable, Codable {
 
     func sameContent(as other: VideoEdit) -> Bool {
         clips == other.clips && audio == other.audio && overlays == other.overlays && masks == other.masks
-            && watermark == other.watermark && canvas == other.canvas
+            && watermark == other.watermark && canvas == other.canvas && duckMusic == other.duckMusic
     }
 }

@@ -55,7 +55,7 @@ enum MotionExporter {
                 try await writeVideo(to: videoURL, size: size, frameRate: settings.frameRate, frames: frames, durationMs: duration,
                                      render: frame) { progress($0 * (withAudio ? videoShare : 1)) }
                 if withAudio {
-                    try await addAudio(video: videoURL, clips: project.audio, sources: audio, durationMs: duration, output: work)
+                    try await addAudio(video: videoURL, clips: project.audio, sources: audio, durationMs: duration, duckMusic: project.duckMusic, output: work)
                     progress(1)
                 }
             }
@@ -160,12 +160,13 @@ enum MotionExporter {
     }
 
     /// 영상 파일에 음악·음성을 섞어 넣는다: 소리만 AAC로 만든 뒤 화면과 함께 그대로 옮겨 담는다.
-    private static func addAudio(video: URL, clips: [AudioClipState], sources: [AudioSource], durationMs: Int64, output: URL) async throws {
+    private static func addAudio(video: URL, clips: [AudioClipState], sources: [AudioSource], durationMs: Int64, duckMusic: Bool,
+                                 output: URL) async throws {
         let durationUs = Micros(durationMs) * 1000
         let range = CMTimeRange(start: .zero, duration: durationUs.cmTime)
         let sound = AVMutableComposition()
         let mix = AVMutableAudioMix()
-        mix.inputParameters = AudioClipMixer.add(clips, sources: sources, duration: durationUs, to: sound)
+        mix.inputParameters = AudioClipMixer.add(clips, sources: sources, duration: durationUs, to: sound, duckMusic: duckMusic)
         let audioURL = video.deletingPathExtension().appendingPathExtension("m4a")
         defer { try? FileManager.default.removeItem(at: audioURL) }
         let hasSound = !mix.inputParameters.isEmpty

@@ -294,6 +294,22 @@ extension VideoEditorModel: LayerToolHost {
         change(commit: commit) { edit in if let i = edit.audio.firstIndex(where: { $0.id == id }) { body(&edit.audio[i]) } }
     }
 
+    /// 고른 조각을 목표 크기(AudioLoudness.targetDb)에 맞춘다. 파형을 아직 읽지 못했으면 알리기만 한다.
+    func matchSelectedAudioLoudness() {
+        guard let clip = selectedAudio, let wave = audioWaves[clip.source], !wave.peaks.isEmpty,
+              let match = AudioLoudness.match(clip, levels: wave.levels, duration: duration) else {
+            showNotice("loudness_unavailable")
+            return
+        }
+        changeSelectedAudio { $0.volume = match.volume }
+        showNotice("loudness_matched")
+    }
+
+    /// 음성이 나오는 동안 배경 음악을 줄일지.
+    func setDuckMusic(_ enabled: Bool) {
+        change { $0.duckMusic = enabled }
+    }
+
     func deleteSelectedAudio() {
         guard let id = selectedAudioId else { return }
         change { $0.audio.removeAll { $0.id == id } }

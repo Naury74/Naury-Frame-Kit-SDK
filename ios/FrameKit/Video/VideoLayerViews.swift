@@ -55,6 +55,9 @@ struct VideoAudioPanel: View {
                 }
                 .padding(.horizontal, 16)
             }
+            Toggle(strings("duck_music"), isOn: Binding(get: { model.displayed.duckMusic }, set: { model.setDuckMusic($0) }))
+                .tint(theme.accent).padding(.horizontal, 16).frame(minHeight: 44)
+            Text(strings("duck_music_help")).scaledFont(13).foregroundStyle(theme.foregroundMuted).padding(.horizontal, 16)
         }
     }
 }
@@ -83,6 +86,7 @@ struct TimelineSelectionPanel: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         EditorButton(title: strings("clip_split"), systemImage: "scissors", kind: .tonal) { model.splitSelectedAudio() }
+                        EditorButton(title: strings("loudness_match"), systemImage: "slider.vertical.3", kind: .tonal) { model.matchSelectedAudioLoudness() }
                         ToggleChip(title: strings("track_loop"), isOn: audio.loop) {
                             model.changeSelectedAudio { $0.loop.toggle(); if $0.loop { $0.timelineEnd = nil } }
                         }

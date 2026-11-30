@@ -52,6 +52,9 @@ final class AudioEditorModel: ObservableObject {
     /// 호스트가 닫기를 요청해 시트를 닫았다. 시트가 내려간 뒤 버리기 확인을 띄운다.
     private var discardAfterSheet = false
     @Published private(set) var notice: String?
+    /// [notice] 문구에 넣을 값(줄인 길이 등).
+    @Published private(set) var noticeArgument: String?
+    @Published private(set) var showCleanup = false
     /// 화면이 준비되면 보일 알림.
     private var pendingNotice: String?
     @Published private(set) var busy = false
@@ -434,6 +437,7 @@ final class AudioEditorModel: ObservableObject {
 
     func selectClip(_ id: String?) {
         range = nil
+        if id != nil { showCleanup = false }
         selectedClipId = selectedClipId == id ? nil : id
     }
 
@@ -492,12 +496,69 @@ final class AudioEditorModel: ObservableObject {
         commit(draft)
     }
 
+    // MARK: - 음량 맞추기·무음 줄이기
+
+    private func levels(_ source: Int) -> AudioLevels? {
+        guard let wave = waveforms[source], !wave.peaks.isEmpty else { return nil }
+        return wave.levels
+    }
+
+    /// 고른 조각을 목표 크기(AudioLoudness.targetDb)에 맞춘다.
+    func matchSelectedLoudness() {
+        guard let clip = selectedClip else { return }
+        guard let match = levels(clip.source).flatMap({ AudioLoudness.match(clip, levels: $0, duration: duration) }) else {
+            showNotice("audio_loudness_unavailable")
+            return
+        }
+        changeSelected { $0.volume = match.volume }
+        showNotice("audio_loudness_matched")
+    }
+
+    /// 크기를 잴 수 있는 모든 조각을 같은 크기로 맞춘다(실행 취소 한 단계).
+    func matchAllLoudness() {
+        var next = project
+        var matched = false
+        for i in next.clips.indices {
+            guard let l = levels(next.clips[i].source), let match = AudioLoudness.match(next.clips[i], levels: l, duration: duration) else { continue }
+            next.clips[i].volume = match.volume
+            matched = true
+        }
+        guard matched else { showNotice("audio_loudness_unavailable"); return }
+        commit(next)
+        showCleanup = false
+        showNotice("audio_loudness_matched")
+    }
+
+    /// 줄일 무음 구간. 들리는 조각의 파형을 아직 다 읽지 못했으면 nil.
+    var silences: [TimeRangeUs]? { SilenceTrimming.findSilences(project, levels: levels) }
+
+    /// 긴 무음 구간을 한 번에 줄인다(실행 취소 한 단계).
+    func trimSilences() {
+        guard let silences else { showNotice("audio_loudness_unavailable"); return }
+        guard !silences.isEmpty else { showNotice("audio_silence_none"); return }
+        pause()
+        commit(SilenceTrimming.removeSilences(project, silences, newId: Self.newId))
+        showCleanup = false
+        showNotice("audio_silence_trimmed", argument: Self.seconds(SilenceTrimming.removed(silences)))
+    }
+
+    func openCleanup() {
+        pause()
+        clearSelection()
+        showCleanup = true
+    }
+
+    func closeCleanup() { showCleanup = false }
+
+    static func seconds(_ us: Micros) -> String { String(format: "%.1fs", Double(us) / 1_000_000) }
+
     // MARK: - 구간
 
     func beginRange() {
         guard duration > 0 else { return }
         pause()
         selectedClipId = nil
+        showCleanup = false
         let length = min(Self.defaultRange, duration)
         let start = min(position, duration - length)
         range = TimeRangeUs(start: start, end: start + length)
@@ -617,6 +678,7 @@ final class AudioEditorModel: ObservableObject {
     func onBack() {
         if recordTarget != nil { closeRecordSheet() }
         else if range != nil { range = nil }
+        else if showCleanup { showCleanup = false }
         else if selectedClipId != nil { selectedClipId = nil }
         else { requestClose() }
     }
@@ -630,8 +692,9 @@ final class AudioEditorModel: ObservableObject {
         finish(.cancelled)
     }
 
-    func showNotice(_ key: String) {
+    func showNotice(_ key: String, argument: String? = nil) {
         notice = key
+        noticeArgument = argument
         noticeTask?.cancel()
         noticeTask = Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)

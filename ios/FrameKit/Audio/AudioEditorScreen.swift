@@ -122,7 +122,7 @@ struct AudioEditorScreen: View {
         .background(theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) {
             if let notice = model.notice {
-                Text(strings(notice)).scaledFont(14).foregroundStyle(theme.foreground)
+                Text(model.noticeArgument.map { strings(notice, $0) } ?? strings(notice)).scaledFont(14).foregroundStyle(theme.foreground)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(theme.raised.opacity(0.94), in: RoundedRectangle(cornerRadius: theme.radius))
                     .padding(.bottom, 96)
@@ -225,12 +225,15 @@ struct AudioEditorScreen: View {
                 RangePanel(model: model).transition(.opacity)
             } else if model.selectedClip != nil {
                 ClipPanel(model: model).transition(.opacity)
+            } else if model.showCleanup {
+                CleanupPanel(model: model).transition(.opacity)
             } else {
                 toolRail.transition(.opacity)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.range != nil)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.selectedClipId)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: model.showCleanup)
         .padding(.bottom, 8)
     }
 
@@ -269,6 +272,7 @@ struct AudioEditorScreen: View {
         case .split: model.splitAtPlayhead()
         case .range: model.beginRange()
         case .volume: model.selectClipAtPlayhead()
+        case .cleanup: model.openCleanup()
         }
     }
 
@@ -303,6 +307,7 @@ extension AudioTool {
         case .split: Icons.image("trim")
         case .range: Icons.image("range")
         case .volume: Icons.image("volume")
+        case .cleanup: Icons.image("loudness")
         }
     }
 }
@@ -356,6 +361,7 @@ struct ClipPanel: View {
                         .foregroundStyle(theme.foreground)
                     Spacer()
                     IconButton(icon: Icons.image("trim"), label: strings("audio_tool_split")) { model.splitAtPlayhead() }
+                    IconButton(icon: Icons.image("loudness"), label: strings("audio_match_loudness")) { model.matchSelectedLoudness() }
                     if clip.role != .voice {
                         IconButton(icon: Image(systemName: "repeat"), label: strings("audio_loop"), selected: clip.loop) { model.toggleLoop() }
                             .accessibilityAddTraits(clip.loop ? .isSelected : [])
@@ -377,6 +383,39 @@ struct ClipPanel: View {
                             onFinish: { model.finishGesture() })
             }
         }
+    }
+}
+
+/// 다듬기: 모든 조각 음량 맞추기와 긴 무음 구간 줄이기. 줄일 길이를 먼저 보여 준다.
+struct CleanupPanel: View {
+    @ObservedObject var model: AudioEditorModel
+    @Environment(\.strings) private var strings
+    @Environment(\.editorTheme) private var theme
+
+    var body: some View {
+        let silences = model.silences
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                Text(strings("audio_tool_cleanup")).scaledFont(15, weight: .semibold).foregroundStyle(theme.foreground)
+                Spacer()
+                IconButton(icon: Image(systemName: "xmark"), label: strings("action_close")) { model.closeCleanup() }
+            }
+            Text(summary(silences)).scaledFont(13).foregroundStyle(theme.foregroundMuted)
+            HStack(spacing: 8) {
+                EditorButton(title: strings("audio_match_all"), kind: .tonal) { model.matchAllLoudness() }
+                EditorButton(title: strings("audio_trim_silence"), kind: .tonal) { model.trimSilences() }
+                    .disabled(silences?.isEmpty ?? true)
+            }
+            Text(strings("audio_match_all_hint")).scaledFont(13).foregroundStyle(theme.foregroundMuted)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func summary(_ silences: [TimeRangeUs]?) -> String {
+        guard let silences else { return strings("audio_silence_checking") }
+        guard !silences.isEmpty else { return strings("audio_silence_none") }
+        return String.localizedStringWithFormat(strings("audio_silence_found"), silences.count,
+                                                AudioEditorModel.seconds(SilenceTrimming.removed(silences)))
     }
 }
 

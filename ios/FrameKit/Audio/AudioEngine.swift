@@ -9,6 +9,11 @@ struct Waveform: Sendable {
     static let maxDuration: Micros = 20 * 60 * 1_000_000
 
     let peaks: [Float]
+    /// [peaks]를 키운 배율. 원래 진폭은 peaks / scale이다.
+    var scale: Float = 1
+
+    /// 키우기 전 원래 진폭. 음량 맞추기·무음 찾기에 쓴다.
+    var levels: AudioLevels { AudioLevels(peaks: peaks.map { min(1, max(0, $0 / max(scale, 1e-3))) }, bucket: Self.bucket) }
 
     func peak(at t: Micros) -> Float {
         guard t >= 0 else { return 0 }
@@ -54,6 +59,8 @@ struct Waveform: Sendable {
             reader.add(output)
             guard reader.startReading() else { return Waveform(peaks: []) }
             var peaks = [Float](repeating: 0, count: Int(duration / bucket) + 1)
+            // 끝까지 못 읽으면 읽은 칸까지만 남겨, 읽지 못한 부분을 조용한 소리로 보지 않게 한다.
+            var lastIndex = -1
             while !Task.isCancelled, let buffer = output.copyNextSampleBuffer() {
                 guard let block = CMSampleBufferGetDataBuffer(buffer),
                       let format = CMSampleBufferGetFormatDescription(buffer),
@@ -73,12 +80,14 @@ struct Waveform: Sendable {
                         let t = start + Micros(Double(f) / rate * 1_000_000)
                         let i = Int(t / bucket)
                         if peaks.indices.contains(i), value > peaks[i] { peaks[i] = value }
+                        if peaks.indices.contains(i), i > lastIndex { lastIndex = i }
                     }
                 }
             }
             reader.cancelReading()
+            peaks = Array(peaks.prefix(lastIndex + 1))
             let scale = 1 / max(peaks.max() ?? 0, 0.1)
-            return Waveform(peaks: peaks.map { min(1, $0 * scale) })
+            return Waveform(peaks: peaks.map { min(1, $0 * scale) }, scale: scale)
         }.value
     }
 }

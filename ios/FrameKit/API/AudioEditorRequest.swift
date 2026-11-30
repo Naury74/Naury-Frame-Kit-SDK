@@ -10,8 +10,10 @@ public enum AudioTool: String, Sendable, CaseIterable {
     case split
     /// 구간을 골라 잘라 내거나 그 구간만 남긴다.
     case range
-    /// 조각 볼륨·페이드.
+    /// 조각 볼륨·페이드. 고른 조각의 음량 맞추기도 여기에 있다.
     case volume
+    /// 다듬기: 모든 조각 음량 맞추기와 긴 무음 구간 줄이기.
+    case cleanup
 
     public static let defaults: [AudioTool] = allCases
 }
