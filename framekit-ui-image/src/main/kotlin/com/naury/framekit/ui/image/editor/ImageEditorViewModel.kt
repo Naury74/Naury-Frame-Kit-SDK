@@ -972,25 +972,24 @@ internal class ImageEditorViewModel(
     /** 기기에서 고른 이미지를 줄여 지금 쪽의 에셋으로 복사하고, 캔버스 가운데에 스티커로 실행 취소 한 단계로 넣는다. */
     fun importImageSticker(uri: Uri) {
         val resolver = contentResolver ?: return
-        placeImage { assets -> OverlayImages.import(resolver, uri, assets) }
+        placeImage(produce = { assets -> OverlayImages.import(resolver, uri, assets) })
     }
 
     /** 이미지 스티커 줄의 항목을 지금 쪽에 붙인다. 다른 쪽에서 만든 것이면 지금 쪽의 에셋으로 복사한다. */
-    fun placeImageSticker(assetId: String) = placeImage { assets ->
-        val placed = OverlayImages.copy(assetId, assets)
-        val bitmap = placed?.let(OverlayImages::bitmap)
-        if (placed == null || bitmap == null) {
-            // 그 쪽을 빼서 파일이 사라졌으면 줄에서도 뺀다.
-            setImageStickers(_imageStickers.value - assetId)
-            throw FrameKitException(EditorErrorCode.SOURCE_UNAVAILABLE, "Image sticker is gone")
-        }
-        OverlayImages.Imported(placed, bitmap.width.toDouble() / bitmap.height)
-    }
+    fun placeImageSticker(assetId: String) = placeImage(
+        produce = { assets ->
+            val placed = OverlayImages.copy(assetId, assets)
+            val bitmap = placed?.let(OverlayImages::bitmap) ?: throw FrameKitException(EditorErrorCode.SOURCE_UNAVAILABLE, "Image sticker is gone")
+            OverlayImages.Imported(placed, bitmap.width.toDouble() / bitmap.height)
+        },
+        // 그 쪽을 빼서 파일이 사라졌으면 줄에서도 뺀다.
+        onFailed = { code -> if (code == EditorErrorCode.SOURCE_UNAVAILABLE) setImageStickers(_imageStickers.value - assetId) },
+    )
 
     /** 고르는 화면을 열 수 없었다. */
     fun imageStickerUnavailable() = updateReady { it.copy(notice = SessionNotice.IMAGE_STICKER_FAILED) }
 
-    private fun placeImage(produce: (ProjectAssetStore) -> OverlayImages.Imported) {
+    private fun placeImage(produce: (ProjectAssetStore) -> OverlayImages.Imported, onFailed: (EditorErrorCode) -> Unit = {}) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         if (ready.addingImage || ready.export != null) return
         if (overlayLimitReached(ready.transaction.history.current)) return updateReady { it.copy(notice = SessionNotice.OVERLAY_LIMIT) }
@@ -1004,9 +1003,11 @@ internal class ImageEditorViewModel(
                 throw cancelled
             } catch (error: FrameKitException) {
                 logFailure("image sticker", error)
+                onFailed(error.code)
                 null
             } catch (error: Exception) {
                 logFailure("image sticker", FrameKitException(EditorErrorCode.UNKNOWN, cause = error))
+                onFailed(EditorErrorCode.UNKNOWN)
                 null
             }
             val current = _state.value as? ImageEditorUiState.Ready
