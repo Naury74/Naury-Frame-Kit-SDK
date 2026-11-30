@@ -1,6 +1,7 @@
 package com.naury.framekit.scanner
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.android.result.FrameKitResult
@@ -84,6 +85,21 @@ class ScannerViewModelTest {
         vm.cancel()
         assertThat(discarded).hasSize(2)
         assertThat(vm.result.value).isEqualTo(FrameKitResult.Cancelled)
+    }
+
+    @Test
+    fun `scanned pages come back after the process restarts and missing files are dropped`() {
+        val saved = SavedStateHandle()
+        val first = ScannerViewModel(DocumentScanRequest(), { _, q -> made += q; page(made.size) }, { discarded += it }, Dispatchers.Unconfined, saved)
+        first.shutter(); first.onPhoto(File.createTempFile("scan", ".jpg"))
+        first.shutter(); first.onPhoto(File.createTempFile("scan", ".jpg"))
+        first.toggleAuto()
+
+        val restored = ScannerViewModel(DocumentScanRequest(), { _, _ -> error("unused") }, { discarded += it }, Dispatchers.Unconfined, saved) { it != page(2) }
+        assertThat(restored.state.value.pages).containsExactly(page(1))
+        assertThat(restored.state.value.autoCapture).isFalse()
+        restored.cancel()
+        assertThat(discarded).containsExactly(page(1))
     }
 
     @Test

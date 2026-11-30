@@ -1,5 +1,6 @@
 package com.naury.framekit.scanner
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.naury.framekit.android.result.EditedMedia
@@ -47,18 +48,28 @@ internal data class ScannerUiState(
 /**
  * 카메라 프레임마다 문서를 따라가고, 자동·수동으로 찍은 쪽을 모은다.
  *
+ * 찍은 쪽은 [savedState]에 남겨, 프로세스가 다시 시작돼도 이어서 찍거나 버릴 수 있다.
+ *
  * @param makePage 찍은 사진과 미리보기에서 찾은 모서리로 쪽 하나를 만든다(IO 스레드에서 부른다).
  * @param discardPage 버리는 쪽의 파일을 지운다.
+ * @param pageExists 남겨 둔 쪽의 파일이 아직 있으면 `true`. 되살릴 때 없는 쪽은 뺀다.
  */
 internal class ScannerViewModel(
     private val request: DocumentScanRequest,
     private val makePage: (File, DocumentQuad?) -> EditedMedia,
     private val discardPage: (EditedMedia) -> Unit,
     private val ioDispatcher: CoroutineDispatcher,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    pageExists: (EditedMedia) -> Boolean = { true },
 ) : ViewModel() {
 
     private val tracker = QuadTracker()
-    private val _state = MutableStateFlow(ScannerUiState(autoCapture = request.autoCapture))
+    private val _state = MutableStateFlow(
+        ScannerUiState(
+            autoCapture = savedState.get<Boolean>(KEY_AUTO) ?: request.autoCapture,
+            pages = savedState.get<ArrayList<EditedMedia>>(KEY_PAGES).orEmpty().filter(pageExists),
+        ),
+    )
     val state: StateFlow<ScannerUiState> = _state.asStateFlow()
 
     private val captures = Channel<Unit>(Channel.CONFLATED)
@@ -140,6 +151,7 @@ internal class ScannerViewModel(
             _state.update { current ->
                 if (page == null) current.copy(busy = false, message = ScannerMessage.FAILED) else current.copy(busy = false, pages = current.pages + page)
             }
+            persist()
         }
     }
 
@@ -151,7 +163,10 @@ internal class ScannerViewModel(
 
     fun onCameraUnavailable() = _state.update { it.copy(message = ScannerMessage.CAMERA_UNAVAILABLE) }
 
-    fun toggleAuto() = _state.update { it.copy(autoCapture = !it.autoCapture, progress = 0f) }
+    fun toggleAuto() {
+        _state.update { it.copy(autoCapture = !it.autoCapture, progress = 0f) }
+        persist()
+    }
 
     fun toggleTorch() = _state.update { it.copy(torch = !it.torch) }
 
@@ -159,6 +174,7 @@ internal class ScannerViewModel(
     fun removeLast() {
         val last = _state.value.pages.lastOrNull() ?: return
         _state.update { it.copy(pages = it.pages.dropLast(1)) }
+        persist()
         viewModelScope.launch(ioDispatcher) { discardPage(last) }
     }
 
@@ -175,7 +191,19 @@ internal class ScannerViewModel(
     fun cancel() {
         val pages = _state.value.pages
         _state.update { it.copy(pages = emptyList()) }
+        persist()
         viewModelScope.launch(ioDispatcher) { pages.forEach(discardPage) }
         _result.value = FrameKitResult.Cancelled
+    }
+
+    private fun persist() {
+        val current = _state.value
+        savedState[KEY_PAGES] = ArrayList(current.pages)
+        savedState[KEY_AUTO] = current.autoCapture
+    }
+
+    private companion object {
+        const val KEY_PAGES = "framekit_scan_pages"
+        const val KEY_AUTO = "framekit_scan_auto"
     }
 }

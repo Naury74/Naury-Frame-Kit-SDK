@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -55,7 +56,14 @@ internal class DocumentScannerActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val maker = PageMaker(applicationContext)
-                ScannerViewModel(request, { photo, quad -> maker.make(photo, quad, request.scanMode) }, maker::discard, Dispatchers.IO)
+                ScannerViewModel(
+                    request,
+                    { photo, quad -> maker.make(photo, quad, request.scanMode) },
+                    maker::discard,
+                    Dispatchers.IO,
+                    createSavedStateHandle(),
+                    maker::exists,
+                )
             }
         }
     }

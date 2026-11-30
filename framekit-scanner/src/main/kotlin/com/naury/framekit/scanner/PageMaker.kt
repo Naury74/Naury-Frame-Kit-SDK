@@ -60,6 +60,11 @@ internal class PageMaker(context: Context) {
         }
     }
 
+    /** [page]의 파일을 아직 읽을 수 있으면 `true`. */
+    fun exists(page: EditedMedia): Boolean = runCatching {
+        appContext.contentResolver.openFileDescriptor(page.uri, "r")?.use { true } ?: false
+    }.getOrDefault(false)
+
     /** 다시 찍기 등으로 버린 쪽을 지운다. */
     fun discard(page: EditedMedia) {
         store.delete(page.uri)

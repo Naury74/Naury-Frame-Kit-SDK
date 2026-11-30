@@ -500,6 +500,7 @@ scanner.launch(DocumentScanRequest(maxPages = 10, scanMode = ScanMode.GRAYSCALE)
 - 결과 파일은 다른 결과와 같이 앱 내부 저장소에 있으며, 필요 없으면 `FrameKitOutputs.deleteOutput`으로 지웁니다.
 - 앱 안 카메라는 호스트가 `CAMERA` 권한을 선언했을 때만 씁니다. 처음 열 때 권한을 묻고, 거부하면 `PERMISSION_DENIED`로 실패합니다(권한을 선언한 앱은 기기 카메라 앱도 열 수 없습니다). 선언하지 않은 앱은 기기 카메라 앱으로 한 장을 찍어 같은 방식으로 펴서 돌려줍니다.
 - 권한 창이 떠 있는 동안 회전해도 권한을 두 번 묻지 않습니다.
+- 찍는 도중 앱이 백그라운드에서 종료돼도 돌아오면 찍은 쪽과 자동 촬영 설정이 그대로 남아 있습니다.
 
 ## 배경 제거 선택 모듈
 
