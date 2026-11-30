@@ -120,6 +120,20 @@ class PickerViewModelTest {
     }
 
     @Test
+    fun `system picker results follow the limits and the minimum count`() {
+        val photo = item(1).toPicked()
+        val gif = item(7, mime = "image/gif").toPicked()
+        val atLeastTwo = MediaPickerRequest(MediaKind.IMAGE, maxItems = 5, minItems = 2, mimeTypes = setOf("image/jpeg"))
+        assertThat(filterSystemPick(atLeastTwo, listOf(photo, item(2).toPicked()))).isEqualTo(listOf(photo, item(2).toPicked()) to 0)
+        // 걸러 내고 남은 것이 최소 개수보다 적으면 취소다.
+        assertThat(filterSystemPick(atLeastTwo, listOf(photo, gif))).isNull()
+        assertThat(filterSystemPick(atLeastTwo, listOf(photo))).isNull()
+        // 모두 빠지면 빈 목록과 뺀 개수를 돌려준다.
+        assertThat(filterSystemPick(atLeastTwo, listOf(gif))).isEqualTo(emptyList<Any>() to 1)
+        assertThat(filterSystemPick(atLeastTwo, emptyList())).isNull()
+    }
+
+    @Test
     fun `request validation and mime matching`() {
         assertThat(MediaPickerRequest(MediaKind.AUDIO).validate().isValid).isFalse()
         assertThat(MediaPickerRequest(maxItems = 0).validate().isValid).isFalse()

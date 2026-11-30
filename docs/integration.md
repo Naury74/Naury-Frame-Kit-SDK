@@ -465,7 +465,7 @@ SDK는 권한을 추가하지 않습니다. 앱 안 갤러리는 호스트가 �
 <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 ```
 
-- 권한을 선언하지 않았거나 사용자가 거부하면 시스템 사진 선택기가 대신 열립니다. 이때도 크기·길이·형식 제한은 고른 뒤 적용되고, 뺀 개수는 `MediaPickerResult.Picked.skipped`에 들어 있습니다.
+- 권한을 선언하지 않았거나 사용자가 거부하면 시스템 사진 선택기가 대신 열립니다. 이때도 크기·길이·형식 제한은 고른 뒤 적용되고, 뺀 개수는 `MediaPickerResult.Picked.skipped`에 들어 있습니다. 시스템 선택기는 최소 개수(`minItems`)를 강제할 수 없어, 걸러 내고 남은 것이 그보다 적으면 `Cancelled`를 돌려줍니다.
 - Android 14 이상에서 사용자가 일부만 허용하면 허용한 항목만 보이고, 위쪽 안내에서 더 허용할 수 있습니다. 허용한 항목이 하나도 없을 때도 빈 화면에서 더 허용할 수 있습니다.
 - 갤러리를 연 뒤 권한이 없어지면(설정에서 끄고 돌아온 경우 등) 다시 허용, 설정 열기, 시스템 선택기로 고르기를 안내합니다.
 - `framekit-picker` 없이 `MediaPickerContract`를 쓰면 시스템 사진 선택기가 열리며, 개수 외의 제한은 적용되지 않습니다.

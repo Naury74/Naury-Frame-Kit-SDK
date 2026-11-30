@@ -37,10 +37,28 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
+ * 시스템 선택기가 준 [described]에 [request]의 제한을 적용한다. 시스템 선택기는 제한을 모르므로 고른 뒤 걸러 낸다.
+ *
+ * @return 돌려줄 항목과 뺀 개수. 모두 빠졌으면 빈 목록과 뺀 개수(`MediaPickerContract`는 취소로, 통합 계약은 형식 실패로 읽는다).
+ *   아무것도 고르지 않았거나, 남은 것이 [MediaPickerRequest.minItems]보다 적으면 `null`(취소)이다.
+ */
+internal fun filterSystemPick(request: MediaPickerRequest, described: List<PickedMedia>): Pair<List<PickedMedia>, Int>? {
+    val accepted = described.filter { request.accepts(it.mimeType) && request.blockOf(it.sizeBytes, it.durationMs, it.isVideo) == null }
+        .take(request.maxItems)
+    return when {
+        described.isEmpty() -> null
+        accepted.isEmpty() -> emptyList<PickedMedia>() to described.size
+        // 시스템 선택기에서는 최소 개수를 강제할 수 없어, 모자라면 요청을 채우지 못한 것으로 보고 취소한다.
+        accepted.size < request.minItems -> null
+        else -> accepted to described.size - accepted.size
+    }
+}
+
+/**
  * 앱 안 갤러리. [MediaPickerContract]가 열며 exported되지 않는다.
  *
  * 호스트가 사진 읽기 권한을 선언했으면 권한을 확인·요청한 뒤 갤러리를 보여 준다. 선언하지 않았거나 처음 요청에서 거부되면
- * 화면을 그리지 않고 시스템 사진 선택기를 열어, 고른 결과에 같은 제한을 적용해 돌려준다. 갤러리를 보는 중에 권한이 없어지면
+ * 화면을 그리지 않고 시스템 사진 선택기를 열어, 고른 결과에 같은 제한을 적용해 돌려준다([filterSystemPick]). 갤러리를 보는 중에 권한이 없어지면
  * (설정에서 끈 뒤 돌아온 경우 등) 다시 허용하거나 시스템 선택기로 고를 수 있는 안내를 보인다.
  */
 internal class MediaPickerActivity : ComponentActivity() {
@@ -72,14 +90,9 @@ internal class MediaPickerActivity : ComponentActivity() {
         val uris = MediaPickerContract.systemUris(data)
         lifecycleScope.launch {
             val described = withContext(Dispatchers.IO) { uris.map { describe(this@MediaPickerActivity, it) } }
-            // 시스템 선택기는 제한을 모르므로 고른 뒤 걸러 낸다.
-            val accepted = described.filter { request.accepts(it.mimeType) && request.blockOf(it.sizeBytes, it.durationMs, it.isVideo) == null }
-                .take(request.maxItems)
-            // 모두 빠졌으면 빈 목록과 뺀 개수를 돌려준다. MediaPickerContract는 이를 취소로 읽고, 통합 계약은 형식 실패로 돌려준다.
-            when {
-                accepted.isNotEmpty() -> deliver(accepted, skipped = described.size - accepted.size)
-                described.isNotEmpty() -> deliver(emptyList(), skipped = described.size)
-                else -> cancel()
+            when (val pick = filterSystemPick(request, described)) {
+                null -> cancel()
+                else -> deliver(pick.first, skipped = pick.second)
             }
         }
     }
