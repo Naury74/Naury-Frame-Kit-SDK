@@ -97,7 +97,7 @@ class FrameKitRoutingTest {
     @Test
     fun `automatic picks offer only formats the target editor opens`() {
         val auto = FrameKitRequest(EditorInput.Pick(MediaKind.IMAGE))
-        assertThat(routerPickMimeTypes(auto, MediaKind.IMAGE, 1)).containsExactly("image/jpeg", "image/png", "image/webp", "image/gif")
+        assertThat(routerPickMimeTypes(auto, MediaKind.IMAGE, 1)).containsExactly("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif", "image/gif")
         assertThat(routerPickMimeTypes(auto, MediaKind.IMAGE, 5)).doesNotContain("image/gif")
         assertThat(routerPickMimeTypes(auto, MediaKind.ANY, 5)).contains("video/*")
         assertThat(routerPickMimeTypes(auto, MediaKind.VIDEO, 1)).isEmpty()

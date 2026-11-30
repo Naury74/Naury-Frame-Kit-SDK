@@ -17,19 +17,27 @@ import java.io.IOException
 public class ImageMetadataReader(private val resolver: SourceResolver) {
 
     /**
+     * HEIF·AVIF의 방향은 ExifInterface가 컨테이너 회전(`irot`)과 EXIF에서 읽은 값을 쓴다.
+     *
      * @throws FrameKitException header가 비었거나 손상되면 `DECODE_FAILED`,
-     *   [SupportedImageFormats] 밖의 포맷이나 애니메이션 이미지면 `UNSUPPORTED_FORMAT`,
+     *   [SupportedImageFormats] 밖의 포맷, 애니메이션 이미지, 이 기기가 디코딩하지 못하는 HEIF·AVIF면 `UNSUPPORTED_FORMAT`,
      *   [MAX_SOURCE_PIXELS]를 넘으면 `SOURCE_TOO_LARGE`.
      */
     public fun read(id: SourceId): ImageSourceInfo {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        try {
+        val brand = try {
             resolver.openInputStream(id).use { BitmapFactory.decodeStream(it, null, options) }
+            resolver.openInputStream(id).use(IsoImageBrand::read)
         } catch (error: IOException) {
             throw FrameKitException(EditorErrorCode.SOURCE_UNAVAILABLE, "Could not read header", error)
         }
-        val mimeType = options.outMimeType?.lowercase()
+        // HEIF·AVIF는 디코더가 없는 기기에서 크기도 읽지 못하므로, 손상이 아니라 지원하지 않는 형식으로 알린다.
+        if (brand != null && !brand.isDecodable) {
+            throw FrameKitException(EditorErrorCode.UNSUPPORTED_FORMAT, "Unsupported ${brand.name} image")
+        }
+        val mimeType = brand?.mimeType ?: options.outMimeType?.lowercase()
         if (options.outWidth <= 0 || options.outHeight <= 0 || mimeType == null) {
+            if (brand != null) throw FrameKitException(EditorErrorCode.UNSUPPORTED_FORMAT, "No decoder for ${brand.name}")
             throw FrameKitException(EditorErrorCode.DECODE_FAILED, "Image header is missing or damaged")
         }
         if (!SupportedImageFormats.isSupported(mimeType)) {

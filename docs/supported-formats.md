@@ -11,13 +11,17 @@ iOS 형식은 [iOS 연동 가이드](ios.md#지원-형식)를 보세요.
 | WEBP (정지) | 지원 | |
 | WEBP (애니메이션) | 미지원 | `UNSUPPORTED_FORMAT` |
 | GIF | 미지원 | `UNSUPPORTED_FORMAT` |
-| HEIF/HEIC | 미지원 | 기기가 디코딩할 수 있어도 v1.0 필수 목록이 아님 |
+| HEIF/HEIC (정지) | 지원(API 28+) | 플랫폼 디코더. HEVC 디코더가 없는 기기나 API 27 이하는 `UNSUPPORTED_FORMAT`. 방향은 컨테이너 회전(`irot`)·EXIF |
+| AVIF (정지) | 지원(API 31+) | 플랫폼 디코더. API 30 이하나 디코더가 없는 기기는 `UNSUPPORTED_FORMAT` |
+| HEIF·AVIF 시퀀스(움직이는) | 미지원 | `UNSUPPORTED_FORMAT` |
 | RAW | 미지원 | |
 
 - 모든 입력은 sRGB로 변환해 편집합니다. 다른 색공간(Display P3 등)이면 결과에 `COLOR_SPACE_CONVERTED_TO_SRGB` 경고가 붙습니다.
 - Ultra HDR gain map은 보존하지 않으며 `HDR_GAIN_MAP_DROPPED` 경고를 반환합니다(API 34+에서 감지).
 - 크기가 0이거나 header가 손상된 파일은 `DECODE_FAILED`입니다.
-- 형식은 파일 확장자가 아니라 내용으로 판단합니다.
+- 형식은 파일 확장자가 아니라 내용으로 판단합니다. HEIF·AVIF는 디코더가 없으면 크기도 읽지 못하므로, 내용 앞부분(`ftyp`)으로 알아보고 손상(`DECODE_FAILED`) 대신 `UNSUPPORTED_FORMAT`을 돌려줍니다.
+- `SupportedImageFormats.mimeTypes`는 이 기기의 API 수준에서 여는 형식입니다. 고르기 화면의 형식 거르기에 쓸 수 있습니다.
+- HEIF·AVIF를 저장하면 JPEG·PNG·WEBP 중 설정한 형식으로 나갑니다(HEIF·AVIF 출력은 없음).
 
 ## 이미지 출력
 
