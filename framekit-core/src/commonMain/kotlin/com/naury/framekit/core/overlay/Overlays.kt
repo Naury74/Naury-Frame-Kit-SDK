@@ -86,8 +86,8 @@ public sealed interface ImageOverlay {
     /**
      * 카탈로그 에셋으로 그리는 스티커.
      *
-     * @property assetId 시스템 이모지 폰트로 렌더링하는 표준 이모지면 `emoji:<characters>`,
-     *   아니면 호스트 스티커 카탈로그의 id.
+     * @property assetId 시스템 이모지 폰트로 렌더링하는 표준 이모지면 `emoji:<characters>`, 사용자가 넣은 사진·로고면
+     *   [StickerCatalog.imageAssetId], 아니면 호스트 스티커 카탈로그의 id.
      * @property widthRatio 배율 1에서의 스티커 너비를 캔버스 너비로 나눈 값.
      */
     public data class Sticker(
@@ -227,10 +227,22 @@ public object FontCatalog {
 
 /**
  * 호스트가 등록한 이미지 스티커. 에셋 id는 [ASSET_PREFIX] + 호스트 id이고, 이미지는 Android 모듈이 불러온다.
- * 이모지 스티커는 [EmojiCatalog]를 쓴다.
+ * 이모지 스티커는 [EmojiCatalog]를 쓴다. 사용자가 기기에서 고른 사진·로고와 오려 낸 피사체는 [IMAGE_PREFIX] 에셋이다.
  */
 public object StickerCatalog {
     public const val ASSET_PREFIX: String = "sticker:"
+
+    /** 편집 세션 에셋 저장소에 복사한 사용자 이미지의 에셋 id 접두사. 뒤에 에셋 파일 id가 온다. */
+    public const val IMAGE_PREFIX: String = "image:"
+
+    private val IMAGE_FILE_PATTERN = Regex("[A-Za-z0-9_-]{1,64}\\.(png|jpg)")
+
+    /** 에셋 파일 id([fileId], 예: `<uuid>.png`)를 가리키는 사용자 이미지 스티커 에셋 id. */
+    public fun imageAssetId(fileId: String): String = IMAGE_PREFIX + fileId
+
+    /** 사용자 이미지 스티커면 에셋 파일 id. 아니거나 파일 id 형식(`png`·`jpg`, 경로 없음)이 아니면 `null`. */
+    public fun imageFileOf(assetId: String): String? =
+        assetId.takeIf { it.startsWith(IMAGE_PREFIX) }?.removePrefix(IMAGE_PREFIX)?.takeIf(IMAGE_FILE_PATTERN::matches)
 
     @Volatile
     private var installed: List<String> = emptyList()
@@ -240,8 +252,8 @@ public object StickerCatalog {
 
     public fun assetId(id: String): String = ASSET_PREFIX + id
 
-    /** 이모지 스티커이거나 등록한 이미지 스티커이면 `true`. */
-    public fun contains(assetId: String): Boolean = EmojiCatalog.emojiOf(assetId) != null || assetId in installed
+    /** 이모지 스티커, 등록한 이미지 스티커, 형식이 맞는 사용자 이미지 스티커이면 `true`. 사용자 이미지 파일이 있는지는 보지 않는다. */
+    public fun contains(assetId: String): Boolean = EmojiCatalog.emojiOf(assetId) != null || assetId in installed || imageFileOf(assetId) != null
 
     /** @throws IllegalArgumentException id가 중복될 때. */
     public fun install(ids: List<String>) {
