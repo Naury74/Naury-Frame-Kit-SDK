@@ -111,14 +111,15 @@ public class VideoExportCoordinator(
         if (plan.clips.any { (it.source.frameRate ?: 0f) * it.clip.speed > config.maxFrameRate + 0.5f }) warnings += ExportWarning.FRAME_RATE_REDUCED
 
         val partial = withContext(ioDispatcher) { outputStore.createPartial(EXTENSION) }
-        var published = false
+        var published: File? = null
+        var delivered = false
         try {
             withContext(mainDispatcher) { runTransformer(composition, partial, config, warnings, onProgress) }
             onProgress(VideoExportProgress.Finalizing)
-            return withContext(ioDispatcher + NonCancellable) {
+            val media = withContext(ioDispatcher + NonCancellable) {
                 val output = verify(partial)
                 val file = outputStore.publish(partial, EXTENSION)
-                published = true
+                published = file
                 EditedMedia(
                     uri = outputStore.uriFor(file),
                     mediaType = MediaType.VIDEO,
@@ -130,8 +131,11 @@ public class VideoExportCoordinator(
                     warnings = warnings.distinct(),
                 )
             }
+            delivered = true
+            return media
         } finally {
-            if (!published) withContext(NonCancellable) { partial.delete() }
+            // 마무리 중에 취소되면 withContext가 결과를 버리고 취소를 던진다. 공개한 파일도 넘기지 못했으니 지운다.
+            if (!delivered) withContext(NonCancellable) { (published ?: partial).delete() }
         }
     }
 
