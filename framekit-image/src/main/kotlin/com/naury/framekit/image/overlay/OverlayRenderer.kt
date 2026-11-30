@@ -9,6 +9,9 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.CharacterStyle
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.LruCache
@@ -119,13 +122,24 @@ public class OverlayRenderer {
      */
     @Synchronized
     public fun draw(canvas: Canvas, size: PixelSize, overlays: List<ImageOverlay>, drawing: List<DrawingStroke>, skipId: String? = null) {
+        draw(canvas, size, overlays, drawing, skipId, emptyMap())
+    }
+
+    /**
+     * [draw]와 같고, 텍스트 일부만 그린다. 상자 크기와 줄바꿈은 전체 텍스트 기준 그대로라 글자가 늘어나도 자리가 바뀌지 않는다.
+     *
+     * @param revealed 텍스트 id별로 앞에서부터 보일 길이(UTF-16 단위, `0..텍스트 길이`). 없는 id는 모두 그린다.
+     *   [com.naury.framekit.core.overlay.TextAnimations.revealedLength]로 구한다.
+     */
+    @Synchronized
+    public fun draw(canvas: Canvas, size: PixelSize, overlays: List<ImageOverlay>, drawing: List<DrawingStroke>, skipId: String?, revealed: Map<String, Int>) {
         canvas.withClip(0f, 0f, size.width.toFloat(), size.height.toFloat()) {
             if (drawing.isNotEmpty()) drawStrokes(this, size, drawing)
-            overlays.forEach { overlay -> if (overlay.id != skipId) drawOverlay(this, size, overlay) }
+            overlays.forEach { overlay -> if (overlay.id != skipId) drawOverlay(this, size, overlay, revealed[overlay.id]) }
         }
     }
 
-    private fun drawOverlay(canvas: Canvas, size: PixelSize, overlay: ImageOverlay) {
+    private fun drawOverlay(canvas: Canvas, size: PixelSize, overlay: ImageOverlay, revealed: Int? = null) {
         val layout = layout(overlay, size)
         val transform = overlay.transform
         val checkpoint = canvas.saveLayerAlpha(null, (transform.opacity.coerceIn(0.0, 1.0) * 255).toInt())
@@ -133,14 +147,18 @@ public class OverlayRenderer {
         canvas.rotate(transform.rotationDegrees.toFloat())
         canvas.translate(-layout.width / 2, -layout.height / 2)
         when (overlay) {
-            is ImageOverlay.Text -> drawText(canvas, size, overlay, layout)
+            is ImageOverlay.Text -> drawText(canvas, size, overlay, layout, revealed)
             is ImageOverlay.Sticker -> drawSticker(canvas, overlay, layout)
             is ImageOverlay.Shape -> drawShape(canvas, size, overlay, layout)
         }
         canvas.restoreToCount(checkpoint)
     }
 
-    private fun drawText(canvas: Canvas, size: PixelSize, overlay: ImageOverlay.Text, box: OverlayLayout) {
+    private fun drawText(canvas: Canvas, size: PixelSize, overlay: ImageOverlay.Text, box: OverlayLayout, revealed: Int?) {
+        if (revealed != null && revealed <= 0) {
+            // 글자가 하나도 없을 때는 배경 상자도 그리지 않는다.
+            return
+        }
         val style = overlay.style
         val scale = overlay.transform.scale
         val unit = (size.height * scale).toFloat()
@@ -149,7 +167,7 @@ public class OverlayRenderer {
             val corner = (background.cornerHeightRatio * unit).toFloat()
             canvas.drawRoundRect(RectF(0f, 0f, box.width, box.height), corner, corner, paint)
         }
-        val layout = textLayout(overlay, size)
+        val layout = textLayout(overlay, size).let { full -> if (revealed != null && revealed < overlay.text.length) partialLayout(full, revealed) else full }
         val margin = textMargin(style, scale, size)
         canvas.translate(margin, margin)
         val paint = layout.paint
@@ -357,7 +375,14 @@ public class OverlayRenderer {
         return fitted
     }
 
-    private fun build(text: String, paint: TextPaint, width: Int, alignment: Layout.Alignment, spacing: Float): StaticLayout =
+    // 같은 글자·폭으로 다시 배치하고 뒤쪽 글자만 투명하게 칠해, 줄바꿈과 글자 위치를 전체 텍스트와 같게 둔다.
+    private fun partialLayout(full: StaticLayout, revealed: Int): StaticLayout {
+        val text = SpannableString(full.text)
+        text.setSpan(HiddenSpan, revealed.coerceIn(0, text.length), text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return build(text, full.paint, full.width, full.alignment, full.spacingMultiplier)
+    }
+
+    private fun build(text: CharSequence, paint: TextPaint, width: Int, alignment: Layout.Alignment, spacing: Float): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(alignment)
             .setLineSpacing(0f, spacing)
@@ -382,6 +407,14 @@ public class OverlayRenderer {
     }
 
     private data class TextKey(val text: String, val style: TextStyleSpec, val scale: Double, val canvas: PixelSize)
+
+    // 아직 보이지 않는 글자. 외곽선·그림자도 같이 숨긴다.
+    private object HiddenSpan : CharacterStyle() {
+        override fun updateDrawState(tp: TextPaint) {
+            tp.color = 0
+            tp.clearShadowLayer()
+        }
+    }
 
     private companion object {
         const val TEXT_CACHE_SIZE = 32

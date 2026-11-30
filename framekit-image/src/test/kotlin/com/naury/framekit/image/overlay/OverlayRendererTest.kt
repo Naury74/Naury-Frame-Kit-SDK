@@ -12,6 +12,8 @@ import com.naury.framekit.core.overlay.EmojiCatalog
 import com.naury.framekit.core.overlay.ImageOverlay
 import com.naury.framekit.core.overlay.OverlayTransform
 import com.naury.framekit.core.overlay.StrokePoint
+import com.naury.framekit.core.overlay.ShadowSpec
+import com.naury.framekit.core.overlay.TextAlignment
 import com.naury.framekit.core.overlay.TextStyleSpec
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +85,26 @@ class OverlayRendererTest {
         assertThat(countOpaque(bitmap, 0, 0, 400, 150)).isGreaterThan(50)
         assertThat(countOpaque(bitmap, 0, 150, 400, 300)).isGreaterThan(50)
         assertThat(Color.alpha(bitmap.getPixel(5, 5))).isEqualTo(0)
+    }
+
+    @Test
+    fun `partly revealed text paints only its leading characters with the same box`() {
+        val size = PixelSize(400, 200)
+        val text = ImageOverlay.Text("t", "WWWWWWWW", TextStyleSpec(colorArgb = Color.WHITE, alignment = TextAlignment.START, shadow = ShadowSpec(0x99000000.toInt(), 0.0, 0.01, 0.01)))
+        val full = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+        val half = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+        val none = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888)
+
+        renderer.draw(Canvas(full), size, listOf(text), emptyList())
+        renderer.draw(Canvas(half), size, listOf(text), emptyList(), null, mapOf("t" to 4))
+        renderer.draw(Canvas(none), size, listOf(text), emptyList(), null, mapOf("t" to 0))
+
+        val corners = renderer.corners(text, size)
+        val middle = ((corners[0].x + corners[1].x) / 2).toInt()
+        assertThat(countOpaque(half, 0, 0, middle - 4, 200)).isGreaterThan(50)
+        assertThat(countOpaque(half, middle + 4, 0, 400, 200)).isEqualTo(0)
+        assertThat(countOpaque(full, middle + 4, 0, 400, 200)).isGreaterThan(50)
+        assertThat(countOpaque(none, 0, 0, 400, 200)).isEqualTo(0)
     }
 
     @Test
