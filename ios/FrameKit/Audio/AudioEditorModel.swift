@@ -166,6 +166,11 @@ final class AudioEditorModel: ObservableObject {
             var opened: [AudioSource] = []
             var failure: EditorError?
             for url in urls {
+                // 닫힌 뒤 남은 것은 열지 않는다. 넘겨받은 파일은 SDK가 맡은 임시 파일이라 지운다.
+                if delivered {
+                    if !copy { try? FileManager.default.removeItem(at: url) }
+                    continue
+                }
                 do {
                     let local = copy ? try await OutputStore.copyToTemporaryInBackground(url, fallbackExtension: "m4a") : url
                     let source: AudioSource
@@ -185,6 +190,11 @@ final class AudioEditorModel: ObservableObject {
                 }
             }
             busy = false
+            // 여는 동안 닫혔으면 연 원본을 닫고 끝낸다.
+            if delivered {
+                opened.forEach { $0.close() }
+                return
+            }
             if initial && opened.isEmpty {
                 phase = .failed(failure ?? .logged(.unsupportedFormat, "no audio"))
                 return

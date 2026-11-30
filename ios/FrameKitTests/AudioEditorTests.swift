@@ -96,6 +96,19 @@ struct AudioEditorModelTests {
         model.finish(.cancelled)
     }
 
+    @Test func closingWhileOpeningLeavesNothingOpen() async throws {
+        let urls = [try makeTestAudio(seconds: 1), try makeTestAudio(seconds: 1)]
+        let model = AudioEditorModel(request: AudioEditorRequest(input: .pick)) { _ in }
+        model.start()
+        model.picked(PickedFiles(urls: urls))
+        model.finish(.cancelled)
+        for _ in 0..<150 where urls.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        #expect(!urls.contains { FileManager.default.fileExists(atPath: $0.path) })
+        #expect(model.sources.isEmpty && model.phase != .ready)
+    }
+
     @Test func rejectsDataInputAndBadBitrate() {
         #expect(!AudioEditorRequest(input: .data(Data([1]))).validate().isEmpty)
         #expect(!AudioEditorRequest(input: .pick, export: AudioExportConfig(bitrate: 8_000)).validate().isEmpty)
