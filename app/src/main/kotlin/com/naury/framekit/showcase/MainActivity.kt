@@ -111,7 +111,8 @@ private fun ShowcaseApp(editorTheme: ThemeMode, onEditorTheme: (ThemeMode) -> Un
     val motionEditor = rememberLauncherForActivityResult(MotionEditorContract(), ::onOutcome)
 
     // 호스트 앱의 앨범 화면: FrameKit 갤러리(MediaPickerContract)로 먼저 고르고, 고른 파일을 FrameKit에 넘겨 무엇을 할지 묻게 한다.
-    var pendingHost by remember { mutableStateOf<FrameKitRequest?>(null) }
+    // 갤러리가 열린 동안 회전하거나 프로세스가 다시 시작돼도 넘길 요청을 잃지 않게 저장한다.
+    var pendingHost by rememberSaveable { mutableStateOf<FrameKitRequest?>(null) }
     val hostPicker = rememberLauncherForActivityResult(MediaPickerContract()) { picked ->
         val base = pendingHost
         pendingHost = null
