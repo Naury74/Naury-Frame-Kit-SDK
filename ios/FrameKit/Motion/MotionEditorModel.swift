@@ -72,6 +72,7 @@ final class MotionEditorModel: ObservableObject {
     @Published var privacy = PrivacySettings()
 
     private let audioPlayer = AVPlayer()
+    private let playbackSession = PlaybackAudioSession()
     private var audioKey = ""
     private var playTask: Task<Void, Never>?
     private var exportTask: Task<Void, Never>?
@@ -428,6 +429,7 @@ final class MotionEditorModel: ObservableObject {
         isPlaying = false
         playTask?.cancel()
         audioPlayer.pause()
+        playbackSession.end()
         requestRender()
     }
 
@@ -494,7 +496,11 @@ final class MotionEditorModel: ObservableObject {
         if force || abs(current - position) > Self.audioDriftMs || audioPlayer.timeControlStatus == .paused {
             audioPlayer.seek(to: positionUs.cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
         }
-        if audioPlayer.timeControlStatus != .playing { audioPlayer.play() }
+        if audioPlayer.timeControlStatus != .playing {
+            // 소리가 있을 때만 세션을 바꾼다. 사진만 있으면 다른 앱 소리를 끊지 않는다.
+            playbackSession.begin()
+            audioPlayer.play()
+        }
     }
 
     // MARK: - 도구
@@ -879,6 +885,7 @@ final class MotionEditorModel: ObservableObject {
         exportTask?.cancel()
         audioPlayer.pause()
         audioPlayer.replaceCurrentItem(with: nil)
+        playbackSession.end()
         sources.forEach { $0.close() }
         audioSources.forEach { $0.close() }
         onFinish(result)

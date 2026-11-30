@@ -92,6 +92,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     }
     @Published private(set) var isPlaying = false
     let player = AVPlayer()
+    private let playbackSession = PlaybackAudioSession()
     @Published private(set) var previewFailed = false
     @Published private(set) var renderSize = CGSize(width: 16, height: 9)
     @Published private(set) var export: ExportUI?
@@ -417,8 +418,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     func togglePlay() {
         if isPlaying {
             player.pause()
+            playbackSession.end()
         } else {
             if position >= duration - Self.frameUs { seek(to: 0) }
+            playbackSession.begin()
             player.play()
         }
         isPlaying.toggle()
@@ -427,12 +430,13 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     func pause() {
         player.pause()
         isPlaying = false
+        playbackSession.end()
     }
 
     func seek(to t: Micros, scrubbing: Bool = false) {
         let clamped = min(max(0, t), max(0, duration - 1))
         position = clamped
-        if scrubbing { player.pause(); isPlaying = false }
+        if scrubbing { player.pause(); isPlaying = false; playbackSession.end() }
         player.seek(to: localTime(clamped).cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
@@ -781,6 +785,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         exportTask?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
+        playbackSession.end()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         sources.forEach { $0.close() }
         audioSources.forEach { $0.close() }

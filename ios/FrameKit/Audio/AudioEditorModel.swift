@@ -57,6 +57,7 @@ final class AudioEditorModel: ObservableObject {
     @Published private(set) var busy = false
 
     private let player = AVPlayer()
+    private let playbackSession = PlaybackAudioSession()
     private var timeObserver: Any?
     private var rebuildTask: Task<Void, Never>?
     private var exportTask: Task<Void, Never>?
@@ -343,6 +344,7 @@ final class AudioEditorModel: ObservableObject {
                 self.position = min(self.duration, time.micros)
                 if self.player.timeControlStatus == .paused && self.position >= self.duration - 30_000 {
                     self.isPlaying = false
+                    self.playbackSession.end()
                     self.position = self.duration
                 }
             }
@@ -360,6 +362,7 @@ final class AudioEditorModel: ObservableObject {
     func pause() {
         player.pause()
         isPlaying = false
+        playbackSession.end()
     }
 
     func seek(to t: Micros) {
@@ -390,6 +393,7 @@ final class AudioEditorModel: ObservableObject {
             await player.seek(to: position.cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
             if thenPlay || isPlaying {
                 isPlaying = true
+                playbackSession.begin()
                 player.play()
             }
         }
@@ -645,6 +649,7 @@ final class AudioEditorModel: ObservableObject {
         if recorder.state != .idle { recorder.discard() }
         player.pause()
         player.replaceCurrentItem(with: nil)
+        playbackSession.end()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         sources.forEach { $0.close() }
         onFinish(result)

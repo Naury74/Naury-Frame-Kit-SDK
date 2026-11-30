@@ -42,3 +42,44 @@ struct AudioMixTests {
         #expect(loud > normal * 1.4)
     }
 }
+
+@MainActor
+@Suite(.serialized)
+struct PlaybackAudioSessionTests {
+    private var session: AVAudioSession { .sharedInstance() }
+
+    init() { SharedAudioSession.activates = false }
+
+    @Test func silentSwitchCategoryBecomesPlaybackAndIsRestored() throws {
+        try session.setCategory(.soloAmbient, mode: .default, options: [])
+        let playback = PlaybackAudioSession(), recording = RecordingAudioSession()
+        playback.begin()
+        #expect(session.category == .playback)
+        try recording.begin()
+        #expect(session.category == .playAndRecord)
+        recording.end()
+        #expect(session.category == .playback)
+        playback.end()
+        #expect(session.category == .soloAmbient)
+    }
+
+    @Test func ambientKeepsMixing() throws {
+        try session.setCategory(.ambient, mode: .default, options: [])
+        let playback = PlaybackAudioSession()
+        playback.begin()
+        #expect(session.category == .playback && session.categoryOptions.contains(.mixWithOthers))
+        playback.end()
+        #expect(session.category == .ambient)
+        try session.setCategory(.soloAmbient, mode: .default, options: [])
+    }
+
+    @Test func hostPlaybackCategoryIsLeftAlone() throws {
+        try session.setCategory(.playback, mode: .moviePlayback, options: [.duckOthers])
+        let playback = PlaybackAudioSession()
+        playback.begin()
+        #expect(session.category == .playback && session.mode == .moviePlayback && session.categoryOptions.contains(.duckOthers))
+        playback.end()
+        #expect(session.category == .playback && session.mode == .moviePlayback)
+        try session.setCategory(.soloAmbient, mode: .default, options: [])
+    }
+}
