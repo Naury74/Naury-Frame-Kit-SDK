@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -144,6 +146,9 @@ internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int) {
             viewModel.dismissMessage()
         }
     }
+    val window = LocalWindowInfo.current.containerSize
+    // 가로 화면에서 조작부를 미리보기 아래에 두면 미리보기가 너무 낮아지므로 옆에 둔다.
+    val landscape = window.width > window.height
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             FrameKitNavigationBar(
@@ -154,25 +159,21 @@ internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int) {
                 actionEnabled = !state.busy,
                 onAction = viewModel::finish,
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                CameraLayer(
-                    torchRequests = viewModel.torchRequests,
-                    onTorchState = viewModel::onTorchState,
-                    onFlashUnit = viewModel::onFlashUnit,
-                    captureRequests = viewModel.captureRequests,
-                    onFrame = viewModel::onFrame,
-                    onPhoto = viewModel::onPhoto,
-                    onPhotoFailed = viewModel::onPhotoFailed,
-                    onUnavailable = viewModel::onCameraUnavailable,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                QuadOverlay(state.quad, state.frameAspect, state.progress, Modifier.fillMaxSize())
-                Hint(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
-                ShutterFlash(state.shots)
+            if (landscape) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    PreviewArea(state, viewModel, Modifier.weight(1f).fillMaxHeight())
+                    Controls(state, viewModel, vertical = true)
+                }
+            } else {
+                PreviewArea(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                Controls(state, viewModel, vertical = false)
             }
-            Controls(state, viewModel)
         }
-        FrameKitSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 140.dp))
+        FrameKitSnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(bottom = if (landscape) 16.dp else 140.dp, end = if (landscape) CONTROLS_HEIGHT else 0.dp),
+        )
         if (state.busy) {
             Box(Modifier.align(Alignment.Center).frameKitGlass(RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -197,6 +198,27 @@ internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int) {
             ),
             onDismiss = { confirmClose = false },
         )
+    }
+}
+
+/** 카메라 미리보기와 그 위의 문서 테두리·안내·촬영 효과. */
+@Composable
+private fun PreviewArea(state: ScannerUiState, viewModel: ScannerViewModel, modifier: Modifier) {
+    Box(modifier) {
+        CameraLayer(
+            torchRequests = viewModel.torchRequests,
+            onTorchState = viewModel::onTorchState,
+            onFlashUnit = viewModel::onFlashUnit,
+            captureRequests = viewModel.captureRequests,
+            onFrame = viewModel::onFrame,
+            onPhoto = viewModel::onPhoto,
+            onPhotoFailed = viewModel::onPhotoFailed,
+            onUnavailable = viewModel::onCameraUnavailable,
+            modifier = Modifier.fillMaxSize(),
+        )
+        QuadOverlay(state.quad, state.frameAspect, state.progress, Modifier.fillMaxSize())
+        Hint(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+        ShutterFlash(state.shots)
     }
 }
 
@@ -256,13 +278,19 @@ private fun ShutterFlash(shots: Int) {
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }.background(Color.White))
 }
 
+/** 찍은 쪽·셔터·자동 촬영·플래시. [vertical]이면 미리보기 오른쪽에 세로로 놓는다. */
 @Composable
-private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel) {
+private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel, vertical: Boolean) {
     val colors = FrameKitTheme.colors
-    Box(Modifier.fillMaxWidth().height(CONTROLS_HEIGHT).background(Color.Black).padding(horizontal = 24.dp)) {
-        PagesStack(state.pages, onRemoveLast = viewModel::removeLast, modifier = Modifier.align(Alignment.CenterStart))
+    val area = if (vertical) {
+        Modifier.fillMaxHeight().width(CONTROLS_HEIGHT).background(Color.Black).padding(vertical = 24.dp)
+    } else {
+        Modifier.fillMaxWidth().height(CONTROLS_HEIGHT).background(Color.Black).padding(horizontal = 24.dp)
+    }
+    Box(area) {
+        PagesStack(state.pages, onRemoveLast = viewModel::removeLast, modifier = Modifier.align(if (vertical) Alignment.BottomCenter else Alignment.CenterStart))
         Shutter(state.progress, enabled = !state.busy, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
-        Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.align(if (vertical) Alignment.TopCenter else Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             ToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, colors.accent, viewModel::toggleAuto)
             // 플래시가 없는 카메라에서는 켤 수 없으므로 보이지 않는다.
             if (state.hasFlash) ToggleChip(stringResource(R.string.framekit_scan_torch), state.torch, Color(0xFFFFC94D), viewModel::toggleTorch)
