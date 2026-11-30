@@ -57,6 +57,7 @@ import com.naury.framekit.ui.video.editor.AudioDragMode
 import com.naury.framekit.ui.video.editor.TrimEdge
 import com.naury.framekit.video.audio.Waveform
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** 트랙 타임라인의 줄. 위에서 아래 순서다. */
@@ -198,6 +199,10 @@ internal fun TrackTimeline(
             var top = 0f
             lanes.associateWith { lane -> top.also { top += with(density) { (laneHeight(lane) + LANE_GAP).toPx() } } }
         }
+        // 막대를 그리는 위치. 줄 위쪽에서 남는 높이의 절반만큼 내린다.
+        val barTops = remember(laneTops, density) {
+            laneTops.mapValues { (lane, top) -> top + with(density) { ((laneHeight(lane) - barHeight(lane)) / 2).toPx() } }
+        }
         val currentPxPerUs by rememberUpdatedState(pxPerUs)
         val currentTops by rememberUpdatedState(laneTops)
 
@@ -316,8 +321,8 @@ internal fun TrackTimeline(
             }
 
             // 원본 소리 줄
-            laneTops[TrackLane.ORIGINAL]?.let { top ->
-                val h = laneHeight(TrackLane.ORIGINAL).toPx()
+            barTops[TrackLane.ORIGINAL]?.let { top ->
+                val h = barHeight(TrackLane.ORIGINAL).toPx()
                 val base = Color(0xFF4C7DFF)
                 originals.forEach { original ->
                     val left = x(original.range.startUs) + gap / 2
@@ -346,8 +351,8 @@ internal fun TrackTimeline(
 
             // 배경 음악·음성 줄
             listOf(TrackLane.MUSIC to AudioRole.MUSIC, TrackLane.VOICE to AudioRole.VOICE).forEach { (lane, role) ->
-                val top = laneTops[lane] ?: return@forEach
-                val h = laneHeight(lane).toPx()
+                val top = barTops[lane] ?: return@forEach
+                val h = barHeight(lane).toPx()
                 val color = if (role == AudioRole.MUSIC) Color(0xFF2EB67D) else Color(0xFFF59F00)
                 val pieces = audio.filter { it.role == role }
                 if (pieces.isEmpty()) {
@@ -378,8 +383,8 @@ internal fun TrackTimeline(
 
             // 텍스트·가리기 줄
             listOf(TrackLane.OVERLAY to TimelineItemKind.OVERLAY, TrackLane.MASK to TimelineItemKind.MASK).forEach { (lane, kind) ->
-                val top = laneTops[lane] ?: return@forEach
-                val h = laneHeight(lane).toPx()
+                val top = barTops[lane] ?: return@forEach
+                val h = barHeight(lane).toPx()
                 val color = if (kind == TimelineItemKind.OVERLAY) colors.accent.copy(alpha = 0.75f) else Color(0xFF8E8E99)
                 items.filter { it.kind == kind }.forEach { item ->
                     val left = x(item.range.startUs).coerceAtLeast(-10f)
@@ -399,10 +404,11 @@ internal fun TrackTimeline(
             // 줄 이름은 왼쪽에 고정해 어느 줄인지 늘 보이게 한다.
             lanes.filter { it != TrackLane.VIDEO }.forEach { lane ->
                 val label = labels[lane] ?: return@forEach
-                val top = laneTops.getValue(lane)
-                val h = laneHeight(lane).toPx()
-                if (h < 16.dp.toPx()) return@forEach
-                val layout = textMeasurer.measure(label, TextStyle(color = Color.White, fontSize = 10.sp), maxLines = 1)
+                val top = barTops.getValue(lane)
+                val h = barHeight(lane).toPx()
+                // 글자 크기를 키워도 막대 밖으로 넘치지 않게 막대 높이에 맞춰 줄인다.
+                val fontSize = min(10.sp.toPx(), h * LABEL_HEIGHT_RATIO).toSp()
+                val layout = textMeasurer.measure(label, TextStyle(color = Color.White, fontSize = fontSize), maxLines = 1)
                 val pad = 4.dp.toPx()
                 drawRoundRect(Color.Black.copy(alpha = 0.55f), Offset(pad, top + (h - layout.size.height) / 2 - 1.dp.toPx()), Size(layout.size.width + pad * 2, layout.size.height + 2.dp.toPx()), CornerRadius(4.dp.toPx()))
                 drawText(layout, topLeft = Offset(pad * 2, top + (h - layout.size.height) / 2))
@@ -444,29 +450,36 @@ private fun hitTarget(s: Snapshot, lane: TrackLane?, px: Float, handlePx: Float,
     when (lane) {
         TrackLane.VIDEO -> if (s.clipHandles && s.selectedAudioId == null && !s.originalSelected) {
             val clip = s.clips.firstOrNull { it.id == s.selectedClipId } ?: return Hit.None
-            val left = x(clip.outputStartUs)
-            val right = x(clip.outputStartUs + clip.outputDurationUs)
-            if (abs(px - left) <= handlePx) return Hit.ClipEdge(clip.id, TrimEdge.START)
-            if (abs(px - right) <= handlePx) return Hit.ClipEdge(clip.id, TrimEdge.END)
+            edgeAt(px, x(clip.outputStartUs), x(clip.outputStartUs + clip.outputDurationUs), handlePx)?.let { return Hit.ClipEdge(clip.id, it) }
         }
         TrackLane.ORIGINAL -> s.muteSelection?.let { selection ->
-            if (abs(px - x(selection.startUs)) <= handlePx) return Hit.MuteEdge(TrimEdge.START, selection.startUs, selection.endExclusiveUs)
-            if (abs(px - x(selection.endExclusiveUs)) <= handlePx) return Hit.MuteEdge(TrimEdge.END, selection.startUs, selection.endExclusiveUs)
+            edgeAt(px, x(selection.startUs), x(selection.endExclusiveUs), handlePx)?.let { return Hit.MuteEdge(it, selection.startUs, selection.endExclusiveUs) }
         }
         TrackLane.MUSIC, TrackLane.VOICE -> {
             val selected = s.audio.firstOrNull { it.id == s.selectedAudioId && laneOf(it.role) == lane } ?: return Hit.None
             val left = x(selected.range.startUs)
             val right = x(selected.range.endExclusiveUs)
-            // 짧은 조각은 가운데를 옮기기로 남기려고 손잡이 폭을 조각 폭의 1/3로 줄인다.
-            val edge = handlePx.coerceAtMost((right - left) / 3)
-            if (abs(px - left) <= edge) return Hit.AudioDrag(selected.id, AudioDragMode.START)
-            if (abs(px - right) <= edge) return Hit.AudioDrag(selected.id, AudioDragMode.END)
-            if (px > left - slopPx && px < right + slopPx) return Hit.AudioDrag(selected.id, AudioDragMode.MOVE)
+            when (edgeAt(px, left, right, handlePx)) {
+                TrimEdge.START -> return Hit.AudioDrag(selected.id, AudioDragMode.START)
+                TrimEdge.END -> return Hit.AudioDrag(selected.id, AudioDragMode.END)
+                null -> if (px > left - slopPx && px < right + slopPx) return Hit.AudioDrag(selected.id, AudioDragMode.MOVE)
+            }
         }
         else -> Unit
     }
     if (timeAt(px) < 0) return Hit.None
     return Hit.None
+}
+
+// 구간 [left, right]의 어느 끝 손잡이를 눌렀는지. 바깥쪽은 [reach]만큼 잡고, 안쪽은 짧은 구간에서 가운데가 남도록
+// 구간 폭의 1/3까지만 잡는다.
+private fun edgeAt(px: Float, left: Float, right: Float, reach: Float): TrimEdge? {
+    val inward = reach.coerceAtMost((right - left) / 3)
+    return when {
+        px >= left - reach && px <= left + inward -> TrimEdge.START
+        px >= right - inward && px <= right + reach -> TrimEdge.END
+        else -> null
+    }
 }
 
 private fun tap(s: Snapshot, lane: TrackLane?, timeUs: Long, slopUs: Float) {
@@ -492,11 +505,18 @@ private fun laneOf(role: AudioRole) = if (role == AudioRole.MUSIC) TrackLane.MUS
 private fun laneAt(y: Float, tops: Map<TrackLane, Float>, density: androidx.compose.ui.unit.Density): TrackLane? =
     tops.entries.firstOrNull { (lane, top) -> y >= top && y < top + with(density) { (laneHeight(lane) + LANE_GAP).toPx() } }?.key
 
+// 줄이 차지하는 높이. 누르는 범위이기도 해서 얇게 그리는 줄도 손가락으로 고를 수 있게 넉넉히 둔다.
 private fun laneHeight(lane: TrackLane): Dp = when (lane) {
     TrackLane.VIDEO -> 52.dp
-    TrackLane.ORIGINAL -> 20.dp
-    TrackLane.MUSIC, TrackLane.VOICE -> 26.dp
-    TrackLane.OVERLAY, TrackLane.MASK -> 14.dp
+    else -> 40.dp
+}
+
+// 줄 안에 그리는 막대의 높이. 막대는 줄의 세로 가운데에 놓는다.
+private fun barHeight(lane: TrackLane): Dp = when (lane) {
+    TrackLane.VIDEO -> 52.dp
+    TrackLane.ORIGINAL -> 24.dp
+    TrackLane.MUSIC, TrackLane.VOICE -> 30.dp
+    TrackLane.OVERLAY, TrackLane.MASK -> 22.dp
 }
 
 // 양 끝에 잡을 수 있는 손잡이(세로 막대)를 그린다.
@@ -550,7 +570,7 @@ private fun DrawScope.drawLabel(measurer: androidx.compose.ui.text.TextMeasurer,
     if (maxWidth < 12.dp.toPx()) return
     val layout = measurer.measure(
         text,
-        TextStyle(color = color, fontSize = 11.sp),
+        TextStyle(color = color, fontSize = min(11.sp.toPx(), height * LABEL_HEIGHT_RATIO).toSp()),
         overflow = TextOverflow.Ellipsis,
         maxLines = 1,
         constraints = Constraints(maxWidth = maxWidth.toInt().coerceAtLeast(1)),
@@ -577,8 +597,9 @@ private fun visibleTrackTiles(clips: List<TimelineClip>, positionUs: Long, pxPer
     }
 
 private val MUTED = Color(0xFF55555E)
-private val LANE_GAP = 6.dp
-private val HANDLE_TOUCH = 18.dp
+private val LANE_GAP = 2.dp
+private val HANDLE_TOUCH = 24.dp
+private const val LABEL_HEIGHT_RATIO = 0.6f
 private const val MAX_FRAME_PX = 160
 private const val BUCKET_US = 250_000L
 private const val MAX_KEPT_FRAMES = 120
