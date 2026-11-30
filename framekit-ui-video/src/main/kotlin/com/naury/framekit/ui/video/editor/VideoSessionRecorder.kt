@@ -4,6 +4,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.session.EditorSessionStore
+import com.naury.framekit.android.session.ProjectAssetStore
 import com.naury.framekit.android.session.SessionRecord
 import com.naury.framekit.android.session.SourceFingerprint
 import com.naury.framekit.android.session.SourceReference
@@ -145,6 +146,9 @@ internal class VideoSessionRecorder(
 
     /** 다시 열 수 없어 복원하지 않을 이전 세션을 지운다. */
     fun discard(record: SessionRecord) = store.deleteAsync(record.sessionId)
+
+    /** 현재 세션의 에셋 저장소. 세션을 만들지 못했으면 `null`. */
+    fun assets(): ProjectAssetStore? = sessionId?.let(store::assets)
 
     /** 결과 없이 화면이 사라졌다. 오래된 세션 정리가 지울 때까지 파일은 남긴다. */
     fun detach() {

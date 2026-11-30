@@ -21,6 +21,7 @@ import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.result.FrameKitException
 import com.naury.framekit.android.result.FrameKitResult
 import com.naury.framekit.android.session.EditorSessionStore
+import com.naury.framekit.android.session.ProjectAssetStore
 import com.naury.framekit.android.session.SessionRecord
 import com.naury.framekit.android.source.SessionSourceRegistry
 import com.naury.framekit.android.source.SourceLocation
@@ -1680,6 +1681,18 @@ internal class VideoEditorViewModel(
         commitImmediate { it.copy(timeline = it.timeline.copy(overlays = it.timeline.overlays + TimedOverlay(ImageOverlay.Sticker(id, assetId), range))) }
         updateReady { it.copy(selectedOverlayId = id) }
     }
+
+    /** 세션 에셋으로 복사한 사진·로고 스티커([assetId])를 [widthRatio] 너비로 [addSticker]처럼 붙인다. 한 단계다. */
+    fun addImageSticker(assetId: String, widthRatio: Double) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val id = newId()
+        val range = Edit.defaultRange(engine.state.value.positionUs, ready.durationUs, DEFAULT_ITEM_US)
+        commitImmediate { it.copy(timeline = it.timeline.copy(overlays = it.timeline.overlays + TimedOverlay(ImageOverlay.Sticker(id, assetId, widthRatio), range))) }
+        updateReady { it.copy(selectedOverlayId = id) }
+    }
+
+    /** 사진·로고 스티커를 복사해 둘 세션 에셋 저장소. 세션이 없으면 `null`. */
+    fun imageStickerAssets(): ProjectAssetStore? = session?.assets()
 
     override fun selectOverlay(id: String?) = updateReady { it.copy(selectedOverlayId = id) }
 

@@ -33,7 +33,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import com.naury.framekit.core.overlay.ImageOverlay
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.TimelineTimeMapper
-import com.naury.framekit.ui.tool.StickerToolPanel
+import kotlinx.coroutines.launch
 import com.naury.framekit.ui.tool.TextToolPanel
 import com.naury.framekit.ui.video.contract.VideoEditorConfig
 import com.naury.framekit.ui.video.timeline.TimelineClip
@@ -91,6 +91,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -839,7 +840,10 @@ private fun ToolArea(
                         onEndHere = { selected?.let { viewModel.setOverlayEdge(it.overlay.id, start = false) } },
                         onDelete = { selected?.let { viewModel.deleteOverlay(it.overlay.id) } },
                     )
-                    StickerToolPanel(category = state.stickerCategory, onCategory = viewModel::selectStickerCategory, onAdd = viewModel::addSticker)
+                    val snackbar = LocalEditorSnackbar.current
+                    val scope = rememberCoroutineScope()
+                    val failed = stringResource(UiR.string.framekit_sticker_image_failed)
+                    VideoStickerPanel(state, viewModel, onImageFailed = { scope.launch { snackbar.showSnackbar(failed) } })
                 }
                 VideoTool.PRIVACY -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
                     val selected = state.displayed.timeline.privacyMasks.firstOrNull { it.mask.id == state.selectedMaskId }
