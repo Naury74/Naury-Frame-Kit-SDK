@@ -393,7 +393,7 @@ FrameKitRequest(
 | `pageCount` | PDF의 쪽 수. 그 밖에는 `nil` |
 | `recognizedText` | PDF 글자 레이어의 글자 |
 | `fileSize` | 바이트 |
-| `warnings` | `colorSpaceConvertedToSRGB`, `hdrGainMapDropped`, `hdrConvertedToSDR`, `frameRateReduced`, `textRecognitionSkipped` |
+| `warnings` | `colorSpaceConvertedToSRGB`, `hdrGainMapDropped`, `hdrConvertedToSDR`, `frameRateReduced`, `codecFallback`, `qualityReducedForSize`, `textRecognitionSkipped` |
 | `isOriginal` | 편집 없이 보낸 원본이면 `true` |
 
 ### 오류 처리
@@ -522,10 +522,59 @@ FrameKitRequest(input: .pickMultiple(maxItems: 10), image: ImageEditorConfig(wat
 ```
 
 - 원본: `.pick`·`.pickMultiple`(영상만 보임), `.file`·`.files`, `.capture`(영상 녹화). `.data`는 쓸 수 없습니다.
-- 도구(`VideoTool`): 구간, 자르기, 회전, 화면 비율(맞추기·채우기), 보정, 필터, 속도(0.25~4배, 음높이 유지), 소리, 텍스트, 스티커, 가리기(사각형·원, 최대 8개), 워터마크.
+- 도구(`VideoTool`): 구간, 자르기, 회전, 화면 비율(맞추기·채우기), 보정, 필터, 속도(0.25~4배, 음높이 유지), 소리, 텍스트, 스티커, 가리기(사각형·원, 최대 8개), 워터마크, 전환(`transition`), 프레임(`frame`).
 - 클립은 최대 `maxClipCount`개를 이어 붙이고, 재생 위치에서 나누고, 순서를 바꾸고, 지웁니다. 결과 전체 길이는 `maxTimelineDuration`(기본 10분, 최대 1시간)을 넘지 않습니다.
-- 결과: H.264 + AAC MP4(SDR). `VideoExportConfig`의 `maxShortSide`(기본 1080, 144~2160)와 `maxFrameRate`(기본 30, 1~60)로 크기와 초당 프레임을 정합니다. 원본보다 키우지 않고 긴 변은 4096을 넘지 않습니다.
+- 결과: H.264(또는 HEVC) + AAC MP4(SDR). 원본보다 키우지 않고 긴 변은 4096을 넘지 않습니다.
 - HDR 영상은 SDR로 바꾸고 `hdrConvertedToSDR` 경고를, 초당 프레임을 줄였으면 `frameRateReduced` 경고를 붙입니다.
+
+### 영상 저장 설정
+
+```swift
+VideoExportConfig(maxShortSide: 720, quality: .standard, codec: .hevc, maxFileSize: 25_000_000)
+```
+
+| `VideoExportConfig` | 기본값 | 내용 |
+| --- | --- | --- |
+| `maxShortSide` | 1080 | 짧은 변 상한(144~2160px) |
+| `maxFrameRate` | 30 | 초당 프레임 상한(1~60) |
+| `quality` | `.high` | `.low`·`.standard`·`.high`. 화소·프레임당 비트 수로 비트레이트를 정함 |
+| `codec` | `.h264` | `.hevc`는 같은 화질에서 파일이 작음. HEVC 인코더가 없는 기기에서는 H.264로 저장하고 `codecFallback` 경고를 붙임 |
+| `maxVideoBitrate` | 없음 | 영상 비트레이트 상한(bps, 100 000 이상) |
+| `maxFileSize` | 없음 | 결과 파일 크기 상한(바이트, 100 000 이상) |
+
+- `maxFileSize`를 넘을 것 같으면 비트레이트를 낮추고 `qualityReducedForSize` 경고를 붙입니다. 저장한 파일이 그래도 크면 한 번 더 낮춰 저장합니다.
+- 낮은 화질로도 맞출 수 없으면(영상이 너무 길거나 해상도가 높음) 저장하지 않습니다. 편집기는 크기 상한 안에 맞출 수 없다는 안내를 보이고 편집을 이어 가며, 혼합 편집에서는 그 항목이 `unsupportedOperation`으로 실패합니다.
+- 기본값(높은 화질·H.264·상한 없음)은 이전 판과 같은 방식으로 저장합니다.
+
+### 저장 화면
+
+`VideoEditorConfig(saveOptions: VideoSaveOptions())`를 주면 저장을 누를 때 해상도·화질을 고르는 화면이 뜹니다. `nil`(기본)이면 바로 저장합니다.
+
+| `VideoSaveOptions` | 기본값 | 내용 |
+| --- | --- | --- |
+| `resolutions` | `[480, 720, 1080]` | 짧은 변 상한 선택지. `maxShortSide`보다 큰 값은 빠지고, 원본이 작아 같은 크기가 되는 값은 하나로 합칩니다 |
+| `qualities` | 모두 | 화질 선택지 |
+| `allowHEVC` | `true` | 기기에 HEVC 인코더가 있을 때만 'HEVC로 작게' 켜기가 보입니다 |
+
+- 처음 선택은 `VideoExportConfig` 값이고, 고른 값마다 예상 크기를 보입니다. `maxFileSize`에 맞출 수 없는 선택이면 저장 단추가 꺼집니다.
+- 예상 크기는 비트레이트로 계산한 값이라 실제 파일과 조금 다를 수 있습니다.
+
+### 전환
+
+`VideoTool.transition`을 켜 두면 타임라인의 클립 경계마다 표시가 보이고, 누르면 '검은 화면으로'·'흰 화면으로'와 길이(0.5·1·1.5·2초)를 고릅니다.
+
+- 앞 클립 끝 절반 동안 색으로 사라지고 다음 클립 처음 절반 동안 나타납니다. 결과 길이는 바뀌지 않으며, 클립이 짧으면 그 클립 길이의 절반까지만 씁니다.
+- 화면에만 적용하고 소리는 그대로 이어집니다. 텍스트·스티커·가리기·워터마크는 전환 위에 그대로 보입니다.
+- 전환은 앞 클립을 따라갑니다. 클립 순서를 바꾸면 함께 옮겨지고, 마지막 자리로 가면 쓰이지 않으며, 클립을 지우면 함께 지워집니다.
+
+### 프레임 사진과 정지 화면
+
+`VideoTool.frame`은 재생 위치의 프레임으로 두 가지를 합니다.
+
+- 사진으로 저장: 결과와 같은 모양(자르기·색·화면 비율·전환·가리기·텍스트·워터마크)을 저장 크기(`maxShortSide`) JPEG로 만듭니다. 최대 `VideoEditorConfig.maxFrameGrabs`장(기본 10, 0~20, 0이면 숨김)이며 실행 취소 대상이 아닙니다.
+- 사진은 영상을 저장할 때 함께 전달됩니다: `outputs`는 `[영상, 사진1, 사진2, …]`(찍은 순서), `output`은 영상입니다. 저장하지 않고 닫으면 사진은 지워집니다.
+- 정지 화면 넣기: 그 프레임을 1·2·3·5초 동안 멈춰 보여 주는 클립을 넣습니다. 클립 가운데면 그 자리에서 나눠 사이에 넣고, 경계에 가까우면 경계에 넣습니다. 소리는 없고 클립의 자르기·색은 그대로이며, `maxClipCount`·`maxTimelineDuration`을 넘으면 넣지 않습니다.
+- 정지 화면 클립은 나누기·옮기기·지우기·자르기·색 도구를 쓸 수 있고, 구간·속도·원본 소리 조절은 숨겨집니다.
 
 ### 타임라인
 
