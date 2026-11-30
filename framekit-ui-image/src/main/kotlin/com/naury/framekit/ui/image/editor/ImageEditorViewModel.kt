@@ -1,6 +1,10 @@
 package com.naury.framekit.ui.image.editor
 
 import com.naury.framekit.core.overlay.Watermark
+import com.naury.framekit.core.overlay.WatermarkPattern
+import com.naury.framekit.core.overlay.WatermarkPosition
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import android.graphics.Canvas
 import com.naury.framekit.core.model.PixelSize
 import com.naury.framekit.core.model.SourceMetadata
@@ -117,7 +121,7 @@ internal class ImageEditorViewModel(
     private val snapshotDebounceMillis: Long = SNAPSHOT_DEBOUNCE_MILLIS,
     private val contentResolver: ContentResolver? = null,
     private val colorRenderer: ColorEffectRenderer = CpuColorEffectRenderer,
-    renderDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val backgroundRemover: BackgroundRemover? = null,
     private val assetFallback: ProjectAssetStore? = null,
     private val captureFile: (() -> Pair<File, Uri>)? = null,
@@ -146,8 +150,15 @@ internal class ImageEditorViewModel(
     // 워터마크 도구를 다시 열 때 채울 마지막 값, 여러 장에서 모든 사진에 넣을 워터마크(사용자가 바꾼 적이 있을 때만).
     private var lastWatermark: Watermark? = null
     private var sharedWatermark: Shared? = null
+        set(value) {
+            field = value
+            savedState[KEY_SHARED_WATERMARK] = value?.let { SavedWatermark.of(it.watermark) }
+        }
 
     private data class Shared(val watermark: Watermark?)
+
+    // 프로세스가 끝난 뒤 아직 열지 않은 쪽의 디스크 세션을 읽는 작업. 쪽을 열거나 저장하기 전에 끝나기를 기다린다.
+    private var pageRestore: Job? = null
     // 여러 장을 편집할 때 사진마다 따로 세션을 둔다. 첫 사진은 이전 버전과 같은 키를 쓴다.
     private val recorders = mutableMapOf<String, ImageSessionRecorder>()
     private var session: ImageSessionRecorder = recorderFor(MAIN_PAGE_ID)
@@ -326,8 +337,66 @@ internal class ImageEditorViewModel(
         val originalById = if (originalIds.size == originals.size) originalIds.zip(originals).toMap() else emptyMap()
         inputs.forEachIndexed { index, input -> pages += Page(ids[index], input, originalById[ids[index]]) }
         pagesChanged = savedState.get<Boolean>(KEY_PAGES_CHANGED) == true
-        loadPage(savedState.get<Int>(KEY_PAGE_INDEX)?.coerceIn(pages.indices) ?: 0, stash = false)
+        savedState.get<SavedWatermark>(KEY_SHARED_WATERMARK)?.let { sharedWatermark = Shared(it.toModel()) }
+        pageIndex = savedState.get<Int>(KEY_PAGE_INDEX)?.coerceIn(pages.indices) ?: 0
+        restoreOtherPages()
+        loadPage(pageIndex, stash = false)
         loadPageThumbnails()
+    }
+
+    // 지금 쪽 말고 다른 쪽의 디스크 세션도 읽어 둔다. 읽지 않으면 저장·닫기 확인·미리보기에서 그 쪽의 편집이 빠진다.
+    private fun restoreOtherPages() {
+        val current = pages.getOrNull(pageIndex)
+        val targets = pages.filter { it !== current && it.transaction == null }.map { it to recorderFor(it.id) }
+        if (targets.isEmpty()) return
+        pageRestore = viewModelScope.launch {
+            targets.forEach { (page, recorder) ->
+                val restored = withContext(ioDispatcher) { restoreUnopenedPage(page, recorder) } ?: return@forEach
+                if (page.transaction != null) return@forEach
+                page.transaction = restored
+                renderRestoredThumbnail(page, recorder, restored.history.current)
+            }
+        }
+    }
+
+    // 세션이 남아 있으면 연결하고 커밋된 편집을 돌려준다. 세션이 없거나 원본을 열 수 없으면 `null`. IO 스레드에서 부른다.
+    private fun restoreUnopenedPage(page: Page, recorder: ImageSessionRecorder): HistoryTransaction<ImageProject>? = try {
+        if (recorder.isAttached) {
+            null
+        } else {
+            recorder.loadPrevious()?.let { previous ->
+                val (sourceId, info) = openPage(page)
+                restoredTransaction(recorder, recorder.attach(previous, page.input, info), sourceId, info).first
+            }
+        }
+    } catch (error: FrameKitException) {
+        logFailure("restore", error)
+        null
+    } catch (error: Exception) {
+        logFailure("restore", FrameKitException(EditorErrorCode.UNKNOWN, cause = error))
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
+    private suspend fun renderRestoredThumbnail(page: Page, recorder: ImageSessionRecorder, project: ImageProject) {
+        val info = page.info ?: return
+        val inputs = withContext(ioDispatcher) {
+            try {
+                val decoded = BitmapDecoder(registry, contentResolver).decode(info, SampleSize.forMinimumLongEdge(info.encodedSize, PAGE_THUMBNAIL_PX))
+                val mask = project.cutout?.let { cutout -> (recorder.assets() ?: assetFallback)?.let { CutoutMasks.load(it, cutout.maskAssetId) } }
+                decoded to mask
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        } ?: return
+        val (decoded, mask) = inputs
+        val thumbnail = withContext(renderDispatcher) { renderPageThumbnail(PageThumbnailRequest(page.id, decoded, project, info.metadata, mask)) } ?: return
+        if (pages.any { it.id == page.id }) _pageThumbnails.update { it + (page.id to thumbnail) }
     }
 
     private fun setPages(inputs: List<EditorInput>) {
@@ -362,12 +431,16 @@ internal class ImageEditorViewModel(
         pageIndex = index
         savedState[KEY_PAGE_INDEX] = index
         val page = pages[index]
-        session = recorderFor(page.id)
-        if (page.transaction != null || session.isAttached) {
+        val recorder = recorderFor(page.id)
+        session = recorder
+        val restoring = pageRestore?.takeIf { it.isActive }
+        if (page.transaction != null || (recorder.isAttached && restoring == null)) {
             load(page)
         } else {
             viewModelScope.launch {
-                pendingRestore = withContext(ioDispatcher) { session.loadPrevious() }
+                // 다른 쪽 세션을 읽는 중이면 같은 세션을 두 번 연결하지 않도록 끝나기를 기다린다.
+                restoring?.join()
+                if (page.transaction == null && !recorder.isAttached) pendingRestore = withContext(ioDispatcher) { recorder.loadPrevious() }
                 load(page)
             }
         }
@@ -568,6 +641,16 @@ internal class ImageEditorViewModel(
         info: ImageSourceInfo,
         preview: DecodedImage,
     ): ImageEditorUiState.Ready {
+        val (transaction, notice) = restoredTransaction(session, restored, sourceId, info)
+        return ImageEditorUiState.Ready(preview, info, transaction, notice = notice)
+    }
+
+    private fun restoredTransaction(
+        recorder: ImageSessionRecorder,
+        restored: SessionRecord?,
+        sourceId: SourceId,
+        info: ImageSourceInfo,
+    ): Pair<HistoryTransaction<ImageProject>, SessionNotice?> {
         val projectId = ProjectId(restored?.snapshot?.projectId ?: UUID.randomUUID().toString())
         val baseline = ImageProject(projectId, sourceId, watermark = config.watermark?.initialWatermark, grainSeed = restored?.snapshot?.grainSeed ?: Random.nextLong())
         // 저장된 값이 지금 원본에 맞지 않으면(예: crop 범위 밖) 복원하지 않고 처음부터 연다.
@@ -587,8 +670,8 @@ internal class ImageEditorViewModel(
             committed != null && !committed.sameContentAs(baseline) -> SessionNotice.RESTORED
             else -> null
         }
-        if (restored?.exportWasInterrupted == true) session.saveCommitted(transaction.history.current)
-        return ImageEditorUiState.Ready(preview, info, transaction, notice = notice)
+        if (restored?.exportWasInterrupted == true) recorder.saveCommitted(transaction.history.current)
+        return transaction to notice
     }
 
     fun dismissNotice() = updateReady { it.copy(notice = null) }
@@ -889,7 +972,10 @@ internal class ImageEditorViewModel(
             if (index == pageIndex) return@forEachIndexed
             val transaction = page.transaction ?: return@forEachIndexed
             if (transaction.history.current.watermark != watermark) {
-                page.transaction = transaction.update(transaction.history.current.copy(watermark = watermark)).commit()
+                val updated = transaction.update(transaction.history.current.copy(watermark = watermark)).commit()
+                page.transaction = updated
+                // 디스크 세션에도 기록해, 프로세스가 끝난 뒤에도 다른 쪽의 워터마크가 남게 한다.
+                recorders[page.id]?.saveCommitted(updated.history.current)
             }
         }
         pagesChanged = true
@@ -1532,8 +1618,13 @@ internal class ImageEditorViewModel(
         exportJob = viewModelScope.launch {
             val produced = mutableListOf<EditedMedia>()
             try {
+                pageRestore?.join()
+                val pageRecorders = pages.associate { it.id to recorderFor(it.id) }
                 val jobs = withContext(ioDispatcher) {
                     pages.map { page ->
+                        val recorder = pageRecorders.getValue(page.id)
+                        // 프로세스가 끝난 뒤 다시 열지 않은 쪽도 디스크 세션의 편집을 넣는다.
+                        if (page.transaction == null) restoreUnopenedPage(page, recorder)?.let { page.transaction = it }
                         val (sourceId, info) = openPage(page)
                         val project = page.transaction?.history?.current
                             ?: ImageProject(
@@ -1542,7 +1633,7 @@ internal class ImageEditorViewModel(
                                 watermark = sharedWatermark?.watermark ?: config.watermark?.initialWatermark,
                                 grainSeed = Random.nextLong(),
                             )
-                        PdfPage(enforced(project), info, recorders[page.id]?.assets() ?: assetFallback)
+                        PdfPage(enforced(project), info, recorder.assets() ?: assetFallback)
                     }
                 }
                 val total = jobs.size
@@ -1717,6 +1808,7 @@ internal class ImageEditorViewModel(
         const val KEY_PAGES_CHANGED = "framekit_pages_changed"
         const val KEY_PAGE_ORIGINAL_IDS = "framekit_page_original_ids"
         const val KEY_PAGE_ORIGINALS = "framekit_page_originals"
+        const val KEY_SHARED_WATERMARK = "framekit_shared_watermark"
         const val DEFAULT_MEMORY_BUDGET = 256L * 1024 * 1024
         const val MIN_DOCUMENT_CHARACTERS = 20
         const val DOCUMENT_STALE_MILLIS = 7L * 24 * 60 * 60 * 1000
@@ -1768,3 +1860,44 @@ private class Page(val id: String, val input: EditorInput, val original: EditorI
 // 위치가 바뀌는 편집(자르기·텍스트·스티커·그리기·가리기·배경 제거)이 있으면 `true`. 문서를 펴면 이것들은 초기화된다.
 private val ImageProject.hasPlacedEdits: Boolean
     get() = geometry != GeometryEdit() || overlays.isNotEmpty() || drawing.isNotEmpty() || privacyMasks.isNotEmpty() || cutout != null
+
+/** 여러 장에 함께 넣은 워터마크의 저장 형태. [text]가 `null`이면 모든 쪽에서 워터마크를 뺐다는 뜻이다. */
+@Parcelize
+private data class SavedWatermark(
+    val text: String?,
+    val pattern: String,
+    val position: String,
+    val sizeRatio: Double,
+    val opacity: Double,
+    val colorArgb: Int,
+    val rotationDegrees: Double,
+    val density: Double,
+    val shadow: Boolean,
+    val background: Boolean,
+    val fontId: String,
+) : Parcelable {
+    fun toModel(): Watermark? = text?.let {
+        Watermark(
+            text = it,
+            pattern = WatermarkPattern.entries.firstOrNull { entry -> entry.name == pattern } ?: WatermarkPattern.SINGLE,
+            position = WatermarkPosition.entries.firstOrNull { entry -> entry.name == position } ?: WatermarkPosition.BOTTOM_END,
+            sizeRatio = sizeRatio,
+            opacity = opacity,
+            colorArgb = colorArgb,
+            rotationDegrees = rotationDegrees,
+            density = density,
+            shadow = shadow,
+            background = background,
+            fontId = fontId,
+        )
+    }
+
+    companion object {
+        fun of(watermark: Watermark?): SavedWatermark {
+            val w = watermark ?: Watermark("")
+            return SavedWatermark(
+                watermark?.text, w.pattern.name, w.position.name, w.sizeRatio, w.opacity, w.colorArgb, w.rotationDegrees, w.density, w.shadow, w.background, w.fontId,
+            )
+        }
+    }
+}

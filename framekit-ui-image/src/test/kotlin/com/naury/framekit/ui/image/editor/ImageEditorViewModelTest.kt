@@ -1030,6 +1030,44 @@ class ImageEditorViewModelTest {
     }
 
     @Test
+    fun `edits on another page survive process death in close prompt and save`() {
+        val savedState = SavedStateHandle()
+        val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
+        val before = viewModel(inputs, savedState)
+        before.selectPage(1)
+        before.selectTool(ImageTool.ROTATE)
+        before.rotateRight()
+        before.applyTool()
+        before.selectPage(0)
+
+        // 지금 쪽(0)은 편집하지 않았어도 다른 쪽의 편집 때문에 닫기 전에 묻는다.
+        val after = viewModel(inputs, savedState)
+        assertThat(ready(after).pageIndex).isEqualTo(0)
+        after.requestClose()
+        assertThat(ready(after).showDiscardDialog).isTrue()
+        after.dismissDiscard()
+
+        after.save()
+        val result = after.result.value as FrameKitResult.Success
+        assertThat(result.outputs.map { it.width to it.height }).containsExactly(400 to 200, 240 to 120).inOrder()
+    }
+
+    @Test
+    fun `shared watermark reaches pages opened after process death`() {
+        val savedState = SavedStateHandle()
+        val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
+        val before = viewModel(inputs, savedState)
+        before.selectTool(ImageTool.WATERMARK)
+        before.updateWatermark { it.copy(text = "© Naury") }
+        before.applyTool()
+
+        val after = viewModel(inputs, savedState)
+        after.selectPage(1)
+
+        assertThat(ready(after).transaction.history.current.watermark?.text).isEqualTo("© Naury")
+    }
+
+    @Test
     fun `pages can be reordered removed and combined into one pdf`() {
         val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
         val viewModel = viewModel(inputs, export = ImageExportConfig(format = ImageFormat.PDF))
