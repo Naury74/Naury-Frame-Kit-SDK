@@ -16,6 +16,9 @@ struct LabelKeyTests {
         keys += MotionTransition.allCases.map(\.labelKey) + LoopMode.allCases.map(\.labelKey) + MotionFit.allCases.map(\.labelKey)
         keys += MotionFormat.allCases.flatMap { [$0.labelKey, $0.helpKey] } + MotionSize.allCases.map(\.labelKey)
         keys += ImageTool.allCases.map(\.labelKey) + VideoTool.allCases.map(\.labelKey)
+        keys += VideoQuality.allCases.map(\.labelKey) + ClipTransitionState.Kind.allCases.map(\.labelKey)
+        keys += ["freeze_frame", "frame_save_photo", "frame_freeze", "frame_freeze_length", "transition_duration", "transition_remove",
+                 "video_save_title", "video_save_resolution", "video_save_quality", "video_codec_hevc"]
         keys += MotionTool.allCases.map(\.labelKey) + AdjustKind.allCases.map(\.labelKey) + AudioTool.allCases.map(\.labelKey)
         keys += EditorCatalog.builtInFonts.map(CatalogLabelKeys.font)
         keys += CatalogLabelKeys.builtInFilterIds.map(CatalogLabelKeys.filter)

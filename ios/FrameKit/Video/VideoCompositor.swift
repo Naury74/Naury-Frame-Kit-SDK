@@ -26,9 +26,10 @@ final class VideoInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     }
 }
 
-/// 모든 프레임에 공통인 정보: 화면 크기, 시간이 정해진 가리기·요소, 워터마크.
+/// 모든 프레임에 공통인 정보: 화면 크기, 클립 경계 전환, 시간이 정해진 가리기·요소, 워터마크.
 final class VideoFrameExtras: @unchecked Sendable {
     let size: CGSize
+    let transitions: [TransitionMath.Window]
     let masks: [TimedMask]
     let overlays: [TimedOverlay]
     let watermark: WatermarkSpec?
@@ -37,11 +38,28 @@ final class VideoFrameExtras: @unchecked Sendable {
     private var maskCache: [String: CIImage] = [:]
     private let lock = NSLock()
 
-    init(size: CGSize, masks: [TimedMask], overlays: [TimedOverlay], watermark: WatermarkSpec?) {
+    init(size: CGSize, transitions: [TransitionMath.Window] = [], masks: [TimedMask], overlays: [TimedOverlay], watermark: WatermarkSpec?) {
         self.size = size
+        self.transitions = transitions
         self.masks = masks
         self.overlays = overlays
         self.watermark = watermark?.isValid == true ? watermark : nil
+    }
+
+    /// [t]의 전환 색을 [image]에 덮는다. 섞기는 sRGB 값에서 한다.
+    func applyFade(_ image: CIImage, at t: Micros) -> CIImage {
+        guard let fade = TransitionMath.fade(transitions, at: t), fade.amount > 0 else { return image }
+        let keep = CGFloat(1 - fade.amount)
+        let bias = fade.kind == .fadeWhite ? CGFloat(fade.amount) : 0
+        return image.applyingFilter("CILinearToSRGBToneCurve")
+            .applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: keep, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: keep, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: keep, w: 0),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBiasVector": CIVector(x: bias, y: bias, z: bias, w: 0),
+            ])
+            .applyingFilter("CISRGBToneCurveToLinear")
     }
 
     var isEmpty: Bool { masks.isEmpty && overlays.isEmpty && watermark == nil }
@@ -97,7 +115,7 @@ final class VideoFrameExtras: @unchecked Sendable {
     }
 }
 
-/// 프레임마다 방향·기하·화면 비율·색·가리기·요소를 적용하는 합성기.
+/// 프레임마다 방향·기하·화면 비율·색·전환·가리기·요소를 적용하는 합성기.
 final class FrameKitCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.naurylab.framekit.compositor")
     private let context = CIContext(options: [.cacheIntermediates: false])
@@ -138,6 +156,8 @@ final class FrameKitCompositor: NSObject, AVVideoCompositing, @unchecked Sendabl
                 image = pipeline.videoApply(image, spec: spec, width: size.width, height: size.height)
             }
             let t = request.compositionTime.micros
+            // 전환은 화면에만, 가리기·요소·워터마크보다 먼저 적용한다.
+            image = frame.applyFade(image, at: t).cropped(to: canvas)
             let shortEdge = min(size.width, size.height)
             for timed in frame.masks where timed.range.contains(t) {
                 guard let shape = frame.maskShape(timed.mask) else { continue }

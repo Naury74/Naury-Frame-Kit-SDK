@@ -36,6 +36,10 @@ public enum ExportWarning: String, Sendable {
     case hdrConvertedToSDR
     /// 초당 프레임 상한을 넘어 프레임을 줄였다.
     case frameRateReduced
+    /// HEVC 인코더가 없어 H.264로 저장했다.
+    case codecFallback
+    /// 파일 크기 상한에 맞추려고 영상 비트레이트를 낮췄다.
+    case qualityReducedForSize
 }
 
 /// 저장된 결과 파일.

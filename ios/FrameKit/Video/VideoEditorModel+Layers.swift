@@ -11,9 +11,12 @@ extension VideoEditorModel: LayerToolHost {
         selectedAudioId = nil
         originalSelected = false
         muteSelection = nil
+        selectedTransitionAfter = nil
     }
 
-    var hasTimelineSelection: Bool { selectedAudioId != nil || originalSelected || selectedMaskId != nil || selectedOverlayId != nil }
+    var hasTimelineSelection: Bool {
+        selectedAudioId != nil || originalSelected || selectedMaskId != nil || selectedOverlayId != nil || selectedTransitionAfter != nil
+    }
 
     /// [position]부터 [length]. 끝을 넘으면 앞으로 당긴다.
     func defaultRange(_ length: Micros = VideoEditorModel.defaultItemUs) -> TimeRangeUs {

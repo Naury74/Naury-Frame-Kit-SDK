@@ -128,6 +128,20 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     @Published var musicPickerRole = AudioRole.music
     @Published var showRecorder = false
     private var lastWatermark: WatermarkSpec?
+    /// 고른 클립 경계(앞 클립 id). 있으면 전환 조작부가 보인다.
+    @Published var selectedTransitionAfter: String?
+    /// 넣을 정지 화면 길이(µs).
+    @Published var freezeLength: Micros = FreezeFrameMath.defaultDuration
+    /// 저장하면 영상과 함께 넘길 프레임 사진. 찍은 순서다.
+    @Published var grabbedFrames: [GrabbedFrame] = []
+    @Published var grabbing = false
+    @Published var showSaveSheet = false
+    /// 저장 화면에서 고른 짧은 변 상한·화질·HEVC.
+    @Published var saveShortSide = 1080
+    @Published var saveQuality = VideoQuality.high
+    @Published var saveHEVC = false
+    /// 다시 시도할 때 쓸 마지막 저장 설정.
+    private var lastExport: (config: VideoExportConfig, useWriter: Bool)?
 
     private var rebuildTask: Task<Void, Never>?
     private var exportTask: Task<Void, Never>?
@@ -164,7 +178,18 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     var isDirty: Bool { history.isDirty || (working.map { !$0.sameContent(as: history.current) } ?? false) }
     var canUndo: Bool { request.config.allowUndo && history.canUndo && export == nil && working == nil }
     var canRedo: Bool { request.config.allowRedo && history.canRedo && export == nil && working == nil }
-    var railTools: [VideoTool] { tools.filter { $0 != .trim || request.config.maxClipCount == 1 } }
+    /// 전환은 타임라인에서 고르므로 도구 줄에 없다. 정지 화면을 고르면 구간·속도는 숨긴다.
+    var railTools: [VideoTool] {
+        let freeze = selectedClip?.freezeFrame == true
+        return tools.filter { tool in
+            switch tool {
+            case .transition: false
+            case .trim: request.config.maxClipCount == 1 && !freeze
+            case .speed: !freeze
+            default: true
+            }
+        }
+    }
     var toolHasChanges: Bool {
         guard activeTool != nil else { return false }
         if activeTool?.isDraft == true {
@@ -178,7 +203,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         }
         return toolEntry.map { !$0.sameContent(as: displayed) } ?? false
     }
-    var selectedHasAudio: Bool { selectedSource?.hasAudio == true }
+    var selectedHasAudio: Bool { selectedSource?.hasAudio == true && selectedClip?.freezeFrame != true }
 
     // MARK: - 열기
 
@@ -363,7 +388,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             audioSources = audio
             thumbnailer = VideoThumbnailer(sources: sources)
             audioSources.indices.forEach(loadWave)
-            history = VideoHistory(current: state.current, baseline: state.baseline)
+            var current = state.current, baseline = state.baseline
+            current.pruneTransitions()
+            baseline.pruneTransitions()
+            history = VideoHistory(current: current, baseline: baseline)
             selectedClipId = state.current.clips.first?.id
             phase = .ready
             observePlayer()
@@ -485,8 +513,8 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     // MARK: - 도구
 
     func selectTool(_ tool: VideoTool) {
-        guard phase == .ready, export == nil else { return }
-        if tool.isDraft || tool == .sticker { pause() }
+        guard phase == .ready, export == nil, tool != .transition else { return }
+        if tool.isDraft || tool == .sticker || tool == .frame { pause() }
         activeTool = tool
         if tool.isDraft { working = history.current } else { toolEntry = history.current }
         if tool == .crop { cropAspect = .free }
@@ -566,6 +594,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     private func ensureSelection() {
         if !displayed.clips.contains(where: { $0.id == selectedClipId }) { selectedClipId = displayed.clips.first?.id }
+        if let id = selectedTransitionAfter, !hasBoundary(after: id) { selectedTransitionAfter = nil }
     }
 
     /// 바로 반영되는 도구는 기록에 남기고, 적용 전 도구는 작업 상태만 바꾼다.
@@ -602,17 +631,10 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     func splitAtPlayhead() {
         guard displayed.clips.count < request.config.maxClipCount else { showNotice("clip_limit"); return }
-        guard let found = displayed.locate(position), found.index < displayed.clips.count else { return }
-        let clip = displayed.clips[found.index]
-        let leftOut = position - found.clipStart
-        let rightOut = clip.outputDuration - leftOut
-        guard leftOut >= minClip, rightOut >= minClip else { showNotice("split_unavailable"); return }
-        var left = clip, right = clip
-        left.sourceRange.end = found.sourceTime
-        right.sourceRange.start = found.sourceTime
-        right.id = "clip-\(UUID().uuidString.prefix(8))"
-        change { edit in edit.clips.replaceSubrange(found.index...found.index, with: [left, right]) }
-        selectedClipId = right.id
+        let id = "clip-\(UUID().uuidString.prefix(8))"
+        guard let next = displayed.splitting(at: position, minClip: minClip, newId: id) else { showNotice("split_unavailable"); return }
+        change { $0 = next }
+        selectedClipId = id
     }
 
     func moveSelectedClip(by offset: Int) {
@@ -628,6 +650,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         change { edit in
             edit.clips.remove(at: index)
             edit.clampTimed()
+            edit.pruneTransitions()
         }
         selectedClipId = displayed.clips[min(index, displayed.clips.count - 1)].id
         seek(to: min(position, duration))
@@ -643,7 +666,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     /// 구간 손잡이를 끈다. 값은 원본 시각.
     func dragTrim(start: Bool, to sourceTime: Micros) {
-        guard let index = selectedIndex else { return }
+        guard let index = selectedIndex, !displayed.clips[index].freezeFrame else { return }
         let clip = displayed.clips[index]
         if trimStart == nil { trimStart = clip }
         let others = duration - clip.outputDuration
@@ -679,6 +702,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
     }
 
     func selectSpeed(_ speed: Double) {
+        guard selectedClip?.freezeFrame != true else { return }
         if let problem = speedAllowed(speed) { showNotice(problem); return }
         changeSelectedClip { $0.speed = speed }
         if let index = selectedIndex { seek(to: displayed.clipStarts[index]) }
@@ -739,29 +763,77 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     // MARK: - 저장
 
-    func save() {
+    /// 저장 단추. 저장 화면이 있으면 그것을 띄우고, 없으면 바로 저장한다.
+    func requestSave() {
+        guard phase == .ready, export == nil, !displayed.clips.isEmpty else { return }
+        guard request.config.saveOptions != nil else { save(); return }
+        if let tool = activeTool {
+            if tool.isDraft { applyTool() } else if working != nil { showNotice("apply_first"); return } else { closeTool() }
+        }
+        pause()
+        prepareSaveSelection()
+        showSaveSheet = true
+    }
+
+    /// 호스트 저장 설정으로 바로 저장한다.
+    func save() { startExport(config: request.export, useWriter: false) }
+
+    /// 저장 화면에서 고른 값으로 저장한다.
+    func saveWithSelection() {
+        showSaveSheet = false
+        startExport(config: selectedExportConfig, useWriter: true)
+    }
+
+    private func startExport(config: VideoExportConfig, useWriter: Bool) {
         guard phase == .ready, export == nil, !displayed.clips.isEmpty else { return }
         if let tool = activeTool {
             if tool.isDraft { applyTool() } else if working != nil { showNotice("apply_first"); return } else { closeTool() }
         }
         pause()
+        lastExport = (config, useWriter)
         var edit = history.current
         if let config = request.config.watermark, config.locked { edit.watermark = config.spec }
-        let sources = sources, audio = audioSources, config = request.export
+        let sources = sources, audio = audioSources
+        if VideoExporter.plan(edit, sources: sources, audio: audio, config: config).unreachableBytes != nil {
+            sizeUnreachable()
+            return
+        }
         export = .running(.encoding, nil)
         IdleTimerHold.acquire()
         exportTask = Task {
             defer { IdleTimerHold.release() }
             do {
-                let media = try await VideoExporter.export(edit, sources: sources, audio: audio, config: config) { fraction in
+                let media = try await VideoExporter.export(edit, sources: sources, audio: audio, config: config, useWriter: useWriter) { fraction in
                     Task { @MainActor in if case .running = self.export { self.export = .running(.encoding, fraction) } }
                 }
-                finish(.success(output: media, outputs: [media]))
+                var outputs = [media]
+                do {
+                    for frame in grabbedFrames { outputs.append(try VideoFrameGrabber.publish(frame)) }
+                } catch {
+                    // 사진 하나라도 옮기지 못하면 이번에 만든 결과를 모두 지운다.
+                    outputs.forEach { FrameKitOutputs.delete($0.url) }
+                    grabbedFrames.removeFirst(outputs.count - 1)
+                    throw error
+                }
+                grabbedFrames = []
+                finish(.success(output: media, outputs: outputs))
             } catch is CancellationError {
                 export = nil
+            } catch is VideoSizeUnreachable {
+                export = nil
+                sizeUnreachable()
             } catch {
                 export = .failed((error as? EditorError) ?? .logged(.unknown, "video export: \(error)"))
             }
+        }
+    }
+
+    /// 크기 상한에 맞출 수 없다. 편집기에서는 안내만 보이고, 혼합 편집이 저장을 맡았으면 오류로 알린다.
+    private func sizeUnreachable() {
+        if onExternalFinish != nil {
+            export = .failed(.logged(.unsupportedOperation, "size unreachable"))
+        } else {
+            showNotice("video_size_unreachable")
         }
     }
 
@@ -775,7 +847,8 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
 
     func retryExport() {
         export = nil
-        save()
+        let last = lastExport ?? (request.export, false)
+        startExport(config: last.config, useWriter: last.useWriter)
     }
 
     // MARK: - 기타
@@ -793,6 +866,9 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
         guard !delivered else { return }
         delivered = true
         session?.discard()
+        // 저장하지 않고 끝나면 모아 둔 프레임 사진을 지운다.
+        if case .success = result {} else { grabbedFrames.forEach { try? FileManager.default.removeItem(at: $0.url) } }
+        grabbedFrames = []
         onExternalFinish?(result)
         rebuildTask?.cancel()
         exportTask?.cancel()
@@ -937,7 +1013,7 @@ extension VideoEditorModel {
 
 extension VideoEditorModel: HostCloseTarget {
     /// SDK 시트가 떠 있다.
-    var hostSheetOpen: Bool { showAddPicker || showMusicPicker || showRecorder }
+    var hostSheetOpen: Bool { showAddPicker || showMusicPicker || showRecorder || showSaveSheet }
 
     var hostCanDismiss: Bool { !hostCloseBlocked && !hostSheetOpen && !discardAfterSheet && phase != .loading }
 
@@ -956,6 +1032,7 @@ extension VideoEditorModel: HostCloseTarget {
             showAddPicker = false
             showMusicPicker = false
             showRecorder = false
+            showSaveSheet = false
             guard isDirty else { finish(.cancelled); return }
             // 시트가 내려가기 전에 대화상자를 띄우면 보이지 않으므로 기다린다.
             if hadSheet { discardAfterSheet = true } else { showDiscardDialog = true }

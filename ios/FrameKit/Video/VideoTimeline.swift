@@ -71,7 +71,9 @@ struct TrackTimeline: View {
     private var lanes: [TrackLane] {
         let edit = model.displayed
         var result: [TrackLane] = [.video]
-        if edit.clips.contains(where: { model.sources.indices.contains($0.source) && model.sources[$0.source].hasAudio }) { result.append(.original) }
+        if edit.clips.contains(where: { model.sources.indices.contains($0.source) && model.sources[$0.source].hasAudio && !$0.freezeFrame }) {
+            result.append(.original)
+        }
         let showAdd = model.activeTool == nil && model.tools.contains(.audio)
         if showAdd || edit.audio.contains(where: { $0.role == .music }) { result.append(.music) }
         if showAdd || edit.audio.contains(where: { $0.role == .voice }) { result.append(.voice) }
@@ -109,12 +111,27 @@ struct TrackTimeline: View {
             .onValueChange(of: edit.clips) { _, _ in requestTiles(width: geo.size.width, pps: pps) }
             .accessibilityElement()
             .accessibilityLabel(strings("timeline"))
-            .accessibilityValue(strings("time_position", formatTime(model.position), formatTime(model.duration)))
+            .accessibilityValue(accessibilityValue(edit))
             .accessibilityAdjustableAction { direction in
                 model.seek(to: model.position + (direction == .increment ? 1_000_000 : -1_000_000))
             }
+            .modifier(BoundaryAccessibility(enabled: model.showsBoundaries, label: strings("transition")) { model.selectNearestBoundary() })
         }
         .frame(height: height)
+    }
+
+    /// 재생 위치와, 그 자리가 정지 화면이면 그 이름.
+    private func accessibilityValue(_ edit: VideoEdit) -> String {
+        let time = strings("time_position", formatTime(model.position), formatTime(model.duration))
+        guard let found = edit.locate(model.position), edit.clips[found.index].freezeFrame else { return time }
+        return time + ", " + strings("freeze_frame")
+    }
+
+    /// 경계 표시 중심(x)과 앞 클립 id.
+    private func boundaries(_ edit: VideoEdit, width: CGFloat, pps: CGFloat) -> [(x: CGFloat, afterClipId: String)] {
+        guard model.showsBoundaries else { return [] }
+        let starts = edit.clipStarts
+        return (1..<edit.clips.count).map { (x(starts[$0], width: width, pps: pps), edit.clips[$0 - 1].id) }
     }
 
     private func fitScale(width: CGFloat) -> CGFloat {
@@ -159,9 +176,19 @@ struct TrackTimeline: View {
                 }
             }
             if index > 0 { context.fill(Path(CGRect(x: x0 - 1, y: 0, width: 2, height: videoH)), with: .color(theme.background)) }
+            if clip.freezeFrame {
+                let label = context.resolve(Text(strings("freeze_frame")).font(.system(size: 10, weight: .medium)).foregroundColor(.white))
+                let labelSize = label.measure(in: size)
+                let badge = CGRect(x: x0 + 4, y: videoH - 18, width: labelSize.width + 8, height: 14)
+                context.drawLayer { layer in
+                    layer.clip(to: Path(lane))
+                    layer.fill(Path(roundedRect: badge, cornerRadius: 4), with: .color(.black.opacity(0.55)))
+                    layer.draw(label, at: CGPoint(x: badge.midX, y: badge.midY))
+                }
+            }
             if let top = tops[.original] {
                 let rect = CGRect(x: x0, y: top, width: x1 - x0, height: TrackLane.original.height)
-                let hasAudio = model.sources[clip.source].hasAudio
+                let hasAudio = model.sources[clip.source].hasAudio && !clip.freezeFrame
                 let color = !hasAudio || clip.muted ? Color(argb: 0xFF55_555E) : Color(argb: 0xFF4C_7DFF).opacity(0.7)
                 context.fill(Path(roundedRect: rect, cornerRadius: 4), with: .color(color))
                 // 소리를 끈 구간은 회색으로 덮는다.
@@ -175,6 +202,18 @@ struct TrackTimeline: View {
                 }
                 if model.originalSelected { context.stroke(Path(roundedRect: rect, cornerRadius: 4), with: .color(theme.accent), lineWidth: 2) }
             }
+        }
+        for boundary in boundaries(edit, width: size.width, pps: pps) where boundary.x > -20 && boundary.x < size.width + 20 {
+            let has = edit.transition(after: boundary.afterClipId) != nil
+            let selected = boundary.afterClipId == model.selectedTransitionAfter
+            let side: CGFloat = has ? 18 : 14
+            let marker = CGRect(x: boundary.x - side / 2, y: videoH / 2 - side / 2, width: side, height: side)
+            context.fill(Path(roundedRect: marker, cornerRadius: 4), with: .color(has ? theme.accent : theme.background.opacity(0.85)))
+            context.stroke(Path(roundedRect: marker, cornerRadius: 4), with: .color(selected ? .white : theme.foreground.opacity(has ? 0 : 0.5)),
+                           lineWidth: selected ? 2 : 1)
+            let glyph = context.resolve(Text(has ? "◆" : "+").font(.system(size: has ? 9 : 11, weight: .bold))
+                .foregroundColor(has ? theme.onAccent : theme.foreground))
+            context.draw(glyph, at: CGPoint(x: marker.midX, y: marker.midY))
         }
         if let top = tops[.original], let selection = model.muteSelection {
             let rect = CGRect(x: x(selection.start, width: size.width, pps: pps), y: top,
@@ -254,11 +293,17 @@ struct TrackTimeline: View {
         context.fill(Path(CGRect(x: mid - 1, y: -4, width: 2, height: size.height + 8)), with: .color(.white))
     }
 
-    private var canTrimHere: Bool { model.activeTool == nil && model.tools.contains(.trim) && model.export == nil }
+    private var canTrimHere: Bool {
+        model.activeTool == nil && model.tools.contains(.trim) && model.export == nil && model.selectedClip?.freezeFrame != true
+    }
+
+    /// 작은 그림의 원본 시각. 정지 화면은 그 프레임 하나다.
+    private func tileTime(clip: VideoClipState, outputOffset: CGFloat, pps: CGFloat) -> Micros {
+        clip.sourceTime(offset: Micros(Double(outputOffset / pps) * 1_000_000))
+    }
 
     private func tileKey(clip: VideoClipState, outputOffset: CGFloat, pps: CGFloat) -> String {
-        let sourceTime = clip.sourceRange.start + Micros(Double(outputOffset / pps) * clip.speed * 1_000_000)
-        return "\(clip.source)/\(sourceTime / 250_000 * 250_000)"
+        "\(clip.source)/\(tileTime(clip: clip, outputOffset: outputOffset, pps: pps) / 250_000 * 250_000)"
     }
 
     private func requestTiles(width: CGFloat, pps: CGFloat) {
@@ -274,7 +319,7 @@ struct TrackTimeline: View {
                 if tx + tileWidth > 0 {
                     let key = tileKey(clip: clip, outputOffset: tx - x0, pps: pps)
                     if tiles[key] == nil && !loading.contains(key) {
-                        wanted.append((key, clip.source, clip.sourceRange.start + Micros(Double((tx - x0) / pps) * clip.speed * 1_000_000)))
+                        wanted.append((key, clip.source, tileTime(clip: clip, outputOffset: tx - x0, pps: pps)))
                     }
                 }
                 tx += tileWidth
@@ -364,10 +409,17 @@ struct TrackTimeline: View {
         let edit = model.displayed
         switch lane {
         case .video:
+            // 경계 표시를 누르면 그 경계의 전환을 고른다.
+            if let hit = boundaries(edit, width: width, pps: pps).min(by: { abs($0.x - location.x) < abs($1.x - location.x) }),
+               abs(hit.x - location.x) <= 18 {
+                model.selectBoundary(after: hit.afterClipId)
+                return
+            }
             guard t >= 0, t < model.duration else { return }
             model.clearSelection()
             model.selectClip(at: t)
         case .original:
+            if let found = edit.locate(max(0, min(t, model.duration - 1))), edit.clips[found.index].freezeFrame { return }
             model.clearSelection()
             model.selectClip(at: max(0, min(t, model.duration - 1)))
             model.originalSelected = true
@@ -392,6 +444,21 @@ struct TrackTimeline: View {
                 model.clearSelection()
                 model.selectedMaskId = hit.mask.id
             }
+        }
+    }
+}
+
+/// 손쉬운 사용: 재생 위치에서 가장 가까운 클립 경계의 전환을 고르는 동작.
+private struct BoundaryAccessibility: ViewModifier {
+    let enabled: Bool
+    let label: String
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityAction(named: Text(label), action)
+        } else {
+            content
         }
     }
 }

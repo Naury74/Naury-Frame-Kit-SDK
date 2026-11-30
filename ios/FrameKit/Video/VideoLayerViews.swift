@@ -70,7 +70,9 @@ struct TimelineSelectionPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.muteSelection != nil {
+            if model.selectedTransitionAfter != nil {
+                ClipTransitionPanel(model: model)
+            } else if model.muteSelection != nil {
                 Text(strings("mute_range_help")).scaledFont(13).foregroundStyle(theme.foregroundMuted)
                 HStack(spacing: 8) {
                     EditorButton(title: strings("mask_start_here"), kind: .tonal) { model.setMuteEdge(start: true) }
@@ -123,7 +125,7 @@ struct TimelineSelectionPanel: View {
             } else {
                 TimedRangeRow(model: model, help: "").padding(.horizontal, -16)
             }
-            if model.muteSelection == nil {
+            if model.muteSelection == nil && model.selectedTransitionAfter == nil {
                 HStack {
                     Spacer()
                     EditorButton(title: strings("selection_done"), systemImage: "checkmark") { model.clearSelection() }

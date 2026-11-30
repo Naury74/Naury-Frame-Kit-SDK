@@ -18,6 +18,7 @@ final class SampleSettings {
     var mixedSelection = MixedSelection.edit
     var motionFormats: Set<MotionFormat> = Set(MotionFormat.allCases)
     var audioBitrate = 128_000.0
+    var videoSaveOptions = true
 
     var ui: EditorUIConfig {
         EditorUIConfig(themeMode: themeMode, primaryARGB: Self.argb(accent), cornerRadius: Int(cornerRadius),
@@ -29,13 +30,17 @@ final class SampleSettings {
         hostWatermark ? WatermarkConfig(text: "© FrameKit", style: .tile, opacity: 0.5, applyOnOpen: true, locked: true) : nil
     }
 
+    var videoConfig: VideoEditorConfig {
+        VideoEditorConfig(watermark: watermark, saveOptions: videoSaveOptions ? VideoSaveOptions() : nil)
+    }
+
     func image(_ input: EditorInput, pdf: Bool = false) -> ImageEditorRequest {
         ImageEditorRequest(input: input, config: ImageEditorConfig(watermark: watermark),
                            export: ImageExportConfig(format: pdf ? .pdf : imageFormat), ui: ui)
     }
 
     func video(_ input: EditorInput) -> VideoEditorRequest {
-        VideoEditorRequest(input: input, config: VideoEditorConfig(watermark: watermark), ui: ui)
+        VideoEditorRequest(input: input, config: videoConfig, ui: ui)
     }
 
     func motion(_ input: EditorInput) -> MotionEditorRequest {
@@ -51,7 +56,7 @@ final class SampleSettings {
     func router(_ input: EditorInput, kind: MediaKind = .any, chooser: EditorChooser? = nil) -> FrameKitRequest {
         let motion = self.motion(.pick)
         return FrameKitRequest(input: input, mediaKind: kind, image: ImageEditorConfig(watermark: watermark),
-                               imageExport: ImageExportConfig(format: imageFormat), video: VideoEditorConfig(watermark: watermark),
+                               imageExport: ImageExportConfig(format: imageFormat), video: videoConfig,
                                motionExport: motion.export, audioExport: AudioExportConfig(bitrate: Int(audioBitrate)), ui: ui,
                                openAnimatedInMotionEditor: openAnimatedInMotionEditor, chooser: chooser ?? self.chooser,
                                mixedSelection: mixedSelection)
@@ -118,6 +123,7 @@ struct SettingsView: View {
                     LabeledContent("음성 \(Int(settings.audioBitrate / 1000))kbps") {
                         Slider(value: $settings.audioBitrate, in: 32_000...320_000, step: 32_000).frame(maxWidth: 180)
                     }
+                    Toggle("영상 저장 선택지", isOn: $settings.videoSaveOptions)
                     Toggle("고정 워터마크", isOn: $settings.hostWatermark)
                 }
                 Section {

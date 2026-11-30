@@ -124,6 +124,7 @@ struct VideoEditorScreen: View {
             }
                 .ignoresSafeArea()
         }
+        .sheet(isPresented: $model.showSaveSheet, onDismiss: model.sheetDismissed) { VideoSaveSheet(model: model) }
     }
 
     private var toolName: String { model.activeTool.map { strings($0.labelKey) } ?? "" }
@@ -161,7 +162,7 @@ struct VideoEditorScreen: View {
                 Spacer()
                 // 도구 화면에는 적용 버튼이 있어 저장은 숨긴다.
                 if !embedded && model.activeTool == nil {
-                Button { model.save() } label: {
+                Button { model.requestSave() } label: {
                     Text(strings("action_save")).scaledFont(16, weight: .semibold).foregroundStyle(theme.onAccent)
                         .padding(.horizontal, 18).frame(height: 42)
                         .editorGlass(Capsule(), theme: theme, tint: theme.accent)
@@ -241,6 +242,8 @@ struct VideoEditorScreen: View {
         switch key {
         case "clip_limit": String.localizedStringWithFormat(strings(key), model.request.config.maxClipCount)
         case "mask_limit": String.localizedStringWithFormat(strings(key), VideoEdit.maxPrivacyMasks)
+        case "video_size_unreachable":
+            strings(key, ByteCountFormatter.string(fromByteCount: model.request.export.maxFileSize ?? 0, countStyle: .file))
         default: strings(key)
         }
     }
@@ -339,7 +342,7 @@ struct VideoEditorScreen: View {
                     }
                     .bounceWhenScrollable()
                     HStack {
-                        if tool != .trim || true {
+                        if tool != .frame {
                             EditorButton(title: strings("action_reset"), systemImage: "arrow.counterclockwise", kind: .tonal) { model.resetTool() }
                         }
                         Spacer(minLength: 12)
@@ -382,6 +385,8 @@ struct VideoEditorScreen: View {
                 PrivacyPanel(model: model)
             }
         case .watermark: WatermarkPanel(model: model)
+        case .frame: FramePanel(model: model)
+        case .transition: EmptyView()
         }
     }
 
@@ -442,7 +447,7 @@ struct VideoEditorScreen: View {
 }
 
 extension VideoTool {
-    var labelKey: String { "tool_\(rawValue)" }
+    var labelKey: String { self == .transition ? "transition" : "tool_\(rawValue)" }
 
     var icon: Image {
         switch self {
@@ -458,6 +463,8 @@ extension VideoTool {
         case .sticker: Icons.image("sticker")
         case .privacy: Icons.image("privacy")
         case .watermark: Icons.image("watermark")
+        case .transition: Icons.image("transition")
+        case .frame: Image(systemName: "camera.viewfinder")
         }
     }
 }
