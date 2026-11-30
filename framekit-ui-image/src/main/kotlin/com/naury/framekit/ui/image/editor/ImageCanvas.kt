@@ -171,6 +171,8 @@ internal fun ImageCanvas(
             modifier = Modifier.fillMaxSize().background(colors.canvasBackground),
             enabled = !state.showingOriginal,
             doubleTapScale = if (tapTool) CanvasZoom.DOUBLE_TAP_ZOOM else null,
+            // 텍스트 도구의 한 손가락은 요소를 다루므로, 확대해도 화면 이동은 두 손가락으로만 한다.
+            singleFingerPan = state.activeTool != ImageTool.TEXT,
             onTap = if (tapTool) {
                 { _: Offset ->
                     val hadSelection = currentSelectedId != null

@@ -113,6 +113,8 @@ internal fun VideoCanvas(
             overlayMode -> { _: Offset -> actions.selectOverlay(null) }
             else -> null
         },
+        // 텍스트·스티커 도구의 한 손가락은 요소를 다루므로, 확대해도 화면 이동은 두 손가락으로만 한다.
+        singleFingerPan = !overlayMode,
         // 자르기·회전에서는 자동 맞춤이 배율을 정하고, 버튼이 왼쪽 아래 핸들을 가리므로 숨긴다.
         overlay = { if (!toolMode) ZoomResetButton(zoom.scale, { scope.launch { zoom.animateToFit() } }, Modifier.align(Alignment.BottomStart)) },
     ) {
