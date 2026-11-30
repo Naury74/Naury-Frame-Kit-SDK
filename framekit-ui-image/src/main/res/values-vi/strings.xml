@@ -83,4 +83,5 @@
     <string name="framekit_page_remove_title">Bỏ ảnh này?</string>
     <string name="framekit_page_remove_message">Nội dung đã chỉnh sửa trên ảnh này sẽ bị mất.</string>
     <string name="framekit_page_remove_confirm">Bỏ</string>
+    <string name="framekit_document_quad_invalid">Di chuyển các góc để các cạnh không cắt nhau.</string>
 </resources>

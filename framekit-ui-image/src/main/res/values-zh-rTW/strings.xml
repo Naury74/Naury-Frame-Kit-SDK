@@ -83,4 +83,5 @@
     <string name="framekit_page_remove_title">要移除這張照片嗎？</string>
     <string name="framekit_page_remove_message">這張照片的編輯內容也會遺失。</string>
     <string name="framekit_page_remove_confirm">移除</string>
+    <string name="framekit_document_quad_invalid">請移動角點，讓邊線不要交叉。</string>
 </resources>

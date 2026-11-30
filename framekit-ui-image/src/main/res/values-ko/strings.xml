@@ -83,4 +83,5 @@
     <string name="framekit_page_remove_title">이 사진을 뺄까요?</string>
     <string name="framekit_page_remove_message">이 사진에 편집한 내용도 함께 사라집니다.</string>
     <string name="framekit_page_remove_confirm">빼기</string>
+    <string name="framekit_document_quad_invalid">변이 서로 엇갈리지 않게 모서리를 옮겨 주세요.</string>
 </resources>

@@ -83,4 +83,5 @@
     <string name="framekit_page_remove_title">この写真を外しますか？</string>
     <string name="framekit_page_remove_message">この写真の編集内容も失われます。</string>
     <string name="framekit_page_remove_confirm">外す</string>
+    <string name="framekit_document_quad_invalid">辺が交差しないように角を動かしてください。</string>
 </resources>

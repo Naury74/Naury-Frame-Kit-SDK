@@ -313,6 +313,20 @@ class ImageEditorViewModelTest {
     }
 
     @Test
+    fun `crossed document corners explain instead of silently ignoring apply`() {
+        val viewModel = viewModel(EditorInput.FileSource(documentPhoto("crossed.png").absolutePath))
+        viewModel.selectTool(ImageTool.DOCUMENT)
+        viewModel.moveDocumentCorner(0, 1.0, 1.0)
+        assertThat(ready(viewModel).documentQuad!!.isUsable).isFalse()
+
+        viewModel.applyDocument()
+
+        assertThat(ready(viewModel).notice).isEqualTo(SessionNotice.DOCUMENT_QUAD_INVALID)
+        assertThat(ready(viewModel).activeTool).isEqualTo(ImageTool.DOCUMENT)
+        assertThat(ready(viewModel).documentBusy).isFalse()
+    }
+
+    @Test
     fun `text recognition confirms or rejects a document candidate`() {
         val photo = Bitmap.createBitmap(400, 500, Bitmap.Config.ARGB_8888).apply {
             val canvas = android.graphics.Canvas(this)

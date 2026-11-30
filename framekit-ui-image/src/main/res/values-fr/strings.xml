@@ -85,4 +85,5 @@
     <string name="framekit_page_remove_title">Retirer cette photo ?</string>
     <string name="framekit_page_remove_message">Les retouches de cette photo seront perdues.</string>
     <string name="framekit_page_remove_confirm">Retirer</string>
+    <string name="framekit_document_quad_invalid">Déplacez les coins pour que les bords ne se croisent pas.</string>
 </resources>

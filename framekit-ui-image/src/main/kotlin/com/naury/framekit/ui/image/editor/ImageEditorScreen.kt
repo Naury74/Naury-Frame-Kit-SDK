@@ -181,6 +181,7 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                 SessionNotice.PAGE_LIMIT -> R.string.framekit_page_limit
                 SessionNotice.DOCUMENT_APPLIED -> R.string.framekit_document_applied
                 SessionNotice.DOCUMENT_FAILED -> R.string.framekit_document_failed
+                SessionNotice.DOCUMENT_QUAD_INVALID -> R.string.framekit_document_quad_invalid
                 SessionNotice.DOCUMENT_BATCH_SKIPPED -> R.string.framekit_document_batch_skipped
                 SessionNotice.CUTOUT_MODEL_READY -> R.string.framekit_cutout_model_ready
             },
@@ -447,6 +448,7 @@ private fun ToolArea(
                         busy = state.documentBusy,
                         batch = state.documentBatch,
                         rectified = state.documentRectified,
+                        quadUsable = state.documentQuad?.isUsable != false,
                         pageCount = state.pageCount,
                         onScanAll = viewModel::scanAllPages,
                         scanMode = state.scanMode,

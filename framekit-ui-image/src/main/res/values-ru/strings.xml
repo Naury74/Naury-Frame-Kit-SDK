@@ -86,4 +86,5 @@
     <string name="framekit_page_remove_title">Убрать это фото?</string>
     <string name="framekit_page_remove_message">Правки этого фото будут потеряны.</string>
     <string name="framekit_page_remove_confirm">Убрать</string>
+    <string name="framekit_document_quad_invalid">Переместите углы так, чтобы края не пересекались.</string>
 </resources>

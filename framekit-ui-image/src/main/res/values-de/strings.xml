@@ -84,4 +84,5 @@
     <string name="framekit_page_remove_title">Dieses Foto entfernen?</string>
     <string name="framekit_page_remove_message">Die Bearbeitungen an diesem Foto gehen verloren.</string>
     <string name="framekit_page_remove_confirm">Entfernen</string>
+    <string name="framekit_document_quad_invalid">Verschiebe die Ecken so, dass sich die Kanten nicht kreuzen.</string>
 </resources>

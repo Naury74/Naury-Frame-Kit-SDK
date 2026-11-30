@@ -77,6 +77,7 @@ import android.util.Log
 import com.naury.framekit.image.render.PreviewMode
 import com.naury.framekit.ui.canvas.CanvasZoomState
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -268,34 +269,36 @@ internal fun ImageCanvas(
                                 onDragCancel = { if (active) actions.endCropDrag() },
                             )
                         }
-                    ImageTool.DOCUMENT -> Modifier.pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            val quad = currentDocumentQuad ?: return@awaitEachGesture
-                            // 모서리는 손가락보다 작아 보여서 넉넉한 반경 안에서 가장 가까운 모서리를 잡는다.
-                            val reach = currentTouchRadius * 1.8
-                            val corner = quad.corners
-                                .mapIndexed { index, point -> index to currentViewport.toViewport(point) }
-                                .map { (index, p) -> index to hypot(p.x - down.position.x, p.y - down.position.y) }
-                                .filter { it.second <= reach }
-                                .minByOrNull { it.second }?.first ?: return@awaitEachGesture
-                            down.consume()
-                            // 손가락이 모서리를 가리지 않도록, 처음 닿은 위치와 모서리의 차이를 유지하며 옮긴다.
-                            val anchor = currentViewport.toViewport(quad.corners[corner])
-                            val offset = Offset((anchor.x - down.position.x).toFloat(), (anchor.y - down.position.y).toFloat())
-                            draggingCorner = corner
-                            do {
-                                val event = awaitPointerEvent()
-                                if (event.changes.count { it.pressed } >= 2) break
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                val target = change.position + offset
-                                val point = currentViewport.toContentUnbounded(target.x.toDouble(), target.y.toDouble())
-                                actions.moveDocumentCorner(corner, point.x, point.y)
-                                change.consume()
-                            } while (change.pressed)
-                            draggingCorner = null
+                    ImageTool.DOCUMENT -> Modifier
+                        .excludeCornerGestures(state.documentQuad?.corners?.map(viewport::toViewport).orEmpty(), (touchRadius * DOCUMENT_REACH).toFloat())
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                val quad = currentDocumentQuad ?: return@awaitEachGesture
+                                // 모서리는 손가락보다 작아 보여서 넉넉한 반경 안에서 가장 가까운 모서리를 잡는다.
+                                val reach = currentTouchRadius * DOCUMENT_REACH
+                                val corner = quad.corners
+                                    .mapIndexed { index, point -> index to currentViewport.toViewport(point) }
+                                    .map { (index, p) -> index to hypot(p.x - down.position.x, p.y - down.position.y) }
+                                    .filter { it.second <= reach }
+                                    .minByOrNull { it.second }?.first ?: return@awaitEachGesture
+                                down.consume()
+                                // 손가락이 모서리를 가리지 않도록, 처음 닿은 위치와 모서리의 차이를 유지하며 옮긴다.
+                                val anchor = currentViewport.toViewport(quad.corners[corner])
+                                val offset = Offset((anchor.x - down.position.x).toFloat(), (anchor.y - down.position.y).toFloat())
+                                draggingCorner = corner
+                                do {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.count { it.pressed } >= 2) break
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val target = change.position + offset
+                                    val point = currentViewport.toContentUnbounded(target.x.toDouble(), target.y.toDouble())
+                                    actions.moveDocumentCorner(corner, point.x, point.y)
+                                    change.consume()
+                                } while (change.pressed)
+                                draggingCorner = null
+                            }
                         }
-                    }
                     ImageTool.ROTATE, ImageTool.TEXT -> Modifier
                     ImageTool.DRAW, ImageTool.PRIVACY -> Modifier.pointerInput(Unit) {
                         val minDistance = 2.dp.toPx().toDouble()
@@ -495,6 +498,16 @@ internal fun ImageCanvas(
 }
 
 private val PREVIEW_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
+
+// 문서 모서리를 잡는 반경(손잡이 반경의 배수). 모서리가 손가락보다 작아 보여 넉넉히 잡는다.
+private const val DOCUMENT_REACH = 1.8
+
+/** 문서 모서리 근처에서 시스템 뒤로 가기 몸짓이 먼저 잡히지 않게 한다. [points]는 이 레이아웃 좌표다. */
+private fun Modifier.excludeCornerGestures(points: List<PointN>, radius: Float): Modifier = points.fold(this) { modifier, point ->
+    val x = point.x.toFloat()
+    val y = point.y.toFloat()
+    modifier.systemGestureExclusion { Rect(x - radius, y - radius, x + radius, y + radius) }
+}
 
 /**
  * 고른 오버레이의 손잡이를 눌렀으면 처리하고 `true`를 돌려준다. [handles]는 0: 삭제, 1: 복제, 2: 크기 손잡이다.

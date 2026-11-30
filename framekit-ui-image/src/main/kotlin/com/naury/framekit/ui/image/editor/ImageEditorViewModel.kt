@@ -1237,7 +1237,8 @@ internal class ImageEditorViewModel(
         val quad = ready.documentQuad ?: return
         val directory = documentDirectory ?: return
         if (ready.activeTool != ImageTool.DOCUMENT || ready.documentBusy || ready.export != null) return
-        if (!quad.isUsable) return
+        // 변이 엇갈리거나 오목하면 펼 수 없으므로, 아무 일 없이 넘기지 않고 모서리를 고치라고 알린다.
+        if (!quad.isUsable) return updateReady { it.copy(notice = SessionNotice.DOCUMENT_QUAD_INVALID) }
         val page = pages.getOrNull(pageIndex) ?: return
         val current = ready.transaction.history.current
         updateReady { it.copy(documentBusy = true) }

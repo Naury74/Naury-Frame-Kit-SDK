@@ -161,6 +161,9 @@ internal enum class SessionNotice {
     /** 문서를 펴지 못했다(메모리·저장 공간 부족 등). 편집은 그대로다. */
     DOCUMENT_FAILED,
 
+    /** 문서 모서리가 엇갈리거나 오목해 펼 수 없다. */
+    DOCUMENT_QUAD_INVALID,
+
     /** 모든 쪽 스캔에서 문서를 찾지 못한 쪽이 있어 그대로 두었다. */
     DOCUMENT_BATCH_SKIPPED,
 
