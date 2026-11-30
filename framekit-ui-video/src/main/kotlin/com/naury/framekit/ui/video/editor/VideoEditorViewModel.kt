@@ -118,6 +118,11 @@ import com.naury.framekit.core.model.PixelSize
 import com.naury.framekit.core.geometry.Affine2D
 import com.naury.framekit.image.render.toAndroidMatrix
 import com.naury.framekit.ui.config.toCore
+import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.event.EditorEventState
+import com.naury.framekit.android.event.EditorKind
+import com.naury.framekit.android.event.track
+import kotlinx.coroutines.flow.map
 
 /** 편집한 영상을 저장한다. 실제 앱에서는 [VideoExportCoordinator][com.naury.framekit.video.export.VideoExportCoordinator]다. */
 internal fun interface VideoExporter {
@@ -244,7 +249,13 @@ internal class VideoEditorViewModel(
     /** 클립을 더 붙이거나 나눌 수 있는 설정이면 `true`. */
     val multiClip: Boolean get() = config.maxClipCount > 1
 
+    // 분석 이벤트. 화면이 다시 만들어져도 같은 실행으로 묶이도록 id를 저장해 둔다.
+    private val events = savedState.get<String>(KEY_EVENT_SESSION).let { saved ->
+        EditorEventRecorder(EditorKind.VIDEO, saved ?: EditorEventRecorder.newSessionId().also { savedState[KEY_EVENT_SESSION] = it }, opened = saved != null)
+    }
+
     init {
+        events.track(viewModelScope, state.map(::eventState), result)
         // 이전 저장이 중단되며 남긴 임시 MP4를 지운다(수 GB일 수 있다).
         cleanup?.let { task -> viewModelScope.launch(ioDispatcher) { runCatching(task) } }
         if (savedState.contains(VideoSessionRecorder.KEY_SESSION_ID) && session != null) restore() else start()
@@ -2131,9 +2142,22 @@ internal class VideoEditorViewModel(
         closeables.forEach { runCatching { it.close() } }
     }
 
+    private fun eventState(state: VideoEditorUiState): EditorEventState = when (state) {
+        is VideoEditorUiState.Ready -> EditorEventState(
+            ready = true,
+            tool = state.activeTool,
+            content = state.transaction.history.current,
+            exporting = state.export is ExportUiState.Running,
+            exportError = (state.export as? ExportUiState.Failed)?.code,
+            dirty = state.isDirty || state.hasDraftChanges,
+        )
+        else -> EditorEventState(ready = false)
+    }
+
     private companion object {
         // 정지 화면 클립에는 쓰지 않는 도구. 프레임 하나를 보여 주므로 구간·속도를 고칠 것이 없다.
         val FREEZE_HIDDEN_TOOLS = setOf(VideoTool.TRIM, VideoTool.SPEED)
+        const val KEY_EVENT_SESSION = "framekit_event_session"
         const val TAG = "FrameKit"
         const val KEY_PICKED_URIS = "framekit_picked_video_uris"
         const val KEY_CAPTURE_PATH = "framekit_capture_video_path"

@@ -72,6 +72,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.roundToLong
+import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.event.EditorEventState
+import com.naury.framekit.android.event.EditorKind
+import com.naury.framekit.android.event.track
 
 /**
  * 움직이는 이미지 편집기의 상태와 동작. 미리보기는 [MotionRenderer]로 저장과 같은 방식으로 그린다.
@@ -164,7 +168,13 @@ internal class MotionEditorViewModel(
     private var toolEntry: MotionProject? = null
     private var gestureStart: ImageOverlay? = null
 
+    // 분석 이벤트. 화면이 다시 만들어져도 같은 실행으로 묶이도록 id를 저장해 둔다.
+    private val events = savedState.get<String>(KEY_EVENT_SESSION).let { saved ->
+        EditorEventRecorder(EditorKind.MOTION, saved ?: EditorEventRecorder.newSessionId().also { savedState[KEY_EVENT_SESSION] = it }, opened = saved != null)
+    }
+
     init {
+        events.track(viewModelScope, state.map(::eventState), result)
         val saved = savedState.get<ArrayList<EditorInput>>(KEY_INPUTS)
         val sessionInputs = savedState.get<ArrayList<EditorInput>>(KEY_SESSION_INPUTS)
         val snapshot = savedState.get<String>(KEY_SESSION)?.let(MotionSessionSnapshot::decode)
@@ -1083,7 +1093,20 @@ internal class MotionEditorViewModel(
 
     private fun newId(): String = UUID.randomUUID().toString()
 
+    private fun eventState(state: MotionEditorUiState): EditorEventState = when (state) {
+        is MotionEditorUiState.Ready -> EditorEventState(
+            ready = true,
+            tool = state.activeTool,
+            content = state.transaction.history.current,
+            exporting = state.export is MotionExportUiState.Running,
+            exportError = (state.export as? MotionExportUiState.Failed)?.code,
+            dirty = state.isDirty,
+        )
+        else -> EditorEventState(ready = false)
+    }
+
     private companion object {
+        const val KEY_EVENT_SESSION = "framekit_event_session"
         const val TAG = "FrameKitMotion"
         const val KEY_INPUTS = "framekit_motion_inputs"
         const val KEY_SESSION = "framekit_motion_session"

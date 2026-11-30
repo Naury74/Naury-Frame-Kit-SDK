@@ -238,6 +238,31 @@ android {
 }
 ```
 
+## 분석 이벤트
+
+편집기에서 일어난 일을 앱의 분석 도구로 보낼 수 있습니다. Intent에 콜백을 담을 수 없으므로 프로세스 하나에 받는 곳 하나를 `Application.onCreate`에서 정합니다.
+
+```kotlin
+FrameKitEvents.listener = FrameKitEventListener { event ->
+    analytics.log(event.type.name.lowercase(), mapOf("editor" to event.editor.name, "tool" to event.toolId, "ms" to event.durationMs))
+}
+```
+
+| `type` | 함께 오는 값 |
+| --- | --- |
+| `EDITOR_OPENED` | 원본을 열어 편집할 수 있게 됨. 실행마다 한 번 |
+| `TOOL_OPENED`, `TOOL_APPLIED` | `toolId`(도구 이름 소문자, 예: `crop`). 적용은 도구를 닫을 때 편집이 바뀌었으면 보냄 |
+| `EXPORT_STARTED` | |
+| `EXPORT_FINISHED` | `durationMs`(저장 시작부터, ms), `outputCount` |
+| `EXPORT_FAILED` | `errorCode`, `durationMs` |
+| `EXPORT_CANCELLED` | `durationMs`. 사용자가 저장을 취소해 편집기로 돌아감 |
+| `EDITOR_CANCELLED` / `EDITS_DISCARDED` | 바꾼 것 없이 닫음 / 편집을 버리고 닫음 |
+
+- 사진·영상·움직이는 이미지·음성 편집기(`editor`)가 보냅니다. 음성 편집기는 도구 이벤트가 없습니다.
+- `sessionId`는 편집기를 열 때마다 새로 만드는 임의 값이며 화면 회전 뒤에도 같습니다. 글자·파일 이름·경로·Uri 같은 사용자 내용은 담지 않습니다.
+- 주 스레드에서 순서대로 부릅니다. 오래 걸리는 일은 다른 스레드로 넘기세요. 받는 쪽이 던진 예외는 편집기에 영향을 주지 않습니다.
+- 새 `type`이 더해질 수 있으므로 `when`에는 `else`를 둡니다.
+
 ## 화면 회전과 프로세스 종료
 
 - 화면 회전·폴더블 접기/펴기: 편집 상태와 undo 기록이 그대로 유지됩니다.

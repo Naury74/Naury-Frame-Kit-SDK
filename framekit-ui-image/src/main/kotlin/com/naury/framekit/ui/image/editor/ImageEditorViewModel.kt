@@ -112,6 +112,11 @@ import com.naury.framekit.core.model.PixelSize as UprightSize
 import com.naury.framekit.image.render.ImageRenderPlanFactory
 import com.naury.framekit.image.render.PhotoCanvasRenderer
 import com.naury.framekit.ui.config.toCore
+import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.event.EditorEventState
+import com.naury.framekit.android.event.EditorKind
+import com.naury.framekit.android.event.track
+import kotlinx.coroutines.flow.map
 
 /**
  * 이미지 편집 세션 하나의 상태 홀더.
@@ -256,7 +261,13 @@ internal class ImageEditorViewModel(
 
     val config get() = request.config
 
+    // 분석 이벤트. 화면이 다시 만들어져도 같은 실행으로 묶이도록 id를 저장해 둔다.
+    private val events = savedState.get<String>(KEY_EVENT_SESSION).let { saved ->
+        EditorEventRecorder(EditorKind.IMAGE, saved ?: EditorEventRecorder.newSessionId().also { savedState[KEY_EVENT_SESSION] = it }, opened = saved != null)
+    }
+
     init {
+        events.track(viewModelScope, state.map(::eventState), result)
         viewModelScope.launch(ioDispatcher) {
             exportCoordinator.deleteStalePartials()
             // 프로세스가 끝나 지우지 못한 오래된 문서 보정 파일을 정리한다.
@@ -744,6 +755,18 @@ internal class ImageEditorViewModel(
                 _pageThumbnails.update { if (page.id in it) it else it + (page.id to thumbnail) }
             }
         }
+    }
+
+    private fun eventState(state: ImageEditorUiState): EditorEventState = when (state) {
+        is ImageEditorUiState.Ready -> EditorEventState(
+            ready = true,
+            tool = state.activeTool,
+            content = state.transaction.history.current,
+            exporting = state.export is ExportUiState.Running,
+            exportError = (state.export as? ExportUiState.Failed)?.code,
+            dirty = anyPageDirty(state),
+        )
+        else -> EditorEventState(ready = false)
     }
 
     /** 지금 사진 말고도 편집했거나 사진 목록을 바꿨으면 `true`. */
@@ -2259,6 +2282,7 @@ internal class ImageEditorViewModel(
     private companion object {
         const val TAG = "FrameKit"
         const val KEY_PICKED_URIS = "framekit_picked_uris"
+        const val KEY_EVENT_SESSION = "framekit_event_session"
         const val KEY_CAPTURE_PATH = "framekit_capture_path"
         const val KEY_PAGES = "framekit_pages"
         const val KEY_PAGE_IDS = "framekit_page_ids"

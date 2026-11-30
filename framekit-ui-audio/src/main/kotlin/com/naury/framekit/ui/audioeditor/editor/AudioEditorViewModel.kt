@@ -50,6 +50,10 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import com.naury.framekit.android.event.EditorEventRecorder
+import com.naury.framekit.android.event.EditorEventState
+import com.naury.framekit.android.event.EditorKind
+import com.naury.framekit.android.event.track
 
 /** 소리 트랙들을 섞어 [File]에 AAC로 쓴다(테스트에서는 가짜로 바꾼다). */
 internal typealias AudioMixer = suspend (durationUs: Long, tracks: List<AudioMixTrack>, output: File, bitrate: Int, onProgress: (Float) -> Unit) -> Unit
@@ -99,7 +103,13 @@ internal class AudioEditorViewModel(
     /** 녹음기로만 쓸 때 녹음 파일을 돌려주지 못한 이유. 녹음 파일은 다시 시도하거나 닫을 때까지 남긴다. */
     val recordingFailure: StateFlow<EditorErrorCode?> = _recordingFailure.asStateFlow()
 
+    // 분석 이벤트. 화면이 다시 만들어져도 같은 실행으로 묶이도록 id를 저장해 둔다.
+    private val events = savedState.get<String>(KEY_EVENT_SESSION).let { saved ->
+        EditorEventRecorder(EditorKind.AUDIO, saved ?: EditorEventRecorder.newSessionId().also { savedState[KEY_EVENT_SESSION] = it }, opened = saved != null)
+    }
+
     init {
+        events.track(viewModelScope, state.map(::eventState), result)
         val sessionSources = savedState.get<ArrayList<EditorInput>>(KEY_SESSION_SOURCES)
         val session = savedState.get<String>(KEY_SESSION)
         val inputs = savedState.get<ArrayList<EditorInput>>(KEY_INPUTS)
@@ -770,7 +780,20 @@ internal class AudioEditorViewModel(
 
     private fun newId(): String = UUID.randomUUID().toString()
 
+    private fun eventState(state: AudioEditorUiState): EditorEventState = when (state) {
+        is AudioEditorUiState.Ready -> EditorEventState(
+            ready = true,
+            tool = null,
+            content = state.transaction.history.current,
+            exporting = state.export is AudioExportUiState.Running,
+            exportError = (state.export as? AudioExportUiState.Failed)?.code,
+            dirty = state.isDirty,
+        )
+        else -> EditorEventState(ready = false)
+    }
+
     companion object {
+        private const val KEY_EVENT_SESSION = "framekit_event_session"
         private const val TAG = "FrameKitAudio"
         private const val KEY_INPUTS = "framekit_audio_inputs"
         private const val KEY_SESSION = "framekit_audio_session"
