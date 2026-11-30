@@ -451,6 +451,7 @@ private fun ToolArea(
                         quadUsable = state.documentQuad?.isUsable != false,
                         pageCount = state.pageCount,
                         onScanAll = viewModel::scanAllPages,
+                        onCancel = viewModel::cancelDocument,
                         scanMode = state.scanMode,
                         onScanMode = viewModel::selectScanMode,
                         onDetect = viewModel::detectDocument,

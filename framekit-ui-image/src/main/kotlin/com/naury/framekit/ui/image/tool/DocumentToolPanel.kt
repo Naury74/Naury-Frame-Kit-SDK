@@ -20,6 +20,7 @@ import com.naury.framekit.core.document.ScanMode
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.image.R
+import com.naury.framekit.ui.R as UiR
 import com.naury.framekit.ui.image.editor.DocumentBatch
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KProgressRing
@@ -32,6 +33,7 @@ import com.naury.kinetica.ui.KVariant
  * @param batch 모든 쪽을 스캔하는 중이면 진행 상황.
  * @param rectified 지금 사진이 이미 문서 보정된 이미지면 `true`. "원본으로"를 보여 준다.
  * @param quadUsable 맞춘 모서리로 펼 수 있으면 `true`. 아니면 안내 대신 모서리를 고치라는 문구를 보여 준다.
+ * @param onCancel 펴는 중에 누르는 취소.
  * @param pageCount 편집 중인 쪽 수. 2쪽 이상이면 "모든 쪽 스캔"을 보여 준다.
  */
 @Composable
@@ -42,6 +44,7 @@ internal fun DocumentToolPanel(
     quadUsable: Boolean,
     pageCount: Int,
     onScanAll: () -> Unit,
+    onCancel: () -> Unit,
     scanMode: ScanMode,
     onScanMode: (ScanMode) -> Unit,
     onDetect: () -> Unit,
@@ -61,6 +64,7 @@ internal fun DocumentToolPanel(
                 }
                 Text(label, color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
             }
+            KButton(stringResource(UiR.string.framekit_action_cancel), onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp), variant = KVariant.Text, tone = KTone.Neutral)
             return@Column
         }
         Text(

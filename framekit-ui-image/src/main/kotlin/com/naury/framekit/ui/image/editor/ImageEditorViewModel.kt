@@ -139,6 +139,9 @@ internal class ImageEditorViewModel(
     val result: StateFlow<FrameKitResult?> = _result.asStateFlow()
 
     private var exportJob: Job? = null
+
+    // 문서 펴기·모든 쪽 스캔. 사용자가 취소하면 이 작업을 멈춘다.
+    private var documentJob: Job? = null
     private var cropDragStart: Pair<CropHandle, RectN>? = null
     private var straightenStart: GeometryEdit? = null
     private var overlayGestureStart: ImageOverlay? = null
@@ -1092,47 +1095,58 @@ internal class ImageEditorViewModel(
         val targets = pages.filter { it.original == null }
         if (targets.isEmpty()) return
         updateReady { it.copy(documentBusy = true, documentBatch = DocumentBatch(0, targets.size)) }
-        viewModelScope.launch {
+        documentJob = viewModelScope.launch {
             var skipped = 0
             var dropped = false
-            targets.forEachIndexed { index, page ->
-                val output = File(directory, "${UUID.randomUUID()}.jpg")
-                val written = withContext(ioDispatcher) {
-                    try {
-                        val (_, info) = openPage(page)
-                        val detected = if ((page === current && currentQuad != null) || page.documentSuggestion != null) null else detectPage(info)
-                        val quad = (if (page === current) currentQuad else null) ?: page.documentSuggestion ?: detected?.quad
-                        // 감지한 모서리를 그대로 쓰면 휜 테두리 곡선도 함께 써서 편다.
-                        val outline = (detected?.outline ?: page.documentOutline)?.takeIf { it.quad == quad }
-                        if (quad == null) {
+            // 다 펼 때까지 쪽을 바꾸지 않아, 중간에 취소하면 만든 파일만 지우고 그대로 돌아간다.
+            val replacements = mutableListOf<Pair<Page, Page>>()
+            val outputs = mutableListOf<File>()
+            try {
+                targets.forEachIndexed { index, page ->
+                    val output = File(directory, "${UUID.randomUUID()}.jpg")
+                    outputs += output
+                    val written = withContext(ioDispatcher) {
+                        try {
+                            val (_, info) = openPage(page)
+                            val detected = if ((page === current && currentQuad != null) || page.documentSuggestion != null) null else detectPage(info)
+                            val quad = (if (page === current) currentQuad else null) ?: page.documentSuggestion ?: detected?.quad
+                            // 감지한 모서리를 그대로 쓰면 휜 테두리 곡선도 함께 써서 편다.
+                            val outline = (detected?.outline ?: page.documentOutline)?.takeIf { it.quad == quad }
+                            if (quad == null) {
+                                false
+                            } else {
+                                DocumentRectifier(registry, contentResolver, memoryBudgetBytes).rectify(info, quad, output, mode, outline = outline)
+                                true
+                            }
+                        } catch (error: FrameKitException) {
+                            logFailure("document", error)
+                            output.delete()
                             false
-                        } else {
-                            DocumentRectifier(registry, contentResolver, memoryBudgetBytes).rectify(info, quad, output, mode, outline = outline)
-                            true
+                        } catch (error: OutOfMemoryError) {
+                            logFailure("document", FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, cause = error))
+                            output.delete()
+                            false
                         }
-                    } catch (error: FrameKitException) {
-                        logFailure("document", error)
-                        output.delete()
-                        false
-                    } catch (error: OutOfMemoryError) {
-                        logFailure("document", FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, cause = error))
-                        output.delete()
-                        false
                     }
-                }
-                if (written) {
-                    val replacement = Page(newId(), EditorInput.FileSource(output.absolutePath), original = page.input)
-                    page.transaction?.history?.current?.let { project ->
-                        replacement.carry = { fresh -> fresh.copy(adjustments = project.adjustments, filter = project.filter) }
-                        dropped = dropped || project.hasPlacedEdits
+                    if (written) {
+                        val replacement = Page(newId(), EditorInput.FileSource(output.absolutePath), original = page.input)
+                        page.transaction?.history?.current?.let { project ->
+                            replacement.carry = { fresh -> fresh.copy(adjustments = project.adjustments, filter = project.filter) }
+                            dropped = dropped || project.hasPlacedEdits
+                        }
+                        replacement.recognizeAfterLoad = page === current
+                        replacements += page to replacement
+                    } else {
+                        skipped++
                     }
-                    replacement.recognizeAfterLoad = page === current
-                    swapPage(page, replacement)
-                } else {
-                    skipped++
+                    updateReady { it.copy(documentBatch = DocumentBatch(index + 1, targets.size)) }
                 }
-                updateReady { it.copy(documentBatch = DocumentBatch(index + 1, targets.size)) }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable + ioDispatcher) { outputs.forEach(File::delete) }
+                updateReady { it.copy(documentBusy = false, documentBatch = null) }
+                throw cancelled
             }
+            replacements.forEach { (page, replacement) -> swapPage(page, replacement) }
             pagesChanged = true
             persistPages()
             updateReady { it.copy(documentBatch = null) }
@@ -1242,23 +1256,14 @@ internal class ImageEditorViewModel(
         val page = pages.getOrNull(pageIndex) ?: return
         val current = ready.transaction.history.current
         updateReady { it.copy(documentBusy = true) }
-        viewModelScope.launch {
+        documentJob = viewModelScope.launch {
             val output = File(directory, "${UUID.randomUUID()}.jpg")
-            val written = withContext(ioDispatcher) {
-                try {
-                    // 사용자가 모서리를 옮기지 않았으면 감지한 휜 테두리 곡선을 따라 편다.
-                    val outline = page.documentOutline?.takeIf { it.quad == quad }
-                    DocumentRectifier(registry, contentResolver, memoryBudgetBytes).rectify(ready.source, quad, output, ready.scanMode, outline = outline)
-                    true
-                } catch (error: FrameKitException) {
-                    logFailure("document", error)
-                    output.delete()
-                    false
-                } catch (error: OutOfMemoryError) {
-                    logFailure("document", FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, cause = error))
-                    output.delete()
-                    false
-                }
+            val written = try {
+                withContext(ioDispatcher) { rectifyPage(page, ready, quad, output) }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable + ioDispatcher) { output.delete() }
+                updateReady { it.copy(documentBusy = false) }
+                throw cancelled
             }
             if (!written) {
                 updateReady { it.copy(documentBusy = false, notice = SessionNotice.DOCUMENT_FAILED) }
@@ -1272,6 +1277,28 @@ internal class ImageEditorViewModel(
             if (dropped) pendingNotice = SessionNotice.DOCUMENT_APPLIED
             replacePage(page, replacement)
         }
+    }
+
+    // 맞춘 모서리로 지금 쪽을 [output]에 편다. 실패하면 파일을 지우고 `false`. IO 스레드에서 부른다.
+    private fun rectifyPage(page: Page, ready: ImageEditorUiState.Ready, quad: DocumentQuad, output: File): Boolean = try {
+        // 사용자가 모서리를 옮기지 않았으면 감지한 휜 테두리 곡선을 따라 편다.
+        val outline = page.documentOutline?.takeIf { it.quad == quad }
+        DocumentRectifier(registry, contentResolver, memoryBudgetBytes).rectify(ready.source, quad, output, ready.scanMode, outline = outline)
+        true
+    } catch (error: FrameKitException) {
+        logFailure("document", error)
+        output.delete()
+        false
+    } catch (error: OutOfMemoryError) {
+        logFailure("document", FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, cause = error))
+        output.delete()
+        false
+    }
+
+    /** 문서 펴기나 모든 쪽 스캔을 멈춘다. 그사이 만든 파일은 지우고 쪽은 그대로 둔다. */
+    fun cancelDocument() {
+        if ((_state.value as? ImageEditorUiState.Ready)?.documentBusy != true) return
+        documentJob?.cancel()
     }
 
     /** 문서 보정으로 바꾼 쪽을 처음 원본으로 되돌린다. 보정·필터는 이어진다. */
@@ -1721,6 +1748,8 @@ internal class ImageEditorViewModel(
         val ready = _state.value as? ImageEditorUiState.Ready
         when {
             ready == null || ready.activeTool == null || ready.export != null -> requestClose()
+            // 문서를 펴는 중이면 뒤로 가기가 그 작업을 취소한다.
+            ready.documentBusy -> cancelDocument()
             // 바꾼 내용이 있으면 바로 버리지 않고 적용할지 묻는다.
             ready.activeTool.isDraft && ready.hasDraftChanges -> updateReady { it.copy(showDraftDialog = true) }
             ready.activeTool.isDraft -> cancelTool()
