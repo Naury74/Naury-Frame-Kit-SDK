@@ -61,7 +61,7 @@ public data class FrameKitRequest(
     /** 두 편집기 설정을 모두 검증한다. 검증에 실패하면 결과는 `INVALID_CONFIGURATION`이 된다. */
     public fun validate(): ValidationResult {
         val issues = mutableListOf<ValidationIssue>()
-        listOf(image.validate(), imageExport.validate(), video.validate(), videoExport.validate(), motion.validate(), motionExport.validate(), audio.validate(), audioExport.validate(), ui.validate(), catalog.validate()).forEach { result ->
+        listOf(image.validate(), imageExport.validate(), video.validate(), videoExport.validate(), motion.validate(), motionExport.validate(), audio.validate(), audioExport.validate(), ui.validate(), catalog.validate(), output.validate()).forEach { result ->
             if (result is ValidationResult.Invalid) issues += result.issues
         }
         when (input) {

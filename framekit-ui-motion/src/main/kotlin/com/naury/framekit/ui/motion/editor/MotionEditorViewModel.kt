@@ -1035,7 +1035,7 @@ internal class MotionEditorViewModel(
                 val media = withContext(ioDispatcher) { media(project, exportSlides, exportAnimation(project, settings.longEdge)) }
                 val output = exporter.export(project, media, settings, onProgress = { progress ->
                     updateReady { current -> if (current.export is MotionExportUiState.Running && !current.export.cancelling) current.copy(export = MotionExportUiState.Running(progress)) else current }
-                }, audioUri = ::uriOf)
+                }, audioUri = ::uriOf, target = request.output)
                 finish(FrameKitResult.Success(output))
             } catch (cancelled: CancellationException) {
                 updateReady { it.copy(export = null) }

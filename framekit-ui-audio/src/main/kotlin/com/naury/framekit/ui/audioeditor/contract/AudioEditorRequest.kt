@@ -44,7 +44,7 @@ public data class AudioEditorRequest(
             }
             is EditorInput.UriSource, is EditorInput.FileSource -> Unit
         }
-        listOf(config.validate(), export.validate(), ui.validate()).forEach { if (it is ValidationResult.Invalid) issues += it.issues }
+        listOf(config.validate(), export.validate(), ui.validate(), output.validate()).forEach { if (it is ValidationResult.Invalid) issues += it.issues }
         return ValidationResult.of(issues)
     }
 

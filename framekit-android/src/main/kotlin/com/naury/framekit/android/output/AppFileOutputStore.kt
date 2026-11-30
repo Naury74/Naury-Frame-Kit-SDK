@@ -27,7 +27,7 @@ public class AppFileOutputStore(
     private val availableBytes: ((File) -> Long)? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val appContext = context.applicationContext
+    internal val appContext: Context = context.applicationContext
 
     /** 확정된 결과와 진행 중인 partial 파일을 담는 디렉터리. */
     public val directory: File = File(appContext.filesDir, EXPORT_DIRECTORY)
@@ -98,12 +98,15 @@ public class AppFileOutputStore(
     }
 
     /** 확정된 결과를 삭제한다. [uri]가 이 저장소의 것이 아니면 `false`를 반환한다. */
-    public fun delete(uri: Uri): Boolean {
-        if (uri.authority != authority) return false
-        val name = uri.lastPathSegment ?: return false
+    public fun delete(uri: Uri): Boolean = fileFor(uri)?.delete() ?: false
+
+    /** [uri]가 가리키는 이 저장소의 확정된 파일. 이 저장소의 것이 아니면 `null`. */
+    internal fun fileFor(uri: Uri): File? {
+        if (uri.authority != authority) return null
+        val name = uri.lastPathSegment ?: return null
         val file = File(directory, name)
-        if (file.parentFile != directory || name.startsWith(".")) return false
-        return file.delete()
+        if (file.parentFile != directory || name.startsWith(".")) return null
+        return file
     }
 
     @Suppress("UsableSpace") // StorageManager로 volume을 확인할 수 없을 때만 쓰는 대체값이다.

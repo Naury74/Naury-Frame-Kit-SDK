@@ -414,7 +414,15 @@ FrameKitRequest(
 
 | 값 | 설명 |
 | --- | --- |
-| `AppFile` | `files/framekit/exports/`에 저장하고 FileProvider Uri 반환 (현재 유일한 대상) |
+| `AppFile` | `files/framekit/exports/`에 저장하고 FileProvider Uri 반환 (기본) |
+| `Gallery(albumName, fileNamePattern)` | MediaStore(사진 `Pictures/`, 영상 `Movies/`, 소리 `Music/`, PDF `Download/`)의 `albumName` 폴더. MediaStore Uri 반환. API 28 이하는 `WRITE_EXTERNAL_STORAGE` 필요 |
+| `Directory(absolutePath, fileNamePattern)` | 앱이 쓸 수 있는 폴더. `file://` Uri 반환 |
+
+- `albumName`: 1..64자, `null`이면 각 폴더 바로 아래.
+- `fileNamePattern`: 확장자를 뺀 이름, 1..100자, 기본 `FrameKit_{date}_{time}`. `{date}`(`yyyyMMdd`)·`{time}`(`HHmmss`)만 쓸 수 있습니다.
+- 이름·폴더에는 `/ \ : * ? " < > |`를 쓸 수 없고 `.`으로 시작할 수 없습니다. 어기거나 `absolutePath`가 상대 경로면 `INVALID_CONFIGURATION`입니다.
+
+자세한 동작은 [연동 가이드](integration.md#갤러리나-앱-폴더에-저장)를 보세요.
 
 ## MediaPickerRequest
 

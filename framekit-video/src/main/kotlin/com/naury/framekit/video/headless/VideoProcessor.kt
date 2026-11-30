@@ -9,6 +9,7 @@ import com.naury.framekit.android.export.ExportState
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.input.isSingleSource
 import com.naury.framekit.android.output.AppFileOutputStore
+import com.naury.framekit.android.output.OutputDelivery
 import com.naury.framekit.android.output.OutputTarget
 import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.result.FrameKitException
@@ -33,6 +34,7 @@ import com.naury.framekit.video.source.VideoSourceInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.random.Random
@@ -142,11 +144,16 @@ public class VideoProcessor(
         if (configCheck is ValidationResult.Invalid) {
             throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, configCheck.issues.joinToString { it.path })
         }
+        val targetCheck = target.validate()
+        if (targetCheck is ValidationResult.Invalid) {
+            throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, targetCheck.issues.joinToString { it.path })
+        }
         val videoInfo: Map<SourceId, VideoSourceInfo> = sources.associate { it.metadata.id to it.info }
         val audioInfo: Map<SourceId, AudioSourceInfo> = music.associate { it.metadata.id to it.info }
         val locations = sources.associate { it.metadata.id to it.location } + music.associate { it.metadata.id to it.location }
         return CoroutineExportHandle(scope) { report ->
-            coordinator.export(project, videoInfo, locations, config, target, minClipOutputDurationUs, audioInfo) { progress ->
+            OutputDelivery.check(outputStore, target)
+            val media = coordinator.export(project, videoInfo, locations, config, target, minClipOutputDurationUs, audioInfo) { progress ->
                 report(
                     when (progress) {
                         VideoExportProgress.Preparing -> ExportState.Preparing
@@ -155,6 +162,8 @@ public class VideoProcessor(
                     },
                 )
             }
+            // 공개한 뒤에는 취소로 되돌리지 않는다. 옮기다 실패하면 결과 파일을 지우고 실패로 끝난다.
+            withContext(NonCancellable + Dispatchers.IO) { OutputDelivery.deliver(outputStore, listOf(media), target).single() }
         }
     }
 

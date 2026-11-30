@@ -16,6 +16,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
 import com.naury.framekit.android.output.AppFileOutputStore
+import com.naury.framekit.android.output.OutputDelivery
 import com.naury.framekit.android.output.OutputTarget
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.android.result.EditorErrorCode
@@ -99,8 +100,9 @@ public class ImageExportCoordinator(
      * @param assets 배경 제거 mask 같은 프로젝트 asset을 보관하는 store. 프로젝트에 누끼가 있으면
      *   필수다.
      * @param onStage 새 단계가 시작될 때 내보내기 스레드에서 호출된다.
+     * @param target 저장 위치. 갤러리·호스트 폴더면 앱 내부에 쓰고 확인한 뒤 옮긴다.
      * @throws FrameKitException `INVALID_CONFIGURATION`, `INVALID_PROJECT`, `INSUFFICIENT_MEMORY`,
-     *   `INSUFFICIENT_STORAGE`, `DECODE_FAILED`, `ENCODE_FAILED` 또는 `OUTPUT_WRITE_FAILED`.
+     *   `INSUFFICIENT_STORAGE`, `DECODE_FAILED`, `ENCODE_FAILED`, `OUTPUT_WRITE_FAILED` 또는 저장 위치 권한이 없으면 `PERMISSION_DENIED`.
      * @throws kotlinx.coroutines.CancellationException 출력이 publish되기 전에 호출 coroutine이
      *   취소된 경우.
      */
@@ -117,6 +119,7 @@ public class ImageExportCoordinator(
         }
         onStage(ImageExportStage.PREPARING)
         checkConfig(config)
+        OutputDelivery.check(outputStore, target)
         val metadata = source.metadata
         val outputSize = ImageRenderPlanFactory.framedOutputSize(project, metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
         checkStorage(outputSize, config.format)
@@ -150,7 +153,7 @@ public class ImageExportCoordinator(
             withContext(NonCancellable) {
                 val published = outputStore.publish(finished, config.format.extension)
                 partial = null
-                EditedMedia(
+                val media = EditedMedia(
                     uri = outputStore.uriFor(published),
                     mediaType = MediaType.IMAGE,
                     width = outputSize.width,
@@ -160,6 +163,7 @@ public class ImageExportCoordinator(
                     fileSize = published.length(),
                     warnings = warnings.distinct(),
                 )
+                OutputDelivery.deliver(outputStore, listOf(media), target).single()
             }
         } finally {
             partial?.delete()
@@ -185,6 +189,7 @@ public class ImageExportCoordinator(
         require(pages.isNotEmpty()) { "At least one page is needed" }
         onProgress(0, pages.size, ImageExportStage.PREPARING)
         checkConfig(config.copy(format = ImageFormat.PDF))
+        OutputDelivery.check(outputStore, target)
         val options = config.pdf
         val layouts = pages.map { page ->
             val natural = ImageRenderPlanFactory.framedOutputSize(page.project, page.source.metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
@@ -201,8 +206,9 @@ public class ImageExportCoordinator(
             for (group in groups) {
                 results += writePdf(group, pages, layouts, config, published, onProgress)
             }
+            val delivered = withContext(NonCancellable) { OutputDelivery.deliver(outputStore, results, target) }
             completed = true
-            results
+            delivered
         } finally {
             // 사진마다 문서를 만들다 중간에 실패하면 이번 호출의 결과는 하나도 남기지 않는다.
             if (!completed) withContext(NonCancellable) { published.forEach(File::delete) }
@@ -446,9 +452,9 @@ public class ImageExportCoordinator(
         if (read != 5 || String(head, Charsets.US_ASCII) != "%PDF-") throw FrameKitException(EditorErrorCode.ENCODE_FAILED, "PDF header is missing")
     }
 
-    /** 이 coordinator가 만든 결과 파일을 지운다. 여러 장 저장이 중간에 실패했을 때 쓴다. */
+    /** 이 coordinator가 만든 결과 파일(갤러리·호스트 폴더로 옮긴 것 포함)을 지운다. 여러 장 저장이 중간에 실패했을 때 쓴다. */
     public fun deleteOutputs(outputs: List<EditedMedia>) {
-        outputs.forEach { runCatching { outputStore.delete(it.uri) } }
+        outputs.forEach { OutputDelivery.discard(outputStore, it.uri) }
     }
 
     /** 중단된 내보내기가 남긴 지 하루가 넘은 partial 파일을 삭제한다. */

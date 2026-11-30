@@ -108,7 +108,8 @@ val result = handle.awaitResult()
 - 작업은 `startExport` 호출 시 **한 번만** 시작됩니다. `state`를 여러 번 구독해도 다시 실행되지 않습니다.
 - 작업 수명은 넘긴 `scope`를 따릅니다. scope가 취소되면 저장도 취소되고 미완성 파일은 삭제됩니다.
 - 파일이 공개(publish)된 뒤 도착한 취소는 결과를 되돌리지 않습니다.
-- 잘못된 프로젝트나 설정은 `startExport`가 즉시 `FrameKitException`(`INVALID_PROJECT`/`INVALID_CONFIGURATION`)을 던집니다.
+- 잘못된 프로젝트나 설정(저장 위치 `target` 포함)은 `startExport`가 즉시 `FrameKitException`(`INVALID_PROJECT`/`INVALID_CONFIGURATION`)을 던집니다.
+- `target`에 `OutputTarget.Gallery`·`Directory`를 넘기면 편집기와 같이 저장 뒤 옮깁니다([저장 위치](configuration.md#output-outputtarget)). 권한이 없으면 handle이 `PERMISSION_DENIED`로 끝납니다.
 
 ## 정리
 

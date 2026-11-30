@@ -50,7 +50,7 @@ public data class VideoEditorRequest(
             }
             is EditorInput.UriSource, is EditorInput.FileSource -> Unit
         }
-        listOf(config.validate(), export.validate(), ui.validate(), catalog.validate()).forEach { result ->
+        listOf(config.validate(), export.validate(), ui.validate(), catalog.validate(), output.validate()).forEach { result ->
             if (result is ValidationResult.Invalid) issues += result.issues
         }
         // 저장할 때 짧은 변 상한으로 줄이면 최소 자르기 크기를 지킬 수 없다.

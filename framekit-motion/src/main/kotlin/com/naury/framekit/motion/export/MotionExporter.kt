@@ -6,6 +6,8 @@ import android.net.Uri
 import com.naury.framekit.video.media3.AudioMixTrack
 import com.naury.framekit.video.media3.AudioTrackMixer
 import com.naury.framekit.android.output.AppFileOutputStore
+import com.naury.framekit.android.output.OutputDelivery
+import com.naury.framekit.android.output.OutputTarget
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.result.FrameKitException
@@ -18,6 +20,8 @@ import com.naury.framekit.motion.model.MotionProject
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionRenderer
 import com.naury.framekit.motion.render.MotionTimeline
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -53,8 +57,10 @@ public class MotionExporter(
      * @param media 저장 크기에 맞춰 사진을 푸는 원본. 미리보기용과 따로 둔다.
      * @param audioUri 소리 원본 id를 읽을 수 있는 Uri로 바꾼다. MP4이고 [MotionProject.audio]가 있으면 소리를 섞는다(생성자에 context가 있어야 한다).
      * @param onProgress `0..1` 진행률. 저장 스레드에서 불린다.
+     * @param target 저장 위치. 갤러리·호스트 폴더면 앱 내부에 쓰고 확인한 뒤 옮긴다.
      * @throws FrameKitException 인코더를 만들 수 없으면 `ENCODE_FAILED`, 메모리가 모자라면 `INSUFFICIENT_MEMORY`,
-     *   파일을 쓰지 못하면 `OUTPUT_WRITE_FAILED`, 남은 저장 공간이 5MB보다 적거나 쓰는 도중 모자라면 `INSUFFICIENT_STORAGE`.
+     *   파일을 쓰지 못하면 `OUTPUT_WRITE_FAILED`, 남은 저장 공간이 5MB보다 적거나 쓰는 도중 모자라면 `INSUFFICIENT_STORAGE`,
+     *   저장 위치가 잘못됐으면 `INVALID_CONFIGURATION`, 권한이 없으면 `PERMISSION_DENIED`.
      */
     public suspend fun export(
         project: MotionProject,
@@ -62,6 +68,30 @@ public class MotionExporter(
         settings: MotionExportSettings,
         onProgress: (Float) -> Unit,
         audioUri: (String) -> Uri? = { null },
+        target: OutputTarget = OutputTarget.AppFile,
+    ): EditedMedia {
+        OutputDelivery.check(outputStore, target)
+        val output = exportToAppFile(project, media, settings, onProgress, audioUri)
+        // 공개한 뒤에는 취소로 되돌리지 않는다.
+        return withContext(NonCancellable + Dispatchers.IO) { OutputDelivery.deliver(outputStore, listOf(output), target).single() }
+    }
+
+    /** 이전 판과 바이너리 호환을 위한 함수. */
+    @Deprecated("target을 받는 함수를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public suspend fun export(
+        project: MotionProject,
+        media: MotionMedia,
+        settings: MotionExportSettings,
+        onProgress: (Float) -> Unit,
+        audioUri: (String) -> Uri? = { null },
+    ): EditedMedia = export(project, media, settings, onProgress, audioUri, OutputTarget.AppFile)
+
+    private suspend fun exportToAppFile(
+        project: MotionProject,
+        media: MotionMedia,
+        settings: MotionExportSettings,
+        onProgress: (Float) -> Unit,
+        audioUri: (String) -> Uri?,
     ): EditedMedia {
         if (freeBytes() < MIN_FREE_BYTES) throw FrameKitException(EditorErrorCode.INSUFFICIENT_STORAGE, "Not enough free space")
         val tracks = if (settings.format == MotionFormat.MP4 && context != null) {

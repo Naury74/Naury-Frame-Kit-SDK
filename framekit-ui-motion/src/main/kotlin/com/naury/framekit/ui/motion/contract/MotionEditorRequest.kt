@@ -48,7 +48,7 @@ public data class MotionEditorRequest(
             is EditorInput.Capture -> issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "input", "The motion editor does not capture")
             is EditorInput.UriSource, is EditorInput.FileSource -> Unit
         }
-        listOf(config.validate(), export.validate(), ui.validate(), catalog.validate()).forEach { result ->
+        listOf(config.validate(), export.validate(), ui.validate(), catalog.validate(), output.validate()).forEach { result ->
             if (result is ValidationResult.Invalid) issues += result.issues
         }
         if (ui.uiFontId != null && catalog.fonts.none { it.id == ui.uiFontId }) {

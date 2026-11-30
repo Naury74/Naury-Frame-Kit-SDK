@@ -208,6 +208,27 @@ FrameKitRequest(
 - 필요 없어진 결과는 `FrameKitOutputs.deleteOutput(context, uri)`로 지웁니다. FrameKit이 만든 파일이 아니면 `false`를 반환하고 아무것도 지우지 않습니다.
 - 저장 도중 앱이 종료되어 남은 숨김 `.partial` 파일은 24시간이 지나면 다음 편집기 실행 때 정리됩니다.
 
+### 갤러리나 앱 폴더에 저장
+
+요청의 `output`으로 저장 위치를 바꿉니다. 모든 편집기(사진·영상·움직이는 이미지·음성)와 통합 계약, 화면 없는 처리기에서 같습니다.
+
+```kotlin
+FrameKitRequest(input, output = OutputTarget.Gallery(albumName = "MyApp"))            // 기기 갤러리
+FrameKitRequest(input, output = OutputTarget.Directory(File(filesDir, "edits").absolutePath, fileNamePattern = "edit_{date}_{time}"))
+```
+
+- 편집기는 늘 앱 내부 결과 폴더에 먼저 쓰고 확인한 뒤 옮깁니다. 실패하거나 취소하면 갤러리·폴더에 덜 쓴 파일이 남지 않습니다.
+- `Gallery`: 사진·GIF는 `Pictures/`, 영상은 `Movies/`, 소리는 `Music/`, PDF는 `Download/` 아래 `albumName` 폴더에 저장하고 `EditedMedia.uri`는 MediaStore Uri입니다. API 29 이상은 권한이 필요 없고, 쓰는 동안 `IS_PENDING`으로 다른 앱에 보이지 않습니다. API 28 이하는 `WRITE_EXTERNAL_STORAGE`가 필요합니다. 선언하지 않았으면 `INVALID_CONFIGURATION`, 허용되지 않았으면 저장할 때 `PERMISSION_DENIED`이며 권한 요청은 호스트가 합니다.
+
+  ```xml
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+  ```
+
+- `Directory`: 앱이 쓸 수 있는 폴더(내부·외부 전용 폴더)의 절대 경로. 없으면 만들고, `EditedMedia.uri`는 `file://`입니다. 다른 앱과 공유할 때는 호스트의 FileProvider Uri로 바꿉니다. 만들거나 쓸 수 없으면 `OUTPUT_WRITE_FAILED`.
+- `fileNamePattern`은 확장자를 뺀 이름이며 `{date}`(`yyyyMMdd`)·`{time}`(`HHmmss`)를 쓸 수 있습니다. 같은 이름이 있으면 `_1`, `_2`를 붙입니다(갤러리는 Android가 이름을 바꿀 수 있음).
+- 갤러리·폴더에 저장한 파일은 `FrameKitOutputs.deleteOutput`이 지우지 않습니다(`false`). `ContentResolver.delete`나 `File.delete`로 지웁니다.
+- 고르기 시트의 "원본 보내기"(`isOriginal`)는 옮기지 않고 넘긴 원본 그대로 돌려줍니다.
+
 ### 다른 앱에 공유
 
 ```kotlin

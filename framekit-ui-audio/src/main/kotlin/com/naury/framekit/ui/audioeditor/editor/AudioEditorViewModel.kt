@@ -50,6 +50,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
+import com.naury.framekit.android.output.OutputDelivery
 import com.naury.framekit.android.event.EditorEventRecorder
 import com.naury.framekit.android.event.EditorEventState
 import com.naury.framekit.android.event.EditorKind
@@ -290,7 +292,8 @@ internal class AudioEditorViewModel(
                     file.copyTo(output, overwrite = true)
                     val published = outputStore.publish(output, EXTENSION)
                     val duration = runCatching { describe(EditorInput.FileSource(published.absolutePath)) }.getOrNull()?.durationUs?.div(1000)
-                    EditedMedia(outputStore.uriFor(published), MediaType.AUDIO, 0, 0, duration, MIME, published.length())
+                    val recorded = EditedMedia(outputStore.uriFor(published), MediaType.AUDIO, 0, 0, duration, MIME, published.length())
+                    OutputDelivery.deliver(outputStore, listOf(recorded), request.output).single()
                 } catch (error: FrameKitException) {
                     Log.w(TAG, "recording delivery failed: ${error.code}")
                     error.code
@@ -693,6 +696,7 @@ internal class AudioEditorViewModel(
         exportJob = viewModelScope.launch {
             var partial: File? = null
             try {
+                OutputDelivery.check(outputStore, request.output)
                 val tracks = project.clips.mapNotNull { clip ->
                     val uri = uriOf(clip.source.value) ?: return@mapNotNull null
                     AudioMixTrack(uri, clip, ready.sources[clip.source.value]?.durationUs)
@@ -709,7 +713,9 @@ internal class AudioEditorViewModel(
                         throw FrameKitException(EditorErrorCode.OUTPUT_WRITE_FAILED, "Output could not be published", error)
                     }
                 }
-                finish(FrameKitResult.Success(EditedMedia(outputStore.uriFor(published), MediaType.AUDIO, 0, 0, duration / 1000, MIME, published.length())))
+                val media = EditedMedia(outputStore.uriFor(published), MediaType.AUDIO, 0, 0, duration / 1000, MIME, published.length())
+                // 갤러리·호스트 폴더로 옮긴다. 공개한 뒤에는 취소로 되돌리지 않는다.
+                finish(FrameKitResult.Success(withContext(NonCancellable + ioDispatcher) { OutputDelivery.deliver(outputStore, listOf(media), request.output).single() }))
             } catch (cancelled: CancellationException) {
                 updateReady { it.copy(export = null) }
                 throw cancelled

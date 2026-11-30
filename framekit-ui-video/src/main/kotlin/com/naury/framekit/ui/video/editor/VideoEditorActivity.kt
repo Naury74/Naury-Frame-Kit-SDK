@@ -28,6 +28,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.naury.framekit.android.output.AppFileOutputStore
+import com.naury.framekit.android.output.OutputDelivery
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import com.naury.framekit.android.session.EditorSessionStore
 import com.naury.framekit.android.result.EditorError
 import com.naury.framekit.android.result.EditorErrorCode
@@ -145,7 +148,8 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
                 WaveformExtractor.extract(application, uri)
             },
             exporter = { project, sources, locations, audioSources, config, onProgress ->
-                coordinator.export(
+                OutputDelivery.check(outputStore, request.output)
+                val media = coordinator.export(
                     project = project,
                     sources = sources,
                     locations = locations,
@@ -155,6 +159,8 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
                     audioSources = audioSources,
                     onProgress = onProgress,
                 )
+                // 갤러리·호스트 폴더로 옮긴다. 공개한 뒤에는 취소로 되돌리지 않는다.
+                withContext(NonCancellable + Dispatchers.IO) { OutputDelivery.deliver(outputStore, listOf(media), request.output).single() }
             },
             previewEngineFactory = { scope -> Media3VideoPreviewEngine(application, scope) },
             frames = VideoFrameSource(loader::load),

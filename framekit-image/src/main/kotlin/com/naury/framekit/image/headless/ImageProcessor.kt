@@ -191,6 +191,10 @@ public class ImageProcessor(
         if (configCheck is ValidationResult.Invalid) {
             throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, configCheck.issues.joinToString { it.path })
         }
+        val targetCheck = target.validate()
+        if (targetCheck is ValidationResult.Invalid) {
+            throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, targetCheck.issues.joinToString { it.path })
+        }
         return CoroutineExportHandle(scope) { report ->
             coordinator.export(project, source.info, config, target, assets) { stage ->
                 report(
@@ -228,6 +232,10 @@ public class ImageProcessor(
         val configCheck = pdfConfig.validate()
         if (configCheck is ValidationResult.Invalid) {
             throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, configCheck.issues.joinToString { it.path })
+        }
+        val targetCheck = target.validate()
+        if (targetCheck is ValidationResult.Invalid) {
+            throw FrameKitException(EditorErrorCode.INVALID_CONFIGURATION, targetCheck.issues.joinToString { it.path })
         }
         val pdfPages = pages.map { (project, source) -> PdfPage(project, source.info, assets) }
         return CoroutineExportHandle.ofMany(scope) { report ->
