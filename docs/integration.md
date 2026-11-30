@@ -196,6 +196,7 @@ FrameKitRequest(
 | `DECODE_FAILED` | 손상된 파일, 0바이트, 기기 카메라로 찍은 문서를 펴지 못함 | 다른 파일 선택 |
 | `UNSUPPORTED_OPERATION` | 사진·영상을 섞어 넘기고 `MixedSelection.REJECT`, 소리를 다른 종류와 섞음, 마이크가 없는 기기에서 녹음 등 | 입력 수정 |
 | `CAMERA_UNAVAILABLE` | 카메라 앱이 없음 | 사진 선택으로 대체 |
+| `SOURCE_TOO_SMALL` | 사진이 `CropConfig`의 최소 자르기 크기(비율 제약 포함)보다 작음 | 더 큰 사진 선택 |
 | `RESULT_UNAVAILABLE` | `RESULT_OK`인데 결과가 없음 | 편집기 재실행 |
 | `UNKNOWN` | 다른 코드에 해당하지 않는 실패 | 다시 시도 |
 
