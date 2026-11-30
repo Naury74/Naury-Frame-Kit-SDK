@@ -1,9 +1,6 @@
 package com.naury.framekit.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -11,6 +8,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import com.naury.kinetica.ui.KToolItem
 import com.naury.kinetica.ui.KToolStrip
+import com.naury.kinetica.ui.KToolStripArrangement
 import com.naury.kinetica.ui.KToolStripLayout
 
 /** [ToolRail]의 항목 하나. */
@@ -27,13 +25,14 @@ public fun <T> ToolRail(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Kinetica 항목 key는 문자열이라 목록 위치를 key로 쓴다. 호스트의 key 값은 겹칠 수 있어 그대로 문자열로 바꾸지 않는다.
+    // 호스트의 key 값은 겹칠 수 있어 목록 위치를 Kinetica 항목 key로 쓴다.
     val selectedIndex = items.indexOfFirst { it.key == selected }
     KToolStrip(
-        items = items.mapIndexed { index, item -> KToolItem(index.toString(), item.label, painter = item.icon) },
-        onItemClick = { onSelect(items[it.key.toInt()].key) },
+        items = items.mapIndexed { index, item -> KToolItem(index, item.label, painter = item.icon) },
+        onItemClick = { onSelect(items[it.key as Int].key) },
         modifier = modifier.padding(vertical = 8.dp),
-        selectedKey = selectedIndex.takeIf { it >= 0 }?.toString(),
+        selectedKey = selectedIndex.takeIf { it >= 0 },
+        arrangement = KToolStripArrangement.Spread,
     )
 }
 
@@ -48,16 +47,15 @@ public fun <T> ToolGrid(
     modifier: Modifier = Modifier,
     columns: Int = 3,
 ) {
-    // 패널 폭과 상관없이 한 줄에 columns개씩 놓도록 줄마다 따로 늘어놓는다.
-    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(columns.coerceAtLeast(1)).forEach { row ->
-            KToolStrip(
-                items = row.mapIndexed { index, item -> KToolItem(index.toString(), item.label, painter = item.icon) },
-                onItemClick = { onSelect(row[it.key.toInt()].key) },
-                layout = KToolStripLayout.Wrap,
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                itemSpacing = 8.dp,
-            )
-        }
-    }
+    KToolStrip(
+        items = items.mapIndexed { index, item -> KToolItem(index, item.label, painter = item.icon) },
+        onItemClick = { onSelect(items[it.key as Int].key) },
+        modifier = modifier.padding(vertical = 8.dp),
+        layout = KToolStripLayout.Wrap,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        itemSpacing = 8.dp,
+        arrangement = KToolStripArrangement.Spread,
+        columns = columns.coerceAtLeast(1),
+        labelMaxLines = 2,
+    )
 }

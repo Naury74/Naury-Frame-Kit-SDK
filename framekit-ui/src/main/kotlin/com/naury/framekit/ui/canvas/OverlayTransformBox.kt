@@ -116,7 +116,7 @@ public fun OverlayTransformBox(
                 },
                 onDelete = callbacks.onDelete?.let { { latest.onDelete?.invoke() } },
                 onDuplicate = callbacks.onDuplicate?.let { { latest.onDuplicate?.invoke() } },
-                resizable = freeResize == null,
+                resizeHandles = freeResize == null,
                 minScale = OverlayTransform.MIN_SCALE.toFloat(),
                 maxScale = OverlayTransform.MAX_SCALE.toFloat(),
                 color = color,
