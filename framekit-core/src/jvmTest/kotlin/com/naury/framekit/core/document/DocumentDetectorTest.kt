@@ -115,6 +115,42 @@ class DocumentDetectorTest {
     }
 
     @Test
+    fun `a forest under a bright sky is not a dark document`() {
+        // 밝은 하늘(200) 아래 사진 아래쪽을 채운 어두운 숲(55). 나무 끝이 들쭉날쭉하고 숲 안에 밝은 잎 무늬가 있다.
+        val width = 256
+        val height = 192
+        val scene = IntArray(width * height) { i ->
+            val x = i % width
+            val y = i / width
+            val treeTop = 70 + abs(x % 16 - 8) * 3
+            when {
+                y < treeTop -> 200
+                (x * 7 + y * 3) % 23 == 0 -> 120
+                else -> 55
+            }
+        }
+        val analysis = DocumentDetector.analyze(scene, width, height)
+        assertThat(analysis.quad).isNull()
+    }
+
+    @Test
+    fun `smooth dark areas reaching the edges are not documents either`() {
+        // 나무 끝이 고르게 잘린 숲처럼 경계가 곧아도, 가장자리까지 이어진 어두운 면은 문서로 보지 않는다.
+        val width = 256
+        val height = 192
+        val scene = IntArray(width * height) { i ->
+            val x = i % width
+            val y = i / width
+            when {
+                y < 80 -> 205
+                (x * 5 + y * 11) % 17 == 0 -> 140
+                else -> 50
+            }
+        }
+        assertThat(DocumentDetector.analyze(scene, width, height).quad).isNull()
+    }
+
+    @Test
     fun `textured bright areas such as buildings or roads are not paper`() {
         // 밝기가 넓게 퍼진(130~250) 밝은 영역이 사진 폭을 채우고 아래에 어두운 바닥이 있는 장면.
         val width = 200

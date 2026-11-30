@@ -78,7 +78,7 @@ public object DocumentDetector {
     }
 
     /** 영역을 만드는 단계의 결과. 실패하면 [region]이 `null`이고 [reason]에 이유가 있다. */
-    private class Candidate(val region: BooleanArray?, val reason: String = "", val trace: String = "")
+    private class Candidate(val region: BooleanArray?, val reason: String = "", val trace: String = "", val fromLines: Boolean = false)
 
     private class Image(val luma: IntArray, val width: Int, val height: Int) {
         val size = width * height
@@ -173,7 +173,7 @@ public object DocumentDetector {
             }
             val quad = best ?: return Candidate(null, "no line quad")
             val region = BooleanArray(size) { i -> inside(quad, i % width + 0.5, i / width + 0.5) }
-            return Candidate(region, trace = "support=${formatFixed(bestScore, 2)}")
+            return Candidate(region, trace = "support=${formatFixed(bestScore, 2)}", fromLines = true)
         }
 
         // 경사가 큰 점을 (theta, rho) 공간에 모아, 표가 많은 선을 겹치지 않게 고른다.
@@ -266,7 +266,17 @@ public object DocumentDetector {
             note("edges", edges.toDouble())
             if (edges >= 4) return reject("touches all edges")
             // 사진 안에 들어온 종이는 글자가 빽빽해도(영수증 등) 받아들이고, 가장자리까지 차는 영역은 더 종이다워야 한다.
-            if (paperShare < (if (edges >= 2) MIN_PAPER_SHARE_AT_EDGES else MIN_PAPER_SHARE)) return reject("not uniform like paper")
+            // 선으로만 찾은 면은 경계가 밝기 차이로 확인되지 않았으니 더 종이다워야 한다(잎·가지 사이로 이은 선 등).
+            val minPaper = when {
+                candidate.fromLines -> MIN_PAPER_SHARE_FROM_LINES
+                edges >= 2 -> MIN_PAPER_SHARE_AT_EDGES
+                else -> MIN_PAPER_SHARE
+            }
+            if (paperShare < minPaper) return reject("not uniform like paper")
+            // 어두운 종이는 드물고, 있어도 밝은 바탕 안에 놓인다. 가장자리까지 이어지는 어두운 면(숲·밤 건물)이나
+            // 선으로만 찾은 어두운 면은 문서로 보지 않는다.
+            note("level", paperLevel.toDouble())
+            if (paperLevel < DARK_PAPER && (edges >= 2 || candidate.fromLines)) return reject("dark area")
             // 문서에는 글자가 있다. 글자 획은 이웃 픽셀과 밝기가 급하게 달라지는 점이 촘촘하고, 벽·하늘처럼 매끄럽게
             // 변하는 면에는 이런 점이 거의 없다. 테두리에서 충분히 안쪽에서 흐리기 전 밝기로 센다.
             var strokes = 0
@@ -281,7 +291,7 @@ public object DocumentDetector {
             val strokeRatio = strokes.toDouble() / inside
             note("strokes", strokeRatio)
 
-            if (strokeRatio < MIN_STROKES) return reject("no text strokes")
+            if (strokeRatio < (if (edges >= 2) MIN_STROKES_AT_EDGES else MIN_STROKES)) return reject("no text strokes")
             val quad = fitQuad(region) ?: return reject("no quad")
             if (!quad.isUsable || quad.area < MIN_DOCUMENT_AREA) return reject("quad area ${quad.area}")
             note("area", quad.area)
@@ -291,6 +301,15 @@ public object DocumentDetector {
             val fill = fraction / outlineArea(outline)
             note("fill", fill)
             if (fill < MIN_FILL || fill > MAX_FILL) return reject("fill $fill")
+            // 종이 테두리는 곧거나 완만하게 휜다. 나무 끝·건물 윤곽처럼 잘게 들쭉날쭉한 경계는 둘레가 변보다 훨씬 길다.
+            val corners = quad.corners.map { Point(it.x * width, it.y * height) }
+            val rough = roughness(region, corners)
+            note("rough", rough)
+            if (rough > MAX_ROUGHNESS) return reject("ragged edges")
+            // 비스듬히 찍어도 종이 모서리가 아주 뾰족하거나 납작해지지는 않는다.
+            val angle = minCornerAngle(corners)
+            note("angle", angle)
+            if (angle < MIN_CORNER_ANGLE) return reject("corner angle")
             // 변 길이 비가 지나치게 길쭉하면 영수증 띠보다도 극단적인 것이라 문서가 아니라고 본다.
             val (w, h) = quad.rectifiedSize(width, height)
             if (maxOf(w, h).toDouble() / minOf(w, h) > MAX_ASPECT) return reject("aspect")
@@ -560,6 +579,30 @@ public object DocumentDetector {
             return BooleanArray(size) { !outside[it] }
         }
 
+        /** 영역 바깥 둘레의 픽셀 수를 사각형 변 길이로 나눈 값. 글자 구멍과 사진 가장자리에 놓인 변은 세지 않는다. */
+        private fun roughness(region: BooleanArray, corners: List<Point>): Double {
+            val solid = fillHoles(region)
+            var boundary = 0
+            for (i in 0 until size) {
+                if (!solid[i]) continue
+                val x = i % width
+                val y = i / width
+                if ((x > 0 && !solid[i - 1]) || (x < width - 1 && !solid[i + 1]) || (y > 0 && !solid[i - width]) || (y < height - 1 && !solid[i + width])) boundary++
+            }
+            var expected = 0
+            for (k in 0 until 4) {
+                val a = corners[k]
+                val b = corners[(k + 1) % 4]
+                val steps = maxOf(1, maxOf(abs(b.x - a.x), abs(b.y - a.y)).toInt())
+                for (s in 0 until steps) {
+                    val x = a.x + (b.x - a.x) * s / steps
+                    val y = a.y + (b.y - a.y) * s / steps
+                    if (x > 1.5 && x < width - 2.5 && y > 1.5 && y < height - 2.5) expected++
+                }
+            }
+            return if (expected == 0) 1.0 else boundary.toDouble() / expected
+        }
+
         private fun edgesTouched(region: BooleanArray): Int {
             fun coverage(indices: IntProgression): Double = indices.count { region[it] }.toDouble() / indices.count()
             val top = coverage(0 until width)
@@ -592,6 +635,16 @@ public object DocumentDetector {
             sum += a.x * b.y - b.x * a.y
         }
         return abs(sum) / 2
+    }
+
+    // 네 모서리 안쪽 각 가운데 가장 작은 것(도).
+    private fun minCornerAngle(c: List<Point>): Double = (0 until 4).minOf { k ->
+        val p = c[k]
+        val a = c[(k + 3) % 4]
+        val b = c[(k + 1) % 4]
+        val dot = (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)
+        val len = hypot(a.x - p.x, a.y - p.y) * hypot(b.x - p.x, b.y - p.y)
+        if (len == 0.0) 0.0 else kotlin.math.acos((dot / len).coerceIn(-1.0, 1.0)) * 180 / PI
     }
 
     private fun polygonArea(c: List<Point>): Double {
@@ -810,6 +863,7 @@ public object DocumentDetector {
     private const val PAPER_BAND = 20
     private const val MIN_PAPER_SHARE = 0.3
     private const val MIN_PAPER_SHARE_AT_EDGES = 0.4
+    private const val MIN_PAPER_SHARE_FROM_LINES = 0.5
 
     // 윤곽선 방식의 테두리 문턱(흐린 밝기의 이웃 차). 큰 값부터 시도한다. 7이면 밝기 차 약 13인 테두리까지 잡는다.
     private val EDGE_STEPS = intArrayOf(12, 7, 5)
@@ -840,4 +894,8 @@ public object DocumentDetector {
     private const val LINE_NMS_RHO = 8
     private const val LINE_MARGIN = 0.02
     private const val MIN_LINE_SUPPORT = 0.6
+    private const val MAX_ROUGHNESS = 1.2
+    private const val MIN_CORNER_ANGLE = 35.0
+    private const val DARK_PAPER = 100
+    private const val MIN_STROKES_AT_EDGES = 0.1
 }
