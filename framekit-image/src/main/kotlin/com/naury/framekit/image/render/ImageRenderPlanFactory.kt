@@ -2,6 +2,7 @@ package com.naury.framekit.image.render
 
 import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.result.FrameKitException
+import com.naury.framekit.core.canvas.PhotoCanvasLayout
 import com.naury.framekit.core.geometry.GeometryFrame
 import com.naury.framekit.core.geometry.OutputSizeCalculator
 import com.naury.framekit.core.geometry.RectN
@@ -41,6 +42,35 @@ public object ImageRenderPlanFactory {
         requireValid(project, metadata)
         val frame = GeometryFrame(metadata.uprightSize, project.geometry)
         return OutputSizeCalculator.compute(frame.cropPixelSize(project.geometry.crop), maxPixels, maxWidth, maxHeight)
+    }
+
+    /**
+     * 저장할 파일의 크기다. [ImageProject.canvas]가 없으면 [outputSize]와 같고, 있으면 사진을 줄이지 않고 담는 바탕 크기를
+     * 주어진 제한 안으로 줄인 크기다. 사진 영역은 [canvasLayout]으로 구한다.
+     *
+     * @throws FrameKitException 프로젝트 검증에 실패하면 `INVALID_PROJECT`.
+     */
+    public fun framedOutputSize(
+        project: ImageProject,
+        metadata: SourceMetadata,
+        maxPixels: Long,
+        maxWidth: Int? = null,
+        maxHeight: Int? = null,
+    ): PixelSize {
+        val layout = canvasLayout(project, metadata) ?: return outputSize(project, metadata, maxPixels, maxWidth, maxHeight)
+        return OutputSizeCalculator.compute(layout.canvasSize, maxPixels, maxWidth, maxHeight)
+    }
+
+    /**
+     * [ImageProject.canvas]의 배치. 사진 크기는 자르기 영역의 원본 픽셀 크기다. 틀이 없으면 `null`.
+     *
+     * @throws FrameKitException 프로젝트 검증에 실패하면 `INVALID_PROJECT`.
+     */
+    public fun canvasLayout(project: ImageProject, metadata: SourceMetadata): PhotoCanvasLayout? {
+        val canvas = project.canvas ?: return null
+        requireValid(project, metadata)
+        val frame = GeometryFrame(metadata.uprightSize, project.geometry)
+        return PhotoCanvasLayout.of(frame.cropPixelSize(project.geometry.crop), canvas)
     }
 
     /**

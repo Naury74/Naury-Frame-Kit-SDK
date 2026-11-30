@@ -40,6 +40,12 @@ import com.naury.framekit.image.overlay.OverlayRenderer
 import com.naury.framekit.image.overlay.PrivacyRenderer
 import com.naury.framekit.image.render.CanvasGeometryRenderer
 import com.naury.framekit.image.render.ImageRenderPlanFactory
+import com.naury.framekit.image.render.PhotoCanvasRenderer
+import com.naury.framekit.core.canvas.CanvasBackground
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -112,7 +118,7 @@ public class ImageExportCoordinator(
         onStage(ImageExportStage.PREPARING)
         checkConfig(config)
         val metadata = source.metadata
-        val outputSize = ImageRenderPlanFactory.outputSize(project, metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
+        val outputSize = ImageRenderPlanFactory.framedOutputSize(project, metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
         checkStorage(outputSize, config.format)
 
         val warnings = mutableListOf<ExportWarning>()
@@ -181,7 +187,7 @@ public class ImageExportCoordinator(
         checkConfig(config.copy(format = ImageFormat.PDF))
         val options = config.pdf
         val layouts = pages.map { page ->
-            val natural = ImageRenderPlanFactory.outputSize(page.project, page.source.metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
+            val natural = ImageRenderPlanFactory.framedOutputSize(page.project, page.source.metadata, config.maxOutputPixels, config.maxWidth, config.maxHeight)
             PdfLayout.layout(natural, options.pageSize, options.orientation, options.marginMm, options.dpi, config.maxOutputPixels)
         }
         val estimate = layouts.sumOf { it.pixels.pixelCount } + STORAGE_MARGIN_BYTES
@@ -289,7 +295,7 @@ public class ImageExportCoordinator(
         }
     }
 
-    // 디코딩·기하·색·가리기·오버레이까지 그린 출력 크기의 bitmap. 호출한 쪽이 recycle한다.
+    // 디코딩·기하·색·가리기·오버레이·워터마크까지 그린 출력 크기의 bitmap. 틀이 있으면 바탕 위에 사진을 얹는다. 호출한 쪽이 recycle한다.
     private suspend fun render(
         project: ImageProject,
         source: ImageSourceInfo,
@@ -297,6 +303,65 @@ public class ImageExportCoordinator(
         background: Int?,
         assets: ProjectAssetStore?,
         warnings: MutableList<ExportWarning>,
+    ): Bitmap {
+        val layout = ImageRenderPlanFactory.canvasLayout(project, source.metadata)
+        val canvasSpec = project.canvas
+        if (layout == null || canvasSpec == null) {
+            return renderContent(project, source, outputSize, background, assets, warnings, extraBytes = 0L, onColored = null).also { rendered ->
+                drawWatermark(rendered, project, outputSize)
+            }
+        }
+        val (left, top, width, height) = layout.contentPixels(outputSize)
+        val blur = canvasSpec.background as? CanvasBackground.Blur
+        var backdrop: Bitmap? = null
+        // 바탕 bitmap이 사진 bitmap과 함께 메모리에 올라온다.
+        val content = renderContent(
+            project, source, PixelSize(width, height), background, assets, warnings,
+            extraBytes = ImageMemoryBudget.argbBytes(outputSize.width, outputSize.height),
+            onColored = blur?.let { spec -> { colored -> backdrop = PhotoCanvasRenderer.backdrop(colored, layout, spec) } },
+        )
+        try {
+            val output = try {
+                createBitmap(outputSize.width, outputSize.height)
+            } catch (error: OutOfMemoryError) {
+                throw FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, "Canvas bitmap allocation failed", error)
+            }
+            val canvas = Canvas(output)
+            if (background != null) canvas.drawColor(background)
+            PhotoCanvasRenderer.drawBackground(canvas, RectF(0f, 0f, outputSize.width.toFloat(), outputSize.height.toFloat()), canvasSpec.background, backdrop)
+            canvas.drawBitmap(content, null, Rect(left, top, left + width, top + height), CONTENT_PAINT)
+            drawWatermark(output, project, outputSize)
+            return output
+        } finally {
+            content.recycle()
+            backdrop?.recycle()
+        }
+    }
+
+    // 워터마크는 텍스트·스티커보다 위에, 틀이 있으면 바탕 전체 기준으로 얹는다.
+    private fun drawWatermark(bitmap: Bitmap, project: ImageProject, size: PixelSize) {
+        val watermark = project.watermark ?: return
+        try {
+            watermarkRenderer.draw(Canvas(bitmap), size, watermark)
+        } catch (error: OutOfMemoryError) {
+            bitmap.recycle()
+            throw FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, "Watermark did not fit in memory", error)
+        } catch (error: Throwable) {
+            bitmap.recycle()
+            throw error
+        }
+    }
+
+    // 디코딩·기하·색·가리기·오버레이까지 그린 [outputSize] 크기의 사진. [onColored]는 오버레이를 그리기 전 결과로 호출된다.
+    private suspend fun renderContent(
+        project: ImageProject,
+        source: ImageSourceInfo,
+        outputSize: PixelSize,
+        background: Int?,
+        assets: ProjectAssetStore?,
+        warnings: MutableList<ExportWarning>,
+        extraBytes: Long,
+        onColored: ((Bitmap) -> Unit)?,
     ): Bitmap {
         val metadata = source.metadata
         val plan = ImageRenderPlanFactory.create(project, metadata, outputSize)
@@ -309,7 +374,7 @@ public class ImageExportCoordinator(
         val colorBytes = maxOf(
             colorRenderer.workingBytes(outputSize.width, outputSize.height, colorSpec),
             PrivacyRenderer.workingBytes(outputSize.width, outputSize.height, project.privacyMasks),
-        )
+        ) + extraBytes
         val strategy = try {
             renderStrategy(source, decodePlan, outputSize, colorBytes)
         } catch (error: FrameKitException) {
@@ -351,11 +416,10 @@ public class ImageExportCoordinator(
         try {
             colorRenderer.apply(rendered, colorSpec, includeCanvasEffects = true)
             PrivacyRenderer.apply(rendered, project.privacyMasks)
+            onColored?.invoke(rendered)
             if (project.overlays.isNotEmpty() || project.drawing.isNotEmpty()) {
                 overlayRenderer.draw(Canvas(rendered), outputSize, project.overlays, project.drawing)
             }
-            // 워터마크는 텍스트·스티커보다 위에 얹는다.
-            if (project.watermark != null) watermarkRenderer.draw(Canvas(rendered), outputSize, project.watermark)
         } catch (error: OutOfMemoryError) {
             rendered.recycle()
             throw FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, "Effects did not fit in memory", error)
@@ -529,5 +593,6 @@ public class ImageExportCoordinator(
         const val STORAGE_MARGIN_BYTES = 1L * 1024 * 1024
         const val REGION_PADDING_PX = 2
         const val MIN_BAND_ROWS = 64
+        val CONTENT_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
     }
 }
