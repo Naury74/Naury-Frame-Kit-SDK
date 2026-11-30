@@ -82,7 +82,7 @@ public class MotionExporter(
         val partial = outputStore.createPartial(settings.format.extension)
         try {
             try {
-                AudioTrackMixer.mix(checkNotNull(context), video.file, (video.media.durationMs ?: 0L) * 1000, tracks, partial) { onProgress(videoShare + it * (1 - videoShare)) }
+                AudioTrackMixer.mix(checkNotNull(context), video.file, (video.media.durationMs ?: 0L) * 1000, tracks, partial, project.duckMusic) { onProgress(videoShare + it * (1 - videoShare)) }
             } catch (error: IOException) {
                 throw FrameKitException(storageAwareCode(EditorErrorCode.ENCODE_FAILED), "Mixing sound failed", error)
             }

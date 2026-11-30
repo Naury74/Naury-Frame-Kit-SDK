@@ -155,6 +155,7 @@ public data class MotionOverlay(val overlay: ImageOverlay, val animation: Overla
  * @property trimEndMs 쓸 구간의 끝(밀리초). `null`이면 끝까지.
  * @property backgroundArgb [FitMode.FIT]일 때 여백 색.
  * @property audio 배경 음악·음성 조각들. 같은 쓰임새의 조각은 같은 줄에 놓인다. MP4로 저장할 때만 담긴다.
+ * @property duckMusic 음성 조각이 나오는 동안 배경 음악을 줄인다([com.naury.framekit.core.audio.AudioDucking]). 미리보기와 MP4 저장에 같이 적용한다.
  */
 public data class MotionProject(
     val kind: MotionKind,
@@ -176,7 +177,35 @@ public data class MotionProject(
     val audio: List<MotionAudio> = emptyList(),
     val grainSeed: Long = 0L,
     override val revision: Long = 0L,
+    val duckMusic: Boolean = false,
 ) : ProjectSnapshot<MotionProject> {
+
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("duckMusic을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        kind: MotionKind,
+        sourceIds: List<String>,
+        slideDurationMs: Long = DEFAULT_SLIDE_MS,
+        transition: MotionTransition = MotionTransition.FADE,
+        transitionMs: Long = DEFAULT_TRANSITION_MS,
+        cameraMotion: CameraMotion = CameraMotion.AUTO,
+        speed: Double = 1.0,
+        trimStartMs: Long = 0,
+        trimEndMs: Long? = null,
+        loop: LoopMode = LoopMode.FORWARD,
+        aspect: MotionAspect = MotionAspect.ORIGINAL,
+        fit: FitMode = FitMode.FILL,
+        backgroundArgb: Int = 0xFF000000.toInt(),
+        adjustments: Adjustments = Adjustments(),
+        filter: FilterSelection = FilterSelection(),
+        overlays: List<MotionOverlay> = emptyList(),
+        audio: List<MotionAudio> = emptyList(),
+        grainSeed: Long = 0L,
+        revision: Long = 0L,
+    ) : this(
+        kind, sourceIds, slideDurationMs, transition, transitionMs, cameraMotion, speed, trimStartMs, trimEndMs, loop, aspect, fit, backgroundArgb,
+        adjustments, filter, overlays, audio, grainSeed, revision, false,
+    )
 
     /** 이 편집의 색 보정·필터. */
     public val colorSpec: ColorEffectSpec get() = ColorEffectSpec.of(adjustments, filter, grainSeed)
