@@ -63,7 +63,19 @@ enum Palette {
     ]
 }
 
-/// 색 견본 줄. 고른 견본은 테두리와 체크로도 표시한다.
+private struct PaletteColorsKey: EnvironmentKey {
+    static let defaultValue: [UInt32]? = nil
+}
+
+extension EnvironmentValues {
+    /// 호스트가 정한 색 견본. `nil`이면 기본 견본이다.
+    var paletteColors: [UInt32]? {
+        get { self[PaletteColorsKey.self] }
+        set { self[PaletteColorsKey.self] = newValue }
+    }
+}
+
+/// 색 견본 줄. 고른 견본은 테두리와 체크로도 표시한다. 견본은 `paletteColors` 환경 값을 따른다.
 /// 마지막 견본은 시스템 색 선택기를 열고, 견본에 없는 색이 선택돼 있으면 그 색을 보여 준다. 고른 색은 선택기를 닫을 때 한 번만 알린다.
 struct ColorPalette: View {
     let selected: UInt32
@@ -71,11 +83,21 @@ struct ColorPalette: View {
     @State private var picking = false
     @Environment(\.editorTheme) private var theme
     @Environment(\.strings) private var strings
+    @Environment(\.paletteColors) private var custom
+
+    /// 기본 견본에 있는 색은 이름으로, 호스트가 더한 색은 번호로 읽는다.
+    private var items: [(argb: UInt32, label: String)] {
+        guard let custom else { return Palette.colors.map { ($0.argb, strings($0.key)) } }
+        return custom.enumerated().map { index, argb in
+            let named = Palette.colors.first { $0.argb & 0x00FF_FFFF == argb & 0x00FF_FFFF }
+            return (argb, named.map { strings($0.key) } ?? strings("color_swatch", index + 1))
+        }
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                ForEach(Palette.colors, id: \.argb) { item in
+                ForEach(items, id: \.argb) { item in
                     let isSelected = item.argb & 0x00FF_FFFF == selected & 0x00FF_FFFF
                     Button { onSelect(item.argb) } label: {
                         ZStack {
@@ -91,7 +113,7 @@ struct ColorPalette: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressFadeStyle())
-                    .accessibilityLabel(strings(item.key))
+                    .accessibilityLabel(item.label)
                     .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
                 customSwatch

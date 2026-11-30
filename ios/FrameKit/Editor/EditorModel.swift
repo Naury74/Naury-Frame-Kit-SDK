@@ -5,14 +5,7 @@ import UIKit
 import UniformTypeIdentifiers
 internal import FrameKitCore
 
-/// 자르기 비율 선택.
-enum CropAspect: Hashable {
-    case free
-    case original
-    case fixed(Int, Int)
-
-    static let presets: [CropAspect] = [.free, .original, .fixed(1, 1), .fixed(4, 3), .fixed(3, 4), .fixed(16, 9), .fixed(9, 16), .fixed(3, 2), .fixed(2, 3)]
-
+extension CropAspect {
     var kotlin: CropAspectRatio {
         switch self {
         case .free: CropAspectRatioFree.shared
@@ -81,6 +74,12 @@ final class EditorModel: ObservableObject {
     /// 호스트가 닫기를 요청해 시트를 닫았다. 시트가 내려간 뒤 버리기 확인을 띄운다.
     private var discardAfterSheet = false
     @Published private(set) var notice: String?
+    /// [notice] 문구에 넣을 숫자. 없으면 `nil`.
+    @Published private(set) var noticeArgument: Int?
+    /// 틀이 있으면 미리 보기 결과 안 사진 영역(바탕 기준 0...1). 요소 조작은 이 영역에서 한다.
+    @Published private(set) var renderedContentRect: NRect?
+    /// 호스트가 정한 첫 도구를 이미 열었다.
+    private var initialToolOpened = false
     /// 화면이 준비되면 보일 알림.
     private var pendingNotice: String?
     @Published private(set) var draggingCrop = false
@@ -131,6 +130,8 @@ final class EditorModel: ObservableObject {
         let locked = request.config.watermark?.locked == true
         tools = request.config.enabledTools.filter { seen.insert($0).inserted && !($0 == .watermark && locked) }
         if case .pick = request.input, session?.storedKind == nil { phase = .awaitingSource } else { phase = .loading }
+        // 호스트가 색 견본을 정했으면 펜은 첫 견본 색으로 시작한다.
+        if let first = request.config.toolOptions.opaqueSwatches?.first { brush.color = first }
     }
 
     // MARK: - 표시 값
@@ -332,9 +333,23 @@ final class EditorModel: ObservableObject {
         if let config = request.config.watermark, config.applyOnOpen, config.spec.isValid { initial.watermark = config.spec }
         // 이미 있는 장에 워터마크가 있으면 새 장에도 같게 넣는다.
         if append, let shared = pages.first?.history.current.watermark { initial.watermark = shared }
-        for item in items {
+        for (index, item) in items.enumerated() {
             var edit = initial
             edit.grainSeed = Int64.random(in: Int64.min...Int64.max)
+            guard let geometry = startGeometry(item.source.uprightSize) else {
+                // 최소 자르기 크기를 채우지 못하는 사진은 열지 않는다.
+                item.source.close()
+                if append {
+                    showNotice(errorKey(.sourceTooSmall))
+                    continue
+                }
+                items.dropFirst(index + 1).forEach { $0.source.close() }
+                pages.forEach { $0.source.close() }
+                pages = []
+                phase = .failed(.logged(.sourceTooSmall, "source smaller than the minimum crop"))
+                return
+            }
+            edit.geometry = geometry
             pages.append(EditorPage(source: item.source, preview: item.preview, history: EditHistory(edit), thumbnail: item.thumbnail))
         }
         if !append {
@@ -346,12 +361,61 @@ final class EditorModel: ObservableObject {
                 self.pendingNotice = nil
                 showNotice(pendingNotice)
             }
+            openInitialTool()
         } else {
             selectPage(pages.count - 1)
         }
         loadNearbyPreviews()
         requestRender()
     }
+
+    /// 호스트가 정한 첫 도구를 처음 사진을 열 때 한 번만 연다.
+    private func openInitialTool() {
+        guard !initialToolOpened, let tool = request.config.initialTool, tools.contains(tool) else { return }
+        initialToolOpened = true
+        if tool == .cutout && !cutoutAvailable { return }
+        selectTool(tool)
+    }
+
+    // MARK: - 자르기 제약
+
+    private var cropConfig: CropConfig { request.config.crop }
+
+    /// 비율이 [aspect]와 같은지. 자유 비율은 늘 맞는다.
+    private func matches(_ aspect: CropAspect, _ geometry: GeometryState, _ upright: PixelSizeValue) -> Bool {
+        if aspect == .free { return true }
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: geometry.kotlin)
+        let target = CropBoundsCalculator.shared.resolvePixelAspect(frame: frame, aspect: aspect.kotlin)
+        return abs(frame.pixelAspect(crop: geometry.crop.kotlin) / target - 1) < 1e-3
+    }
+
+    /// 처음 자르기. 자유 비율이 없고 원본 비율이 맞지 않으면 첫 비율의 가장 큰 가운데 자르기다. 최소 크기를 채우지 못하면 `nil`.
+    func startGeometry(_ upright: PixelSizeValue) -> GeometryState? {
+        let config = cropConfig
+        let start: CropAspect? = config.allowsFree || config.aspects.contains(where: { matches($0, GeometryState(), upright) }) ? nil : config.aspects.first
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: GeometryState().kotlin)
+        guard CropBoundsCalculator.shared.canFit(frame: frame, aspect: (start ?? .free).kotlin,
+                                                  minWidthPx: Double(config.minWidthPx), minHeightPx: Double(config.minHeightPx)) else { return nil }
+        guard let start else { return GeometryState() }
+        return GeometryState(GeometryOperations.shared.withAspect(sourceSize: upright.kotlin, geometry: GeometryState().kotlin, aspect: start.kotlin))
+    }
+
+    func meetsCropConstraints(_ geometry: GeometryState, _ upright: PixelSizeValue) -> Bool {
+        let frame = GeometryFrame(sourceSize: upright.kotlin, geometry: geometry.kotlin)
+        return (cropConfig.allowsFree || cropConfig.aspects.contains { matches($0, geometry, upright) })
+            && CropBoundsCalculator.shared.meetsSize(frame: frame, crop: geometry.crop.kotlin,
+                                                     minWidthPx: Double(cropConfig.minWidthPx), minHeightPx: Double(cropConfig.minHeightPx))
+    }
+
+    /// 자르기 도구를 열 때 고를 비율.
+    private func entryAspect(_ geometry: GeometryState) -> CropAspect {
+        if cropConfig.allowsFree { return .free }
+        return cropConfig.aspects.first { matches($0, geometry, uprightSize) } ?? cropConfig.aspects.first ?? .free
+    }
+
+    var cropAspectOptions: [CropAspect] { cropConfig.aspects }
+    var allowsCustomAspect: Bool { cropConfig.allowsFree }
+    var cropMinimumSize: (width: Int, height: Int)? { cropConfig.hasMinimumSize ? (cropConfig.minWidthPx, cropConfig.minHeightPx) : nil }
 
     // MARK: - 세션
 
@@ -394,6 +458,12 @@ final class EditorModel: ObservableObject {
             current.cutout = saved.cutout.flatMap(session.restoreMask)
             baseline.cutout = saved.baselineCutout.flatMap(session.restoreMask)
             guard (saved.cutout == nil) == (current.cutout == nil), (saved.baselineCutout == nil) == (baseline.cutout == nil) else {
+                items.forEach { $0.source.close() }
+                restoreFailed()
+                return
+            }
+            // 지금 자르기 제약에 맞지 않으면 이어 열지 않는다.
+            guard meetsCropConstraints(current.geometry, item.source.uprightSize) else {
                 items.forEach { $0.source.close() }
                 restoreFailed()
                 return
@@ -540,6 +610,8 @@ final class EditorModel: ObservableObject {
         let cache = previewCache
         renderTask = Task.detached(priority: .userInitiated) {
             let image: CGImage?
+            var contentRect: NRect?
+            var contentSize: CGSize?
             do {
                 let math = GeometryMath(source: upright, geometry: edit.geometry)
                 let crop = bounds ? NRect.full : edit.geometry.crop
@@ -548,6 +620,16 @@ final class EditorModel: ObservableObject {
                     image = try PhotoRenderer.render(image: preview, uprightSize: upright, edit: edit, crop: crop, output: output,
                                                      background: nil, includeCanvasEffects: false)
                 } else {
+                    // 틀이 있으면 바탕을 화면에 맞추고, 사진은 그 안 사진 영역 크기로 그린다.
+                    let layout = PhotoCanvasRenderer.layout(uprightSize: upright, edit: edit)
+                    let framed = try layout.map { layout throws(EditorError) in
+                        try PhotoCanvasRenderer.outputSize(layout, maxPixels: Int(Int32.max), maxWidth: maxW, maxHeight: maxH)
+                    }
+                    var output = output
+                    if let layout, let framed {
+                        let rect = PhotoCanvasRenderer.contentRect(layout, output: framed)
+                        output = PixelSizeValue(width: Int(rect.width), height: Int(rect.height))
+                    }
                     // 기하·색이 같으면 앞서 만든 바탕을 다시 쓰고 겹쳐 그리기만 새로 한다.
                     let key = PreviewCache.Key(edit: edit, output: output, source: ObjectIdentifier(preview.cgImage))
                     let base: CGImage
@@ -560,11 +642,18 @@ final class EditorModel: ObservableObject {
                                                         background: nil, includeCanvasEffects: true)
                         cache.store(base, for: key)
                     }
-                    image = try CanvasLayersRenderer.apply(base, edit: edit)
+                    if let layout, let framed, let canvas = edit.canvas {
+                        image = try PhotoCanvasRenderer.frame(colored: base, edit: edit, canvas: canvas, layout: layout, output: framed, background: nil)
+                        contentRect = PhotoCanvasRenderer.contentNRect(layout)
+                        contentSize = CGSize(width: output.width, height: output.height)
+                    } else {
+                        image = try CanvasLayersRenderer.apply(base, edit: edit)
+                    }
                 }
             } catch {
                 image = nil
             }
+            let finalRect = contentRect, finalSize = contentSize
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard generation == self.renderGeneration, let image else { return }
@@ -572,7 +661,8 @@ final class EditorModel: ObservableObject {
                     self.boundsImage = image
                 } else {
                     self.rendered = image
-                    self.renderedCanvas = CGSize(width: image.width, height: image.height)
+                    self.renderedContentRect = finalRect
+                    self.renderedCanvas = finalSize ?? CGSize(width: image.width, height: image.height)
                     if self.pages.indices.contains(self.pageIndex) {
                         self.pages[self.pageIndex].thumbnail = UprightImage(cgImage: image).thumbnail(maxSide: 160)
                     }
@@ -616,6 +706,10 @@ final class EditorModel: ObservableObject {
 
     func selectTool(_ tool: ImageTool) {
         guard phase == .ready, export == nil else { return }
+        if tool == .text, !(selectedOverlay?.isText ?? false), overlayLimitReached(history.current) {
+            showOverlayLimit()
+            return
+        }
         showChrome()
         activeTool = tool
         lastTool = tool
@@ -624,7 +718,7 @@ final class EditorModel: ObservableObject {
         } else {
             toolEntry = history.current
         }
-        if tool == .crop { cropAspect = .free }
+        if tool == .crop { cropAspect = entryAspect(history.current.geometry) }
         if tool == .filter { makeFilterThumbnails() }
         if tool == .text { beginText() }
         if tool == .watermark, working?.watermark == nil {
@@ -732,6 +826,8 @@ final class EditorModel: ObservableObject {
     }
 
     func setAspect(_ aspect: CropAspect) {
+        // 자유 비율이 없으면 직접 입력도 없으므로 목록 밖 비율은 받지 않는다.
+        guard cropConfig.allowsFree || cropConfig.aspects.contains(aspect) else { return }
         cropAspect = aspect
         let size = uprightSize.kotlin
         updateWorking { edit in
@@ -741,11 +837,16 @@ final class EditorModel: ObservableObject {
 
     func rotate(clockwise: Bool) {
         let size = uprightSize.kotlin
-        let aspect = cropAspect
+        // 자르기 도구의 고정 비율, 또는 자유 비율을 허용하지 않을 때 돌리기 전 비율을 유지한다.
+        var keep: CropAspect?
+        if activeTool == .crop, case .fixed = cropAspect { keep = cropAspect }
+        if keep == nil, !cropConfig.allowsFree {
+            keep = activeTool == .crop ? cropAspect : (cropConfig.aspects.first { matches($0, displayed.geometry, uprightSize) } ?? cropConfig.aspects.first)
+        }
         updateWorking { edit in
             let ops = GeometryOperations.shared
             var geometry = clockwise ? ops.rotateClockwise(geometry: edit.geometry.kotlin) : ops.rotateCounterClockwise(geometry: edit.geometry.kotlin)
-            if case .fixed = aspect { geometry = ops.withAspect(sourceSize: size, geometry: geometry, aspect: aspect.kotlin) }
+            if let keep { geometry = ops.withAspect(sourceSize: size, geometry: geometry, aspect: keep.kotlin) }
             edit.geometry = GeometryState(geometry)
         }
     }
@@ -761,8 +862,14 @@ final class EditorModel: ObservableObject {
         let start = straightenStart ?? displayed.geometry
         straightenStart = start
         let size = uprightSize.kotlin
+        let minW = Double(cropConfig.minWidthPx), minH = Double(cropConfig.minHeightPx)
         updateWorking { edit in
-            edit.geometry = GeometryState(GeometryOperations.shared.withStraighten(sourceSize: size, start: start.kotlin, degrees: degrees))
+            let next = GeometryOperations.shared.withStraighten(sourceSize: size, start: start.kotlin, degrees: degrees)
+            // 기울이면 자르기가 줄어든다. 최소 크기보다 작아지는 각도에서는 멈춘다.
+            let frame = GeometryFrame(sourceSize: size, geometry: next)
+            if CropBoundsCalculator.shared.meetsSize(frame: frame, crop: next.crop, minWidthPx: minW, minHeightPx: minH) {
+                edit.geometry = GeometryState(next)
+            }
         }
     }
 
@@ -779,7 +886,8 @@ final class EditorModel: ObservableObject {
         let math = GeometryMath(source: uprightSize, geometry: displayed.geometry)
         let pixelAspect: KotlinDouble? = cropAspect == .free ? nil
             : KotlinDouble(double: CropBoundsCalculator.shared.resolvePixelAspect(frame: math.frame, aspect: cropAspect.kotlin))
-        let rect = CropHandleDrag.shared.drag(frame: math.frame, start: start.rect.kotlin, handle: start.handle, dx: dx, dy: dy, pixelAspect: pixelAspect)
+        let rect = CropHandleDrag.shared.drag(frame: math.frame, start: start.rect.kotlin, handle: start.handle, dx: dx, dy: dy, pixelAspect: pixelAspect,
+                                              minWidthPx: Double(cropConfig.minWidthPx), minHeightPx: Double(cropConfig.minHeightPx))
         updateWorking { $0.geometry.crop = NRect(rect) }
     }
 
@@ -824,13 +932,22 @@ final class EditorModel: ObservableObject {
     func resetTool() {
         switch activeTool {
         case .crop:
-            cropAspect = .free
+            // 자유 비율을 허용하지 않으면 첫 비율로 되돌린다.
+            let aspect = cropConfig.allowsFree ? CropAspect.free : (cropConfig.aspects.first ?? .free)
+            cropAspect = aspect
             let size = uprightSize.kotlin
             updateWorking { edit in
-                edit.geometry = GeometryState(GeometryOperations.shared.withAspect(sourceSize: size, geometry: edit.geometry.kotlin, aspect: CropAspect.free.kotlin))
+                edit.geometry = GeometryState(GeometryOperations.shared.withAspect(sourceSize: size, geometry: edit.geometry.kotlin, aspect: aspect.kotlin))
             }
         case .rotate:
-            updateWorking { $0.geometry = GeometryState() }
+            let size = uprightSize.kotlin
+            let aspect = cropConfig.allowsFree ? nil : cropConfig.aspects.first
+            updateWorking { edit in
+                edit.geometry = aspect.map { GeometryState(GeometryOperations.shared.withAspect(sourceSize: size, geometry: GeometryState().kotlin, aspect: $0.kotlin)) }
+                    ?? GeometryState()
+            }
+        case .canvas:
+            updateWorking { $0.canvas = nil }
         case .adjust:
             var edit = history.current
             edit.adjustments = [:]
@@ -900,10 +1017,81 @@ final class EditorModel: ObservableObject {
         save()
     }
 
+    // MARK: - 도구 한도
+
+    /// 텍스트·스티커·도형 수가 호스트 한도에 닿았으면 `true`.
+    func overlayLimitReached(_ edit: PhotoEdit) -> Bool {
+        request.config.toolOptions.maxOverlayCount.map { edit.overlays.count >= $0 } ?? false
+    }
+
+    func showOverlayLimit() { showNotice("overlay_limit", argument: request.config.toolOptions.maxOverlayCount) }
+
+    /// 호스트 색 견본. 없으면 `nil`.
+    var swatches: [UInt32]? { request.config.toolOptions.opaqueSwatches }
+
+    // MARK: - 자동 보정
+
+    nonisolated static let autoSamplePx = 256
+
+    /// 보정 전 결과(자르기·배경 제거 반영)의 밝기 분포로 노출·대비·밝은/어두운 영역·채도·색온도·색조를 정해 실행 취소 한 단계로 넣는다.
+    func autoAdjust() {
+        guard activeTool == .adjust, working == nil, export == nil, let preview, let source else { return }
+        let current = history.current
+        var plain = current
+        plain.adjustments = [:]; plain.filterId = "original"; plain.filterIntensity = 0
+        plain.privacyMasks = []; plain.overlays = []; plain.drawing = []; plain.watermark = nil; plain.canvas = nil
+        let upright = source.uprightSize
+        Task.detached(priority: .userInitiated) {
+            guard let values = Self.autoValues(preview: preview, upright: upright, plain: plain, base: current) else { return }
+            await MainActor.run {
+                guard self.activeTool == .adjust, self.working == nil, self.history.current == current else { return }
+                var edit = current
+                edit.adjustments = values
+                guard !edit.sameColor(as: current) else { return }
+                self.history.commit(edit)
+                self.requestRender()
+            }
+        }
+    }
+
+    nonisolated static func autoValues(preview: UprightImage, upright: PixelSizeValue, plain: PhotoEdit, base: PhotoEdit) -> [AdjustKind: Double]? {
+        let math = GeometryMath(source: upright, geometry: plain.geometry)
+        guard let output = try? math.outputSize(crop: plain.geometry.crop, maxPixels: Int(Int32.max), maxWidth: autoSamplePx, maxHeight: autoSamplePx),
+              let image = try? PhotoRenderer.render(image: preview, uprightSize: upright, edit: plain, crop: plain.geometry.crop, output: output,
+                                                     background: nil, includeCanvasEffects: false) else { return nil }
+        return autoValues(image, base: base)
+    }
+
+    /// [image] 픽셀로 core 자동 보정 값을 구한다. [base]의 나머지 보정은 그대로 둔다.
+    nonisolated static func autoValues(_ image: CGImage, base: PhotoEdit) -> [AdjustKind: Double]? {
+        let w = image.width, h = image.height
+        guard w > 0, h > 0, let context = BitmapContext.make(width: w, height: h) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = context.data else { return nil }
+        let bytes = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * h)
+        let row = context.bytesPerRow
+        let pixels = KotlinIntArray(size: Int32(w * h))
+        for y in 0..<h {
+            for x in 0..<w {
+                let o = y * row + x * 4
+                let argb = UInt32(bytes[o + 3]) << 24 | UInt32(bytes[o]) << 16 | UInt32(bytes[o + 1]) << 8 | UInt32(bytes[o + 2])
+                pixels.set(index: Int32(y * w + x), value: Int32(bitPattern: argb))
+            }
+        }
+        let result = AutoEnhance.shared.adjustments(argb: pixels, base: base.kotlinAdjustments)
+        var values: [AdjustKind: Double] = [:]
+        for kind in AdjustKind.allCases {
+            let value = result.get(kind: kind.kotlin)
+            if value != 0 { values[kind] = value }
+        }
+        return values
+    }
+
     // MARK: - 끝내기
 
-    func showNotice(_ key: String) {
+    func showNotice(_ key: String, argument: Int? = nil) {
         notice = key
+        noticeArgument = argument
         noticeTask?.cancel()
         noticeTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 3_000_000_000)

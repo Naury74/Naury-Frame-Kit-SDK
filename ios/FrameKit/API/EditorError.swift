@@ -34,6 +34,8 @@ public enum EditorErrorCode: String, Sendable, CaseIterable {
     case unknown
     /// 카메라를 쓸 수 없다.
     case cameraUnavailable
+    /// 원본이 호스트가 정한 최소 자르기 크기(비율 제약 포함)보다 작다.
+    case sourceTooSmall
 
     /// 사용자가 다시 시도하거나 다른 선택으로 풀 수 있으면 `true`.
     public var defaultRecoverable: Bool {
@@ -46,7 +48,7 @@ public enum EditorErrorCode: String, Sendable, CaseIterable {
     public var defaultAction: SuggestedAction {
         switch self {
         case .invalidSource, .permissionDenied, .sourceUnavailable, .sourceTooLarge, .unsupportedFormat, .decodeFailed,
-             .cameraUnavailable: .chooseAnotherSource
+             .cameraUnavailable, .sourceTooSmall: .chooseAnotherSource
         case .unsupportedOperation: .changeOutputSettings
         case .invalidConfiguration, .invalidProject: .fixConfiguration
         case .encodeFailed, .insufficientMemory: .lowerResolution

@@ -22,12 +22,15 @@ public enum ImageTool: String, Sendable, CaseIterable {
     case privacy
     /// 워터마크. 호스트 워터마크가 `locked`면 보이지 않는다.
     case watermark
+    /// 틀. 사진을 자르지 않고 고른 비율(원본·1:1·4:5·9:16·16:9)의 바탕에 맞춰 넣고, 둘레를 색이나 흐린 사진으로 채운다.
+    /// 저장 크기는 바탕 크기가 된다.
+    case canvas
 
     /// 기본 도구 순서.
-    public static let defaults: [ImageTool] = [.crop, .rotate, .cutout, .adjust, .filter, .text, .sticker, .draw, .privacy, .watermark]
+    public static let defaults: [ImageTool] = [.crop, .rotate, .cutout, .adjust, .filter, .canvas, .text, .sticker, .draw, .privacy, .watermark]
 
     /// 적용·취소가 있는 도구. 저장 전에 적용해야 한다.
-    var isDraft: Bool { self == .crop || self == .rotate || self == .text || self == .watermark }
+    var isDraft: Bool { self == .crop || self == .rotate || self == .text || self == .watermark || self == .canvas }
 }
 
 /// 사진 편집기 동작 설정.
@@ -42,16 +45,125 @@ public struct ImageEditorConfig: Sendable, Hashable {
     public var watermark: WatermarkConfig?
     /// 한 번에 편집할 수 있는 사진 수, 1...100. 여러 장 입력과 '사진 추가'를 제한한다.
     public var maxImageCount: Int
+    /// 사진을 연 뒤 바로 열 도구. `enabledTools`에 있어야 하고 잠긴 워터마크는 고를 수 없다.
+    /// 기기에서 쓸 수 없는 배경 제거면 열지 않는다. 여러 장이면 첫 사진에서 한 번만 연다.
+    public var initialTool: ImageTool?
+    /// 자르기 비율·원 안내선·최소 크기 제약.
+    public var crop: CropConfig
+    /// 텍스트 길이, 텍스트·스티커·도형 수, 텍스트·그리기 색 견본.
+    public var toolOptions: ToolOptions
 
     public static let maxImages = 100
 
     public init(enabledTools: [ImageTool] = ImageTool.defaults, allowUndo: Bool = true, allowRedo: Bool = true,
-                watermark: WatermarkConfig? = nil, maxImageCount: Int = 20) {
+                watermark: WatermarkConfig? = nil, maxImageCount: Int = 20, initialTool: ImageTool? = nil,
+                crop: CropConfig = CropConfig(), toolOptions: ToolOptions = ToolOptions()) {
         self.enabledTools = enabledTools
         self.allowUndo = allowUndo
         self.allowRedo = allowRedo
         self.watermark = watermark
         self.maxImageCount = maxImageCount
+        self.initialTool = initialTool
+        self.crop = crop
+        self.toolOptions = toolOptions
+    }
+}
+
+/// 자르기 비율.
+public enum CropAspect: Sendable, Hashable {
+    /// 제약 없음. 목록에 있으면 '직접 입력'도 보인다.
+    case free
+    /// 90° 회전 뒤, 수평 맞추기 전 원본 비율.
+    case original
+    /// 고정 가로:세로. 두 값 모두 1...9999.
+    case fixed(Int, Int)
+
+    /// 기본 비율 칩 순서.
+    public static let presets: [CropAspect] = [.free, .original, .fixed(1, 1), .fixed(4, 3), .fixed(3, 4), .fixed(16, 9), .fixed(9, 16), .fixed(3, 2), .fixed(2, 3)]
+}
+
+/// 자르기 제약. 프로필 사진처럼 결과 모양이 정해진 흐름에 쓴다.
+///
+/// `aspects`에 `.free`가 없으면 결과는 늘 목록의 비율이다. 사진을 열 때 첫 비율의 가장 큰 가운데 자르기로 시작한다
+/// (원본 비율이 목록에 있으면 그대로 둔다).
+public struct CropConfig: Sendable, Hashable {
+    /// 칩에 보일 비율, 순서대로. 1...16개, 중복 불가. 하나뿐이면 칩 줄을 숨긴다.
+    public var aspects: [CropAspect]
+    /// 자르기 틀 안에 원 안내선을 그린다. 결과는 사각형 그대로이고 원으로 오리는 것은 호스트가 한다. `aspects`가 1:1 하나여야 한다.
+    public var circleGuide: Bool
+    /// 자르기 영역 최소 너비(원본 px), 0...16384. 원본이 채우지 못하면 `sourceTooSmall`로 끝난다.
+    public var minWidthPx: Int
+    /// 자르기 영역 최소 높이(원본 px), 0...16384.
+    public var minHeightPx: Int
+
+    public init(aspects: [CropAspect] = CropAspect.presets, circleGuide: Bool = false, minWidthPx: Int = 0, minHeightPx: Int = 0) {
+        self.aspects = aspects
+        self.circleGuide = circleGuide
+        self.minWidthPx = minWidthPx
+        self.minHeightPx = minHeightPx
+    }
+
+    static let maxAspects = 16
+    static let maxAspectSide = 9999
+    static let maxMinSide = 16384
+
+    var allowsFree: Bool { aspects.contains(.free) }
+    var hasMinimumSize: Bool { minWidthPx > 0 || minHeightPx > 0 }
+
+    func issues(path: String) -> [ConfigurationIssue] {
+        var issues: [ConfigurationIssue] = []
+        if !(1...Self.maxAspects).contains(aspects.count) || Set(aspects).count != aspects.count {
+            issues.append(.init(path: "\(path).aspects", reason: .outOfRange))
+        }
+        for aspect in aspects {
+            if case .fixed(let w, let h) = aspect, !(1...Self.maxAspectSide).contains(w) || !(1...Self.maxAspectSide).contains(h) {
+                issues.append(.init(path: "\(path).aspects", reason: .outOfRange))
+                break
+            }
+        }
+        if circleGuide {
+            var square = false
+            if aspects.count == 1, case .fixed(let w, let h) = aspects[0] { square = w == h }
+            if !square { issues.append(.init(path: "\(path).circleGuide", reason: .requiresOther)) }
+        }
+        if !(0...Self.maxMinSide).contains(minWidthPx) { issues.append(.init(path: "\(path).minWidthPx", reason: .outOfRange)) }
+        if !(0...Self.maxMinSide).contains(minHeightPx) { issues.append(.init(path: "\(path).minHeightPx", reason: .outOfRange)) }
+        return issues
+    }
+}
+
+/// 도구별 한도와 기본값. `nil`이면 SDK 기본 동작이다.
+public struct ToolOptions: Sendable, Hashable {
+    /// 텍스트 하나의 최대 글자 수, 1...2000. 넘게 입력하면 잘린다.
+    public var maxTextLength: Int?
+    /// 사진 한 장의 텍스트·스티커·도형 수 합, 1...200. 다 차면 새로 넣지 않고 알린다. 그리기 획·가리기는 세지 않는다.
+    public var maxOverlayCount: Int?
+    /// 텍스트·그리기 색 견본(0xAARRGGBB, 알파는 무시), 1...24개, 중복 불가. 새 텍스트와 펜은 첫 색으로 시작한다.
+    public var colorSwatches: [UInt32]?
+
+    public init(maxTextLength: Int? = nil, maxOverlayCount: Int? = nil, colorSwatches: [UInt32]? = nil) {
+        self.maxTextLength = maxTextLength
+        self.maxOverlayCount = maxOverlayCount
+        self.colorSwatches = colorSwatches
+    }
+
+    static let maxTextLimit = 2000
+    static let maxOverlayLimit = 200
+    static let maxSwatches = 24
+
+    /// 불투명하게 바꾼 견본. 없으면 `nil`.
+    var opaqueSwatches: [UInt32]? { colorSwatches?.map { $0 | 0xFF00_0000 } }
+
+    func issues(path: String) -> [ConfigurationIssue] {
+        var issues: [ConfigurationIssue] = []
+        if let maxTextLength, !(1...Self.maxTextLimit).contains(maxTextLength) { issues.append(.init(path: "\(path).maxTextLength", reason: .outOfRange)) }
+        if let maxOverlayCount, !(1...Self.maxOverlayLimit).contains(maxOverlayCount) {
+            issues.append(.init(path: "\(path).maxOverlayCount", reason: .outOfRange))
+        }
+        if let swatches = opaqueSwatches, !(1...Self.maxSwatches).contains(swatches.count) || Set(swatches).count != swatches.count {
+            issues.append(.init(path: "\(path).colorSwatches", reason: .outOfRange))
+        }
+        return issues
     }
 }
 

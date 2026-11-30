@@ -40,6 +40,17 @@ public struct ImageEditorRequest: Sendable, Hashable {
         if !(72...600).contains(export.pdf.dpi) { issues.append(.init(path: "export.pdf.dpi", reason: .outOfRange)) }
         if config.allowRedo && !config.allowUndo { issues.append(.init(path: "config.allowRedo", reason: .requiresOther)) }
         if let watermark = config.watermark { issues += watermark.issues(path: "config.watermark") }
+        if let tool = config.initialTool, !config.enabledTools.contains(tool) || (tool == .watermark && config.watermark?.locked == true) {
+            issues.append(.init(path: "config.initialTool", reason: .invalidValue))
+        }
+        issues += config.crop.issues(path: "config.crop")
+        issues += config.toolOptions.issues(path: "config.toolOptions")
+        // 저장 크기 한도가 최소 자르기 크기보다 작으면 그 크기를 지킬 수 없다.
+        let crop = config.crop
+        if crop.hasMinimumSize && ((export.maxWidth.map { $0 < crop.minWidthPx } ?? false) || (export.maxHeight.map { $0 < crop.minHeightPx } ?? false)
+            || export.maxOutputPixels < crop.minWidthPx * crop.minHeightPx) {
+            issues.append(.init(path: "config.crop.minWidthPx", reason: .requiresOther))
+        }
         issues += catalog.issues()
         if !(0...100).contains(export.quality) { issues.append(.init(path: "export.quality", reason: .outOfRange)) }
         if let w = export.maxWidth, w <= 0 { issues.append(.init(path: "export.maxWidth", reason: .outOfRange)) }

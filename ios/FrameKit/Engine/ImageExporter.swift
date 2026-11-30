@@ -21,8 +21,7 @@ enum ImageExporter {
         progress(.preparing)
         guard edit.isValid(uprightSize: source.uprightSize) else { throw EditorError.logged(.invalidProject, "edit out of range") }
         let math = GeometryMath(source: source.uprightSize, geometry: edit.geometry)
-        let output = try math.outputSize(crop: edit.geometry.crop, maxPixels: config.maxOutputPixels,
-                                     maxWidth: config.maxWidth, maxHeight: config.maxHeight)
+        let output = try math.framedOutputSize(edit: edit, maxPixels: config.maxOutputPixels, maxWidth: config.maxWidth, maxHeight: config.maxHeight)
         let bytesPerPixel: Int64 = config.format == .png ? 4 : 1
         try OutputStore.checkFreeSpace(bytes: Int64(output.width) * Int64(output.height) * bytesPerPixel + 5_000_000)
         guard let destinationType = destinationType(for: config.format) else {
@@ -65,16 +64,18 @@ enum ImageExporter {
                            fileSize: size, warnings: warnings, durationMs: nil, pageCount: nil, recognizedText: nil, isOriginal: false)
     }
 
-    /// 결과 크기에 필요한 만큼만 디코딩해 그린다.
+    /// 결과 크기에 필요한 만큼만 디코딩해 그린다. 틀이 있으면 [output]은 바탕 크기다.
     static func render(source: SourceImage, edit: PhotoEdit, output: PixelSizeValue, background: UInt32?) throws -> CGImage {
         let math = GeometryMath(source: source.uprightSize, geometry: edit.geometry)
         let crop = math.cropPixelSize(edit.geometry.crop)
-        let scale = min(1, Double(output.width) / crop.width, Double(output.height) / crop.height)
+        // 틀이 있으면 사진은 바탕 안 사진 영역 크기로 그려진다.
+        let target = PhotoCanvasRenderer.layout(uprightSize: source.uprightSize, edit: edit)
+            .map { PhotoCanvasRenderer.contentRect($0, output: output).size } ?? CGSize(width: output.width, height: output.height)
+        let scale = min(1, Double(target.width) / crop.width, Double(target.height) / crop.height)
         let longEdge = Int((Double(max(source.uprightSize.width, source.uprightSize.height)) * scale).rounded(.up)) + 2
         let decoded = try source.decode(maxLongEdge: longEdge)
         try Task.checkCancellation()
-        return try PhotoRenderer.render(image: decoded, uprightSize: source.uprightSize, edit: edit, crop: edit.geometry.crop,
-                                        output: output, background: background, includeCanvasEffects: true)
+        return try PhotoRenderer.renderFramed(image: decoded, uprightSize: source.uprightSize, edit: edit, output: output, background: background)
     }
 
     /// 여러 장을 장마다 파일로 저장한다. 하나라도 실패하면 만든 파일을 모두 지운다.

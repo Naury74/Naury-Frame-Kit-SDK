@@ -222,7 +222,7 @@ struct EditorScreen: View {
             }
             .overlay(alignment: .bottom) {
                 if let notice = model.notice {
-                    Text(strings(notice)).scaledFont(14).foregroundStyle(theme.foreground)
+                    Text(model.noticeArgument.map { strings(notice, $0) } ?? strings(notice)).scaledFont(14).foregroundStyle(theme.foreground)
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(theme.raised.opacity(0.94), in: RoundedRectangle(cornerRadius: theme.radius))
                         .padding(12)

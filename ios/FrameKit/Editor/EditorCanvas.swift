@@ -60,7 +60,11 @@ struct EditorCanvas: View {
                         .accessibilityHidden(true)
                 }
                 if !original {
-                    CanvasInteraction(model: model, rect: rect, zoom: zoom)
+                    // 틀이 있으면 요소는 바탕 안 사진 영역 기준이다.
+                    let content = model.renderedContentRect.map { c in
+                        CGRect(x: rect.minX + c.left * rect.width, y: rect.minY + c.top * rect.height, width: c.width * rect.width, height: c.height * rect.height)
+                    } ?? rect
+                    CanvasInteraction(model: model, rect: content, zoom: zoom)
                 }
             }
             .coordinateSpace(name: "canvasContent")
@@ -150,12 +154,28 @@ struct EditorCanvas: View {
             CropFrameShape(outer: CGRect(x: -2000, y: -2000, width: 6000, height: 6000), inner: cropRect)
                 .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
                 .allowsHitTesting(false)
+            if model.activeTool == .crop && model.request.config.crop.circleGuide {
+                circleGuide(cropRect)
+            }
             cropFrame(cropRect, grid: model.draggingCrop || model.activeTool == .rotate, handles: model.activeTool == .crop)
         }
         .contentShape(Rectangle())
         .gesture(model.activeTool == .crop ? cropDrag(rect: rect, cropRect: cropRect) : nil)
         .accessibilityElement()
         .accessibilityLabel(strings("crop_area"))
+    }
+
+    // 자르기 틀에 내접하는 원 안내선. 원 밖은 호스트가 원으로 오릴 때 잘리는 곳이다. 결과는 사각형 그대로다.
+    private func circleGuide(_ r: CGRect) -> some View {
+        let side = min(r.width, r.height)
+        let circle = CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side)
+        return Canvas { context, _ in
+            var outside = Path(r)
+            outside.addEllipse(in: circle)
+            context.fill(outside, with: .color(.black.opacity(0.45)), style: FillStyle(eoFill: true))
+            context.stroke(Path(ellipseIn: circle), with: .color(.white), lineWidth: 1.5)
+        }
+        .allowsHitTesting(false)
     }
 
     private func cropFrame(_ r: CGRect, grid: Bool, handles: Bool) -> some View {

@@ -102,10 +102,12 @@ struct PhotoEdit: Hashable, Sendable, Codable {
     var watermark: WatermarkSpec?
     /// 배경 제거 마스크. 다른 편집보다 먼저 적용한다.
     var cutout: CutoutMask?
+    /// 틀. 사진 편집기만 쓴다. 있으면 저장 크기는 바탕 크기다.
+    var canvas: PhotoCanvasSpec?
 
-    /// 배경 제거 마스크는 세션이 따로 PNG로 남긴다.
+    /// 배경 제거 마스크는 세션이 따로 PNG로 남긴다. 틀이 없던 이전 세션은 `canvas` 없이 읽힌다.
     private enum CodingKeys: String, CodingKey {
-        case geometry, adjustments, filterId, filterIntensity, grainSeed, privacyMasks, drawing, overlays, watermark
+        case geometry, adjustments, filterId, filterIntensity, grainSeed, privacyMasks, drawing, overlays, watermark, canvas
     }
 
     init(grainSeed: Int64 = Int64.random(in: Int64.min...Int64.max)) {
@@ -127,20 +129,23 @@ struct PhotoEdit: Hashable, Sendable, Codable {
     /// 화면상 같은 결과인지. 0인 보정 항목 유무는 무시한다.
     func sameContent(as other: PhotoEdit) -> Bool {
         geometry == other.geometry && cutout == other.cutout && sameColor(as: other) && privacyMasks == other.privacyMasks && drawing == other.drawing
-            && overlays == other.overlays && watermark == other.watermark
+            && overlays == other.overlays && watermark == other.watermark && canvas == other.canvas
     }
 
     var hasCanvasLayers: Bool { !privacyMasks.isEmpty || !drawing.isEmpty || !overlays.isEmpty || watermark?.isValid == true }
 
     var colorSpec: ColorEffectSpec {
-        let adjustments = Adjustments(
+        let filter = FilterSelection(presetId: filterId, intensity: filterIntensity)
+        return ColorEffectSpec.companion.of(adjustments: kotlinAdjustments, filter: filter, grainSeed: grainSeed)
+    }
+
+    var kotlinAdjustments: Adjustments {
+        Adjustments(
             brightness: value(.brightness), exposure: value(.exposure), contrast: value(.contrast),
             highlights: value(.highlights), shadows: value(.shadows), saturation: value(.saturation),
             temperature: value(.temperature), tint: value(.tint), sharpness: value(.sharpness),
             fade: value(.fade), vignette: value(.vignette), grain: value(.grain)
         )
-        let filter = FilterSelection(presetId: filterId, intensity: filterIntensity)
-        return ColorEffectSpec.companion.of(adjustments: adjustments, filter: filter, grainSeed: grainSeed)
     }
 
     /// 범위를 벗어난 값이 있으면 `false`. 저장 전에 확인한다.
@@ -156,6 +161,7 @@ struct PhotoEdit: Hashable, Sendable, Codable {
         guard Set(overlays.map(\.id) + drawing.map(\.id) + privacyMasks.map(\.id)).count == overlays.count + drawing.count + privacyMasks.count,
               drawing.allSatisfy({ !$0.points.isEmpty && $0.points.count <= DrawingStroke.maxPoints }) else { return false }
         if let watermark, !watermark.isValid { return false }
+        if let canvas, !canvas.isValid { return false }
         let frame = GeometryFrame(sourceSize: uprightSize.kotlin, geometry: geometry.kotlin)
         return CropBoundsCalculator.shared.isValidCrop(frame: frame, crop: geometry.crop.kotlin)
     }
@@ -190,6 +196,14 @@ struct GeometryMath {
     /// 업라이트 원본 픽셀 → 출력 픽셀 변환(y 아래 방향).
     func sourceToOutput(crop: NRect, output: PixelSizeValue) -> CGAffineTransform {
         frame.sourceToOutput(crop: crop.kotlin, outputSize: output.kotlin).cgTransform
+    }
+
+    /// 저장 크기. 틀이 있으면 바탕 크기를 한도 안으로 줄인 것이다.
+    func framedOutputSize(edit: PhotoEdit, maxPixels: Int, maxWidth: Int?, maxHeight: Int?) throws(EditorError) -> PixelSizeValue {
+        if let layout = PhotoCanvasRenderer.layout(uprightSize: source, edit: edit) {
+            return try PhotoCanvasRenderer.outputSize(layout, maxPixels: maxPixels, maxWidth: maxWidth, maxHeight: maxHeight)
+        }
+        return try outputSize(crop: edit.geometry.crop, maxPixels: maxPixels, maxWidth: maxWidth, maxHeight: maxHeight)
     }
 
     /// 자른 크기와 한도로 정한 출력 크기.

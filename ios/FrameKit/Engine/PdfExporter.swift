@@ -48,7 +48,9 @@ enum PdfExporter {
                 let (source, edit) = page
                 guard edit.isValid(uprightSize: source.uprightSize) else { throw EditorError.logged(.invalidProject, "page \(index)") }
                 let math = GeometryMath(source: source.uprightSize, geometry: edit.geometry)
-                let crop = math.cropPixelSize(edit.geometry.crop)
+                // 틀이 있으면 쪽 이미지는 바탕 비율이다.
+                let crop = PhotoCanvasRenderer.layout(uprightSize: source.uprightSize, edit: edit)
+                    .map { CGSize(width: $0.canvasSize.width, height: $0.canvasSize.height) } ?? math.cropPixelSize(edit.geometry.crop)
                 let imageSize = PixelSize(width: Int32(max(1, crop.width.rounded())), height: Int32(max(1, crop.height.rounded())))
                 let layout: PdfPageLayout
                 do {

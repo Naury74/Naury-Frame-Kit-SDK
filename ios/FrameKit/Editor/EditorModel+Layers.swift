@@ -89,7 +89,10 @@ extension EditorModel {
     func beginText() {
         if let selected = selectedOverlay, selected.isText { return }
         let id = makeId("text")
-        updateWorkingEdit { $0.overlays.append(Overlay(id: id, content: .text("", TextStyle()))) }
+        // 호스트가 색 견본을 정했으면 새 글자는 첫 견본 색으로 시작한다.
+        var style = TextStyle()
+        if let first = swatches?.first { style.color = first }
+        updateWorkingEdit { $0.overlays.append(Overlay(id: id, content: .text("", style))) }
         selectedOverlayId = id
     }
 
@@ -99,8 +102,9 @@ extension EditorModel {
     }
 
     func setText(_ text: String) {
+        let limited = request.config.toolOptions.maxTextLength.map { String(text.prefix($0)) } ?? text
         mutateSelected { overlay in
-            if case .text(_, let style) = overlay.content { overlay.content = .text(text, style) }
+            if case .text(_, let style) = overlay.content { overlay.content = .text(limited, style) }
         }
     }
 
@@ -116,6 +120,7 @@ extension EditorModel {
     // MARK: - 요소
 
     func addSticker(_ assetId: String) {
+        guard !overlayLimitReached(history.current) else { showOverlayLimit(); return }
         let id = makeId("sticker")
         var edit = history.current
         edit.overlays.append(Overlay(id: id, content: .sticker(assetId: assetId, widthRatio: 0.25)))
@@ -160,6 +165,7 @@ extension EditorModel {
 
     func duplicateSelected() {
         guard let overlay = selectedOverlay else { return }
+        guard !overlayLimitReached(displayed) else { showOverlayLimit(); return }
         var copy = overlay
         copy.id = makeId("copy")
         copy.transform.center.x = min(1, copy.transform.center.x + 0.04)
@@ -194,6 +200,7 @@ extension EditorModel {
         switch activeTool {
         case .draw:
             if brush.shapes {
+                guard !overlayLimitReached(edit) else { showOverlayLimit(); return }
                 guard let shape = shapeOverlay(from: points.first!, to: points.last!) else { return }
                 edit.overlays.append(shape)
             } else {
@@ -241,6 +248,14 @@ extension EditorModel {
 
     func undoLastLayer() {
         undo()
+    }
+
+    // MARK: - 틀
+
+    /// 틀 도구에서 바꾼 값. `nil`은 틀 없음이다. 적용 전까지는 초안이다.
+    func setCanvas(_ change: (inout PhotoCanvasSpec?) -> Void) {
+        guard activeTool == .canvas else { return }
+        updateWorkingEdit { change(&$0.canvas) }
     }
 
     // MARK: - 워터마크

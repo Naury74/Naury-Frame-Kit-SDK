@@ -14,6 +14,7 @@ extension ImageTool {
         case .draw: "tool_draw"
         case .privacy: "tool_privacy"
         case .watermark: "tool_watermark"
+        case .canvas: "tool_photo_canvas"
         }
     }
 
@@ -29,10 +30,11 @@ extension ImageTool {
         case .draw: Icons.image("draw")
         case .privacy: Icons.image("privacy")
         case .watermark: Icons.image("watermark")
+        case .canvas: Icons.image("aspect")
         }
     }
 
-    var resettable: Bool { [.crop, .rotate, .adjust, .filter].contains(self) }
+    var resettable: Bool { [.crop, .rotate, .adjust, .filter, .canvas].contains(self) }
 }
 
 extension AdjustKind {
@@ -76,6 +78,23 @@ protocol ColorToolHost: AnyObject, ObservableObject {
     func setFilterIntensity(display: Double)
     var filterThumbnails: [String: CGImage] { get }
     var catalog: EditorCatalog { get }
+    /// 칩으로 보일 자르기 비율.
+    var cropAspectOptions: [CropAspect] { get }
+    /// '직접 입력' 칩을 보인다.
+    var allowsCustomAspect: Bool { get }
+    /// 최소 자르기 크기(원본 px). 없으면 `nil`.
+    var cropMinimumSize: (width: Int, height: Int)? { get }
+    /// 보정 패널에 '자동'을 보인다.
+    var supportsAutoAdjust: Bool { get }
+    func autoAdjust()
+}
+
+extension ColorToolHost {
+    var cropAspectOptions: [CropAspect] { CropAspect.presets }
+    var allowsCustomAspect: Bool { true }
+    var cropMinimumSize: (width: Int, height: Int)? { nil }
+    var supportsAutoAdjust: Bool { false }
+    func autoAdjust() {}
 }
 
 extension EditorModel: ColorToolHost {
@@ -84,6 +103,7 @@ extension EditorModel: ColorToolHost {
     var currentFilterId: String { displayed.filterId }
     var currentFilterIntensity: Double { displayed.filterIntensity }
     var catalog: EditorCatalog { request.catalog }
+    var supportsAutoAdjust: Bool { true }
 }
 
 /// 열린 도구의 조작부와 아래 적용 막대.
@@ -102,11 +122,12 @@ struct ToolPanel: View {
                     case .cutout: CutoutPanel(model: model)
                     case .adjust: AdjustPanel(model: model)
                     case .filter: FilterPanel(model: model)
-                    case .text: TextPanel(model: model)
+                    case .text: TextPanel(model: model).environment(\.paletteColors, model.swatches)
                     case .sticker: StickerPanel(model: model)
-                    case .draw: DrawPanel(model: model)
+                    case .draw: DrawPanel(model: model).environment(\.paletteColors, model.swatches)
                     case .privacy: PrivacyPanel(model: model)
                     case .watermark: WatermarkPanel(model: model)
+                    case .canvas: PhotoCanvasPanel(model: model)
                     }
                 }
                 .padding(.vertical, 8)
@@ -130,23 +151,33 @@ struct ToolPanel: View {
 struct CropPanel<Host: ColorToolHost>: View {
     @ObservedObject var model: Host
     @Environment(\.strings) private var strings
+    @Environment(\.editorTheme) private var theme
     @State private var showCustom = false
     @State private var customWidth = ""
     @State private var customHeight = ""
 
     var body: some View {
         VStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(CropAspect.presets, id: \.self) { aspect in
-                        ChoiceChip(title: title(aspect), selected: model.cropAspect == aspect) { model.setAspect(aspect) }
+            // 비율이 하나뿐이고 직접 입력도 없으면 고를 것이 없어 칩 줄을 숨긴다.
+            if model.cropAspectOptions.count > 1 || model.allowsCustomAspect {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(model.cropAspectOptions, id: \.self) { aspect in
+                            ChoiceChip(title: title(aspect), selected: model.cropAspect == aspect) { model.setAspect(aspect) }
+                        }
+                        if model.allowsCustomAspect {
+                            ChoiceChip(title: customTitle, selected: isCustom) {
+                                if case .fixed(let w, let h) = model.cropAspect { customWidth = "\(w)"; customHeight = "\(h)" }
+                                showCustom = true
+                            }
+                        }
                     }
-                    ChoiceChip(title: customTitle, selected: isCustom) {
-                        if case .fixed(let w, let h) = model.cropAspect { customWidth = "\(w)"; customHeight = "\(h)" }
-                        showCustom = true
-                    }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
+            }
+            if let minimum = model.cropMinimumSize {
+                Text(strings("crop_min_size", minimum.width, minimum.height)).scaledFont(13).foregroundStyle(theme.foregroundMuted)
+                    .multilineTextAlignment(.center).padding(.horizontal, 16)
             }
             HStack(spacing: 24) {
                 IconButton(icon: Icons.image("rotate_left"), label: strings("rotate_left")) { model.rotate(clockwise: false) }
@@ -167,7 +198,7 @@ struct CropPanel<Host: ColorToolHost>: View {
     }
 
     private var isCustom: Bool {
-        if case .fixed = model.cropAspect { return !CropAspect.presets.contains(model.cropAspect) }
+        if case .fixed = model.cropAspect { return !model.cropAspectOptions.contains(model.cropAspect) }
         return false
     }
 
@@ -246,6 +277,7 @@ struct AdjustPanel<Host: ColorToolHost>: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
+                        if model.supportsAutoAdjust { autoItem }
                         ForEach(AdjustKind.allCases, id: \.self) { item in
                             ring(item, selected: item == kind).id(item)
                         }
@@ -255,6 +287,27 @@ struct AdjustPanel<Host: ColorToolHost>: View {
                 .onValueChange(of: kind) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
             }
         }
+    }
+
+    // 보정 항목과 같은 크기의 단추. 항목을 고르는 것이 아니라 한 번 실행하는 동작이다.
+    private var autoItem: some View {
+        Button {
+            haptics.selection()
+            model.autoAdjust()
+        } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().stroke(theme.accent, lineWidth: 2.5)
+                    Icons.image("auto").resizable().scaledToFit().frame(width: 22, height: 22).foregroundStyle(theme.accent)
+                }
+                .frame(width: 52, height: 52)
+                Text(strings("adjust_auto")).scaledFont(11, weight: .semibold).lineLimit(1).foregroundStyle(theme.foreground)
+            }
+            .frame(width: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(strings("adjust_auto"))
     }
 
     private func ring(_ item: AdjustKind, selected: Bool) -> some View {
