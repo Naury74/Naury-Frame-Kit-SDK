@@ -636,7 +636,7 @@ private fun DrawScope.drawSelection(corners: List<PointN>, handles: List<PointN>
     }
     drawPath(path, Color.Black.copy(alpha = 0.4f), style = Stroke(3.dp.toPx() * unit))
     drawPath(path, Color.White, style = Stroke(1.dp.toPx() * unit))
-    val radius = 12.dp.toPx() * unit * unit
+    val radius = 12.dp.toPx() * unit
     val mark = 5.dp.toPx() * unit
     val stroke = 2.dp.toPx() * unit
     handles.forEachIndexed { index, corner ->
