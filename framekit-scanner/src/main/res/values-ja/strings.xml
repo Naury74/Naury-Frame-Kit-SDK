@@ -15,6 +15,13 @@
         <item quantity="other">最大%1$dページまでスキャンできます</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">%1$dページ撮影済み。タップで最後のページを削除</item>
+        <item quantity="other">%1$dページ撮影済み</item>
     </plurals>
+    <string name="framekit_scan_discard_title">撮影したページを破棄しますか？</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">撮影した%1$dページが削除されます。</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">撮影を続ける</string>
+    <string name="framekit_scan_page_removed">最後のページを削除しました</string>
+    <string name="framekit_scan_remove_last">最後のページを削除</string>
 </resources>

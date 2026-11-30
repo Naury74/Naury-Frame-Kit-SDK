@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -146,10 +145,7 @@ internal class DocumentScannerActivity : ComponentActivity() {
 
     private fun showCamera() {
         setContent {
-            Themed {
-                BackHandler { viewModel.cancel() }
-                ScannerScreen(viewModel, request.maxPages, onClose = viewModel::cancel)
-            }
+            Themed { ScannerScreen(viewModel, request.maxPages) }
         }
     }
 

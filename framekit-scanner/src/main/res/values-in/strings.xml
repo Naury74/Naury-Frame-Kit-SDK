@@ -15,6 +15,13 @@
         <item quantity="other">Anda dapat memindai hingga %1$d halaman</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">%1$d halaman dipindai. Ketuk untuk menghapus halaman terakhir</item>
+        <item quantity="other">%1$d halaman dipindai</item>
     </plurals>
+    <string name="framekit_scan_discard_title">Buang halaman yang dipindai?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">%1$d halaman yang dipindai akan dihapus.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Lanjut memindai</string>
+    <string name="framekit_scan_page_removed">Halaman terakhir dihapus</string>
+    <string name="framekit_scan_remove_last">Hapus halaman terakhir</string>
 </resources>

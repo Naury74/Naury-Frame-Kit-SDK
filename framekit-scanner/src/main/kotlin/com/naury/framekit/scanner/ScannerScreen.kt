@@ -43,7 +43,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Text
 import com.naury.kinetica.ui.KProgressRing
 import androidx.compose.runtime.Composable
@@ -86,6 +90,9 @@ import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.android.result.EditedMedia
 import com.naury.framekit.core.document.DocumentQuad
 import com.naury.framekit.image.document.DocumentRectifier
+import com.naury.framekit.ui.component.DialogAction
+import com.naury.framekit.ui.component.DialogActionStyle
+import com.naury.framekit.ui.component.FrameKitDialog
 import com.naury.framekit.ui.component.FrameKitNavigationBar
 import com.naury.framekit.ui.component.FrameKitSnackbarHost
 import com.naury.framekit.ui.component.NavigationIcon
@@ -97,15 +104,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.max
+import com.naury.framekit.ui.R as UiR
 
 /**
  * 카메라 문서 스캔 화면. 찾은 문서 테두리를 미리보기에 겹쳐 보이고, 찍은 쪽·셔터·자동 촬영·플래시를 다룬다.
+ * 찍은 쪽이 있을 때 닫기·뒤로 가기는 버릴지 먼저 묻는다.
  */
 @Composable
-internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int, onClose: () -> Unit) {
+internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = FrameKitTheme.colors
     val snackbar = remember { SnackbarHostState() }
+    var confirmClose by rememberSaveable { mutableStateOf(false) }
+    val onClose = { if (state.pages.isNotEmpty() || state.removed != null) confirmClose = true else viewModel.cancel() }
+    BackHandler(onBack = onClose)
+    val removedText = stringResource(R.string.framekit_scan_page_removed)
+    val undoText = stringResource(UiR.string.framekit_action_undo)
+    LaunchedEffect(state.removed) {
+        if (state.removed == null) return@LaunchedEffect
+        val outcome = snackbar.showSnackbar(removedText, actionLabel = undoText, duration = SnackbarDuration.Short)
+        if (outcome == SnackbarResult.ActionPerformed) viewModel.undoRemoval() else viewModel.commitRemoval()
+    }
     val messageText = state.message?.let { message ->
         when (message) {
             ScannerMessage.FAILED -> stringResource(R.string.framekit_scan_failed)
@@ -155,6 +174,21 @@ internal fun ScannerScreen(viewModel: ScannerViewModel, maxPages: Int, onClose: 
                 }
             }
         }
+    }
+    if (confirmClose) {
+        val count = state.pages.size + if (state.removed != null) 1 else 0
+        FrameKitDialog(
+            title = stringResource(R.string.framekit_scan_discard_title),
+            message = pluralStringResource(R.plurals.framekit_scan_discard_message, count, count),
+            actions = listOf(
+                DialogAction(stringResource(UiR.string.framekit_action_discard), DialogActionStyle.DESTRUCTIVE) {
+                    confirmClose = false
+                    viewModel.cancel()
+                },
+                DialogAction(stringResource(R.string.framekit_scan_keep_scanning), DialogActionStyle.SECONDARY) { confirmClose = false },
+            ),
+            onDismiss = { confirmClose = false },
+        )
     }
 }
 
@@ -218,7 +252,7 @@ private fun ShutterFlash(shots: Int) {
 private fun Controls(state: ScannerUiState, viewModel: ScannerViewModel) {
     val colors = FrameKitTheme.colors
     Box(Modifier.fillMaxWidth().height(CONTROLS_HEIGHT).background(Color.Black).padding(horizontal = 24.dp)) {
-        PagesStack(state.pages, onUndo = viewModel::removeLast, modifier = Modifier.align(Alignment.CenterStart))
+        PagesStack(state.pages, onRemoveLast = viewModel::removeLast, modifier = Modifier.align(Alignment.CenterStart))
         Shutter(state.progress, enabled = !state.busy, onClick = viewModel::shutter, modifier = Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.CenterEnd), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ToggleChip(stringResource(R.string.framekit_scan_auto), state.autoCapture, colors.accent, viewModel::toggleAuto)
@@ -259,17 +293,22 @@ private fun Shutter(progress: Float, enabled: Boolean, onClick: () -> Unit, modi
     }
 }
 
-/** 찍은 쪽 수와 마지막 쪽. 누르면 마지막 쪽을 지우고 다시 찍는다. */
+/** 찍은 쪽 수와 마지막 쪽. 누르면 마지막 쪽을 빼고 다시 찍는다(잠깐 되돌릴 수 있다). */
 @Composable
-private fun PagesStack(pages: List<EditedMedia>, onUndo: () -> Unit, modifier: Modifier) {
+private fun PagesStack(pages: List<EditedMedia>, onRemoveLast: () -> Unit, modifier: Modifier) {
     val last = pages.lastOrNull() ?: return Spacer(modifier.size(56.dp))
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(null, last.uri) { value = withContext(Dispatchers.IO) { loadThumbnail(context, last) } }
     val label = pluralStringResource(R.plurals.framekit_scan_pages_cd, pages.size, pages.size)
-    Box(modifier.size(60.dp).semantics { contentDescription = label }) {
+    val removeLabel = stringResource(R.string.framekit_scan_remove_last)
+    Box(
+        modifier.size(60.dp)
+            .clickable(onClickLabel = removeLabel, role = Role.Button, onClick = onRemoveLast)
+            .semantics { contentDescription = label },
+    ) {
         Box(
             Modifier.size(52.dp).align(Alignment.BottomStart).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.14f))
-                .border(1.5.dp, Color.White, RoundedCornerShape(10.dp)).clickable(onClick = onUndo),
+                .border(1.5.dp, Color.White, RoundedCornerShape(10.dp)),
         ) {
             thumbnail?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         }

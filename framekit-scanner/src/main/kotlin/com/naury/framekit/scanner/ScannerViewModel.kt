@@ -32,6 +32,7 @@ internal enum class ScannerMessage { FAILED, LIMIT, CAMERA_UNAVAILABLE }
  * @property progress 자동 촬영까지의 진행, `0..1`.
  * @property busy 찍은 쪽을 펴는 중이면 `true`.
  * @property shots 셔터를 누른 횟수. 화면의 촬영 효과를 다시 띄우는 데 쓴다.
+ * @property removed 방금 지워 아직 되돌릴 수 있는 마지막 쪽. 파일은 되돌릴 수 없게 된 뒤에 지운다.
  */
 internal data class ScannerUiState(
     val quad: DocumentQuad? = null,
@@ -43,6 +44,7 @@ internal data class ScannerUiState(
     val busy: Boolean = false,
     val shots: Int = 0,
     val message: ScannerMessage? = null,
+    val removed: EditedMedia? = null,
 )
 
 /**
@@ -68,6 +70,7 @@ internal class ScannerViewModel(
         ScannerUiState(
             autoCapture = savedState.get<Boolean>(KEY_AUTO) ?: request.autoCapture,
             pages = savedState.get<ArrayList<EditedMedia>>(KEY_PAGES).orEmpty().filter(pageExists),
+            removed = savedState.get<EditedMedia>(KEY_REMOVED)?.takeIf(pageExists),
         ),
     )
     val state: StateFlow<ScannerUiState> = _state.asStateFlow()
@@ -148,6 +151,8 @@ internal class ScannerViewModel(
                 _state.update { it.copy(busy = false) }
                 return@launch onDone(page)
             }
+            // 새 쪽이 붙으면 지운 쪽을 되돌릴 자리가 없어지므로 그때 지운다.
+            if (page != null) commitRemoval()
             _state.update { current ->
                 if (page == null) current.copy(busy = false, message = ScannerMessage.FAILED) else current.copy(busy = false, pages = current.pages + page)
             }
@@ -170,12 +175,27 @@ internal class ScannerViewModel(
 
     fun toggleTorch() = _state.update { it.copy(torch = !it.torch) }
 
-    /** 마지막 쪽을 버린다(다시 찍기). */
+    /** 마지막 쪽을 뺀다(다시 찍기). [undoRemoval]로 되돌릴 수 있고, [commitRemoval] 때 파일을 지운다. */
     fun removeLast() {
         val last = _state.value.pages.lastOrNull() ?: return
-        _state.update { it.copy(pages = it.pages.dropLast(1)) }
+        commitRemoval()
+        _state.update { it.copy(pages = it.pages.dropLast(1), removed = last) }
         persist()
-        viewModelScope.launch(ioDispatcher) { discardPage(last) }
+    }
+
+    /** 방금 뺀 쪽을 목록 끝에 되돌린다. */
+    fun undoRemoval() {
+        val page = _state.value.removed ?: return
+        _state.update { it.copy(pages = it.pages + page, removed = null) }
+        persist()
+    }
+
+    /** 방금 뺀 쪽을 더는 되돌리지 않고 파일을 지운다. */
+    fun commitRemoval() {
+        val page = _state.value.removed ?: return
+        _state.update { it.copy(removed = null) }
+        persist()
+        viewModelScope.launch(ioDispatcher) { discardPage(page) }
     }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
@@ -184,13 +204,14 @@ internal class ScannerViewModel(
     fun finish() {
         val pages = _state.value.pages
         if (_state.value.busy) return
+        commitRemoval()
         _result.value = if (pages.isEmpty()) FrameKitResult.Cancelled else FrameKitResult.Success(pages.first(), pages)
     }
 
     /** 찍은 쪽을 모두 버리고 닫는다. */
     fun cancel() {
-        val pages = _state.value.pages
-        _state.update { it.copy(pages = emptyList()) }
+        val pages = _state.value.pages + listOfNotNull(_state.value.removed)
+        _state.update { it.copy(pages = emptyList(), removed = null) }
         persist()
         viewModelScope.launch(ioDispatcher) { pages.forEach(discardPage) }
         _result.value = FrameKitResult.Cancelled
@@ -200,10 +221,12 @@ internal class ScannerViewModel(
         val current = _state.value
         savedState[KEY_PAGES] = ArrayList(current.pages)
         savedState[KEY_AUTO] = current.autoCapture
+        savedState[KEY_REMOVED] = current.removed
     }
 
     private companion object {
         const val KEY_PAGES = "framekit_scan_pages"
         const val KEY_AUTO = "framekit_scan_auto"
+        const val KEY_REMOVED = "framekit_scan_removed"
     }
 }

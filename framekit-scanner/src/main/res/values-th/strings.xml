@@ -15,6 +15,13 @@
         <item quantity="other">สแกนได้สูงสุด %1$d หน้า</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">สแกนแล้ว %1$d หน้า แตะเพื่อลบหน้าสุดท้าย</item>
+        <item quantity="other">สแกนแล้ว %1$d หน้า</item>
     </plurals>
+    <string name="framekit_scan_discard_title">ทิ้งหน้าที่สแกนไว้ไหม</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">หน้าที่สแกนไว้ %1$d หน้าจะถูกลบ</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">สแกนต่อ</string>
+    <string name="framekit_scan_page_removed">ลบหน้าสุดท้ายแล้ว</string>
+    <string name="framekit_scan_remove_last">ลบหน้าสุดท้าย</string>
 </resources>

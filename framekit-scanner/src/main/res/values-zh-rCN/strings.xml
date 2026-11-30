@@ -15,6 +15,13 @@
         <item quantity="other">最多可扫描 %1$d 页</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">已扫描 %1$d 页。点按可删除最后一页</item>
+        <item quantity="other">已扫描 %1$d 页</item>
     </plurals>
+    <string name="framekit_scan_discard_title">要舍弃已扫描的页面吗？</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">已扫描的 %1$d 页将被删除。</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">继续扫描</string>
+    <string name="framekit_scan_page_removed">已删除最后一页</string>
+    <string name="framekit_scan_remove_last">删除最后一页</string>
 </resources>

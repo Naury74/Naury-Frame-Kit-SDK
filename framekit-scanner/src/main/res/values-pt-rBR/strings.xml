@@ -17,8 +17,17 @@
         <item quantity="other">Você pode digitalizar até %1$d páginas</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="one">%1$d página digitalizada. Toque para remover a última</item>
-        <item quantity="many">%1$d páginas digitalizadas. Toque para remover a última</item>
-        <item quantity="other">%1$d páginas digitalizadas. Toque para remover a última</item>
+        <item quantity="one">%1$d página digitalizada</item>
+        <item quantity="many">%1$d páginas digitalizadas</item>
+        <item quantity="other">%1$d páginas digitalizadas</item>
     </plurals>
+    <string name="framekit_scan_discard_title">Descartar as páginas digitalizadas?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="one">%1$d página digitalizada será excluída.</item>
+        <item quantity="many">%1$d páginas digitalizadas serão excluídas.</item>
+        <item quantity="other">%1$d páginas digitalizadas serão excluídas.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Continuar digitalizando</string>
+    <string name="framekit_scan_page_removed">Última página removida</string>
+    <string name="framekit_scan_remove_last">Remover a última página</string>
 </resources>

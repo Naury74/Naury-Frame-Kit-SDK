@@ -18,9 +18,19 @@
         <item quantity="other">Можно отсканировать не более %1$d страницы</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="one">Отсканирована %1$d страница. Нажмите, чтобы удалить последнюю</item>
-        <item quantity="few">Отсканировано %1$d страницы. Нажмите, чтобы удалить последнюю</item>
-        <item quantity="many">Отсканировано %1$d страниц. Нажмите, чтобы удалить последнюю</item>
-        <item quantity="other">Отсканировано %1$d страницы. Нажмите, чтобы удалить последнюю</item>
+        <item quantity="one">Отсканирована %1$d страница</item>
+        <item quantity="few">Отсканировано %1$d страницы</item>
+        <item quantity="many">Отсканировано %1$d страниц</item>
+        <item quantity="other">Отсканировано %1$d страницы</item>
     </plurals>
+    <string name="framekit_scan_discard_title">Удалить отсканированные страницы?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="one">Будет удалена %1$d отсканированная страница.</item>
+        <item quantity="few">Будут удалены %1$d отсканированные страницы.</item>
+        <item quantity="many">Будет удалено %1$d отсканированных страниц.</item>
+        <item quantity="other">Будет удалено %1$d отсканированной страницы.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Продолжить сканирование</string>
+    <string name="framekit_scan_page_removed">Последняя страница удалена</string>
+    <string name="framekit_scan_remove_last">Удалить последнюю страницу</string>
 </resources>

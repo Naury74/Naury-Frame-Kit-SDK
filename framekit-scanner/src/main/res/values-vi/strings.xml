@@ -15,6 +15,13 @@
         <item quantity="other">Bạn có thể quét tối đa %1$d trang</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">Đã quét %1$d trang. Nhấn để xóa trang cuối</item>
+        <item quantity="other">Đã quét %1$d trang</item>
     </plurals>
+    <string name="framekit_scan_discard_title">Bỏ các trang đã quét?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">%1$d trang đã quét sẽ bị xóa.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Tiếp tục quét</string>
+    <string name="framekit_scan_page_removed">Đã xóa trang cuối</string>
+    <string name="framekit_scan_remove_last">Xóa trang cuối</string>
 </resources>

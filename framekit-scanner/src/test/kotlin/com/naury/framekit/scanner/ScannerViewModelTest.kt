@@ -88,6 +88,26 @@ class ScannerViewModelTest {
     }
 
     @Test
+    fun `removing the last page can be undone and the file is deleted only when committed`() {
+        val vm = viewModel()
+        vm.shutter(); vm.onPhoto(File.createTempFile("scan", ".jpg"))
+        vm.shutter(); vm.onPhoto(File.createTempFile("scan", ".jpg"))
+        vm.removeLast()
+        assertThat(vm.state.value.pages).containsExactly(page(1))
+        assertThat(discarded).isEmpty()
+        vm.undoRemoval()
+        assertThat(vm.state.value.pages).containsExactly(page(1), page(2)).inOrder()
+
+        vm.removeLast()
+        // 새 쪽을 찍으면 뺀 쪽은 되돌릴 수 없게 되고 지워진다.
+        vm.shutter(); vm.onPhoto(File.createTempFile("scan", ".jpg"))
+        assertThat(discarded).containsExactly(page(2))
+        assertThat(vm.state.value.removed).isNull()
+        vm.undoRemoval()
+        assertThat(vm.state.value.pages).containsExactly(page(1), page(3)).inOrder()
+    }
+
+    @Test
     fun `scanned pages come back after the process restarts and missing files are dropped`() {
         val saved = SavedStateHandle()
         val first = ScannerViewModel(DocumentScanRequest(), { _, q -> made += q; page(made.size) }, { discarded += it }, Dispatchers.Unconfined, saved)

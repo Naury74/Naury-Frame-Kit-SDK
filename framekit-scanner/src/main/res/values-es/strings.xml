@@ -17,8 +17,17 @@
         <item quantity="other">Puedes escanear hasta %1$d páginas</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="one">%1$d página escaneada. Toca para quitar la última</item>
-        <item quantity="many">%1$d páginas escaneadas. Toca para quitar la última</item>
-        <item quantity="other">%1$d páginas escaneadas. Toca para quitar la última</item>
+        <item quantity="one">%1$d página escaneada</item>
+        <item quantity="many">%1$d páginas escaneadas</item>
+        <item quantity="other">%1$d páginas escaneadas</item>
     </plurals>
+    <string name="framekit_scan_discard_title">¿Descartar las páginas escaneadas?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="one">Se eliminará %1$d página escaneada.</item>
+        <item quantity="many">Se eliminarán %1$d páginas escaneadas.</item>
+        <item quantity="other">Se eliminarán %1$d páginas escaneadas.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Seguir escaneando</string>
+    <string name="framekit_scan_page_removed">Se quitó la última página</string>
+    <string name="framekit_scan_remove_last">Quitar la última página</string>
 </resources>

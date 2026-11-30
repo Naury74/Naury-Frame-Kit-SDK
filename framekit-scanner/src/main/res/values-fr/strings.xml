@@ -17,8 +17,17 @@
         <item quantity="other">Vous pouvez numériser jusqu\'à %1$d pages</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="one">%1$d page numérisée. Touchez pour retirer la dernière</item>
-        <item quantity="many">%1$d pages numérisées. Touchez pour retirer la dernière</item>
-        <item quantity="other">%1$d pages numérisées. Touchez pour retirer la dernière</item>
+        <item quantity="one">%1$d page numérisée</item>
+        <item quantity="many">%1$d pages numérisées</item>
+        <item quantity="other">%1$d pages numérisées</item>
     </plurals>
+    <string name="framekit_scan_discard_title">Supprimer les pages numérisées ?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="one">%1$d page numérisée sera supprimée.</item>
+        <item quantity="many">%1$d pages numérisées seront supprimées.</item>
+        <item quantity="other">%1$d pages numérisées seront supprimées.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">Continuer la numérisation</string>
+    <string name="framekit_scan_page_removed">Dernière page retirée</string>
+    <string name="framekit_scan_remove_last">Retirer la dernière page</string>
 </resources>

@@ -15,6 +15,13 @@
         <item quantity="other">최대 %1$d쪽까지 찍을 수 있어요</item>
     </plurals>
     <plurals name="framekit_scan_pages_cd">
-        <item quantity="other">%1$d쪽 찍음. 누르면 마지막 쪽을 지워요</item>
+        <item quantity="other">%1$d쪽 찍음</item>
     </plurals>
+    <string name="framekit_scan_discard_title">찍은 쪽을 버릴까요?</string>
+    <plurals name="framekit_scan_discard_message">
+        <item quantity="other">찍은 %1$d쪽이 삭제돼요.</item>
+    </plurals>
+    <string name="framekit_scan_keep_scanning">계속 찍기</string>
+    <string name="framekit_scan_page_removed">마지막 쪽을 지웠어요</string>
+    <string name="framekit_scan_remove_last">마지막 쪽 지우기</string>
 </resources>
