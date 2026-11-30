@@ -257,6 +257,8 @@ android {
 | --- | --- |
 | `files/framekit/sessions/<sessionId>/descriptor.json` | 원본 참조(Uri 또는 파일 경로), 원본 지문, SDK가 받은 권한 여부 |
 | `files/framekit/sessions/<sessionId>/project.snapshot` | 마지막으로 적용한 편집 값(JSON) |
+| `files/framekit/sessions/<sessionId>/assets/` | 배경 제거 마스크, 사진·로고·피사체 스티커 이미지(긴 변 1280px 이하) |
+| `files/framekit/motion-images/<id>/` | 움직이는 이미지 편집기의 사진·로고 스티커 이미지. 편집기가 결과를 보내면 지우고, 남은 것은 7일 뒤 정리 |
 
 - `SavedStateHandle`에는 세션 id만 저장하고 편집 데이터나 이미지는 Bundle에 넣지 않습니다.
 - 파일은 임시 이름으로 쓴 뒤 rename하므로 저장 도중 종료돼도 이전 snapshot이 남습니다.
@@ -555,6 +557,18 @@ implementation("com.naurylab:framekit-ocr:1.0.0-alpha15")
 ### 알려진 문제: Apple 실리콘 Mac의 arm64 에뮬레이터
 
 일부 arm64 에뮬레이터(Apple 실리콘 호스트)에서는 ML Kit 모델의 네이티브 코드가 `SIGILL`로 프로세스를 종료시킵니다. 실기기(Galaxy Z Fold7)에서는 정상 동작을 확인했습니다. 배경 제거와 글자 인식은 분리 프로세스에서 돌아 앱은 종료되지 않고, 배경 제거 도구는 숨겨지며 PDF 글자 레이어는 건너뜁니다.
+
+## 얼굴 찾기 선택 모듈
+
+```kotlin
+implementation("com.naurylab:framekit-faces:1.0.0-alpha15")
+```
+
+- 추가하면 manifest meta-data로 사진 편집기가 구현을 찾아 가리기 도구에 "얼굴 찾기"를 보여 줍니다([얼굴 자동 가리기](configuration.md#얼굴-자동-가리기)). 모듈이 없으면 단추가 숨겨지고 `FaceDetectors.find(context)`가 `null`입니다.
+- ML Kit 얼굴 감지(`com.google.mlkit:face-detection`)를 쓰며 모델이 앱에 들어 있습니다. 내려받기가 없고 Google Play 서비스·인터넷 없이도 동작합니다. 앱 크기가 ABI마다 몇 MB 늘어납니다.
+- **기기 안에서** 얼굴 상자만 찾습니다. 누구인지 알아보지 않고 사진을 서버로 보내지 않습니다. 권한을 추가하지 않습니다.
+- 배경 제거·글자 인식처럼 앱과 다른 프로세스(`:framekit_faces`)에서 돕니다. 찾는 동안 그 프로세스가 죽으면 편집기는 살아 있고 "얼굴을 찾을 수 없었어요"를 띄우며, 연달아 두 번 죽으면 그 뒤로는 단추를 숨기고 `FaceDetector.isAvailable`이 `false`입니다. 앱이나 OS를 업데이트하면 다시 시도합니다.
+- 다른 감지기를 쓰려면 `FaceDetector`를 구현하고 application meta-data `com.naury.framekit.FACE_DETECTOR`에 `(Context)` 생성자가 있는 클래스 이름을 넣습니다(R8에서 생성자를 keep).
 
 ## R8
 
