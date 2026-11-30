@@ -62,6 +62,8 @@ import com.naury.framekit.ui.audioeditor.R
 import com.naury.framekit.ui.audioeditor.contract.RecordMode
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
+import com.naury.kinetica.ui.KHoldCancelReason
+import com.naury.kinetica.ui.KHoldInterruption
 import com.naury.kinetica.ui.KHoldToRecordButton
 import com.naury.kinetica.ui.KLiveWaveform
 import com.naury.kinetica.ui.KPermissionPrompt
@@ -302,15 +304,17 @@ internal fun RecorderPanel(
                 }
             }
             activeMode == RecordMode.HOLD -> KHoldToRecordButton(
-                // 권한이 없거나 마이크를 열지 못하면 버튼만 처음 상태로 돌린다.
-                onStart = { if (!start(RecState.HOLDING)) hold.cancel() },
+                // 권한이 없거나 마이크를 열지 못하면 false를 돌려 버튼이 녹음 단계로 들어가지 않게 한다.
+                onStart = { start(RecState.HOLDING) },
                 onSend = { finish() },
                 modifier = Modifier.size(HOLD_SIZE),
                 onLock = { state = RecState.RECORDING },
-                onCancel = {
-                    // 잠근 뒤 버튼이 빠질 때와 화면을 다시 만들 때도 불리므로, 누르던 녹음일 때만 버린다.
-                    if (state == RecState.HOLDING && activity?.isChangingConfigurations != true) discard()
+                onCancel = { reason ->
+                    // 회전 중에는 녹음기를 살려 두고, 잠근 뒤 버튼이 빠질 때도 불리므로 누르던 녹음일 때만 버린다.
+                    if (state == RecState.HOLDING && reason != KHoldCancelReason.ConfigurationChange) discard()
                 },
+                // 시스템 제스처나 스크롤이 손가락을 가져가면 버리지 않고 그때까지 녹음한 것을 보낸다.
+                interruption = KHoldInterruption.Send,
                 level = { level },
                 state = hold,
                 label = stringResource(R.string.framekit_audio_mode_hold),
