@@ -109,6 +109,17 @@ class PickerViewModelTest {
     }
 
     @Test
+    fun `losing access stops loading and clears the list`() {
+        val vm = viewModel(MediaPickerRequest(MediaKind.ANY, maxItems = 3))
+        assertThat(vm.state.value.items).isNotEmpty()
+        vm.onAccess(Access.NONE)
+        assertThat(vm.state.value.loading).isFalse()
+        assertThat(vm.state.value.items).isEmpty()
+        vm.onAccess(Access.PARTIAL)
+        assertThat(vm.state.value.items).isNotEmpty()
+    }
+
+    @Test
     fun `request validation and mime matching`() {
         assertThat(MediaPickerRequest(MediaKind.AUDIO).validate().isValid).isFalse()
         assertThat(MediaPickerRequest(maxItems = 0).validate().isValid).isFalse()

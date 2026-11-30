@@ -150,6 +150,7 @@ internal fun PickerScreen(
     loader: ThumbnailLoader,
     onClose: () -> Unit,
     onManageAccess: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSystemPicker: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -223,6 +224,9 @@ internal fun PickerScreen(
             val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + padding.calculateBottomPadding()
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                 when {
+                    state.access == Access.NONE -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
+                        NoAccessState(onManageAccess, onOpenSettings, onSystemPicker, Modifier.align(Alignment.Center))
+                    }
                     state.items.isEmpty() && state.loading -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
                         KLoadingIndicator(Modifier.align(Alignment.Center), label = stringResource(UiR.string.framekit_loading))
                     }
@@ -304,6 +308,24 @@ private fun EmptyState(onSystemPicker: () -> Unit, modifier: Modifier) {
         art = { KEmptyIcon(KEmptyIconKind.EmptyInbox) },
         action = {
             KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
+        },
+    )
+}
+
+/** 읽기 권한이 없을 때. 다시 요청하거나, 다시 묻지 않게 된 경우 설정을 열거나, 시스템 선택기로 고른다. */
+@Composable
+private fun NoAccessState(onRequest: () -> Unit, onOpenSettings: () -> Unit, onSystemPicker: () -> Unit, modifier: Modifier) {
+    KEmptyState(
+        title = stringResource(R.string.framekit_picker_no_access_title),
+        modifier = modifier.padding(32.dp),
+        message = stringResource(R.string.framekit_picker_no_access_body),
+        art = { KEmptyIcon(KEmptyIconKind.NoPermission) },
+        action = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                KButton(stringResource(R.string.framekit_picker_allow_access), onClick = onRequest)
+                KButton(stringResource(R.string.framekit_picker_open_settings), onClick = onOpenSettings, variant = KVariant.Text, tone = KTone.Neutral)
+                KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
+            }
         },
     )
 }

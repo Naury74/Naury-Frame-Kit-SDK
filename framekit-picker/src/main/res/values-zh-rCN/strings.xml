@@ -23,4 +23,8 @@
     <string name="framekit_picker_video_cd">视频，%1$s</string>
     <string name="framekit_picker_today">今天</string>
     <string name="framekit_picker_yesterday">昨天</string>
+    <string name="framekit_picker_no_access_title">照片访问权限已关闭</string>
+    <string name="framekit_picker_no_access_body">要在这里选择，请允许访问照片和视频。</string>
+    <string name="framekit_picker_allow_access">允许访问</string>
+    <string name="framekit_picker_open_settings">打开设置</string>
 </resources>

@@ -23,4 +23,8 @@
     <string name="framekit_picker_video_cd">動画、%1$s</string>
     <string name="framekit_picker_today">今日</string>
     <string name="framekit_picker_yesterday">昨日</string>
+    <string name="framekit_picker_no_access_title">写真へのアクセスがオフです</string>
+    <string name="framekit_picker_no_access_body">ここで選ぶには、写真と動画へのアクセスを許可してください。</string>
+    <string name="framekit_picker_allow_access">アクセスを許可</string>
+    <string name="framekit_picker_open_settings">設定を開く</string>
 </resources>

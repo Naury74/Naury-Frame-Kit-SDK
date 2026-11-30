@@ -23,4 +23,8 @@
     <string name="framekit_picker_video_cd">Video, %1$s</string>
     <string name="framekit_picker_today">Hari ini</string>
     <string name="framekit_picker_yesterday">Kemarin</string>
+    <string name="framekit_picker_no_access_title">Akses foto nonaktif</string>
+    <string name="framekit_picker_no_access_body">Izinkan akses ke foto dan video untuk memilihnya di sini.</string>
+    <string name="framekit_picker_allow_access">Izinkan akses</string>
+    <string name="framekit_picker_open_settings">Buka setelan</string>
 </resources>

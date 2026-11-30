@@ -25,4 +25,8 @@
     <string name="framekit_picker_video_cd">Video, %1$s</string>
     <string name="framekit_picker_today">Today</string>
     <string name="framekit_picker_yesterday">Yesterday</string>
+    <string name="framekit_picker_no_access_title">Photo access is off</string>
+    <string name="framekit_picker_no_access_body">Allow access to photos and videos to choose them here.</string>
+    <string name="framekit_picker_allow_access">Allow access</string>
+    <string name="framekit_picker_open_settings">Open settings</string>
 </resources>

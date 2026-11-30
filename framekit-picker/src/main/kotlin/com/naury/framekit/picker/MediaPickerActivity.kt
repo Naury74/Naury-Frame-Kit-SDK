@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -38,8 +39,9 @@ import kotlinx.coroutines.withContext
 /**
  * 앱 안 갤러리. [MediaPickerContract]가 열며 exported되지 않는다.
  *
- * 호스트가 사진 읽기 권한을 선언했으면 권한을 확인·요청한 뒤 갤러리를 보여 준다. 선언하지 않았거나 거부되면 화면을
- * 그리지 않고 시스템 사진 선택기를 열어, 고른 결과에 같은 제한을 적용해 돌려준다.
+ * 호스트가 사진 읽기 권한을 선언했으면 권한을 확인·요청한 뒤 갤러리를 보여 준다. 선언하지 않았거나 처음 요청에서 거부되면
+ * 화면을 그리지 않고 시스템 사진 선택기를 열어, 고른 결과에 같은 제한을 적용해 돌려준다. 갤러리를 보는 중에 권한이 없어지면
+ * (설정에서 끈 뒤 돌아온 경우 등) 다시 허용하거나 시스템 선택기로 고를 수 있는 안내를 보인다.
  */
 internal class MediaPickerActivity : ComponentActivity() {
 
@@ -144,10 +146,20 @@ internal class MediaPickerActivity : ComponentActivity() {
                         loader = loader,
                         onClose = ::cancel,
                         onManageAccess = { permissions.launch(MediaAccess.requestable(this, request.kind)) },
+                        onOpenSettings = ::openSettings,
                         onSystemPicker = ::openSystemPicker,
                     )
                 }
             }
+        }
+    }
+
+    // 다시 묻지 않음 상태에서는 권한 창이 뜨지 않으므로 앱 설정을 연다. 돌아오면 onResume이 권한을 다시 확인한다.
+    private fun openSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            openSystemPicker()
         }
     }
 

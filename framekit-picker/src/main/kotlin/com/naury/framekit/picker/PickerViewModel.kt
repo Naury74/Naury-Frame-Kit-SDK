@@ -73,10 +73,15 @@ internal class PickerViewModel(
 
     private var loadJob: Job? = null
 
-    /** 권한 상태가 정해졌거나 바뀌었을 때 부른다. 읽을 수 있으면 목록을 (다시) 읽는다. */
+    /** 권한 상태가 정해졌거나 바뀌었을 때 부른다. 읽을 수 있으면 목록을 (다시) 읽고, 없으면 목록을 비운다. */
     fun onAccess(access: Access) {
+        if (access == Access.NONE) {
+            loadJob?.cancel()
+            _state.update { it.copy(access = access, loading = false, items = emptyList(), albums = emptyList(), preview = null, showAlbums = false) }
+            return
+        }
         _state.update { it.copy(access = access) }
-        if (access != Access.NONE) reload()
+        reload()
     }
 
     /** 목록을 처음부터 다시 읽는다. 지금 고른 것 중 더는 없는 항목은 뺀다. */

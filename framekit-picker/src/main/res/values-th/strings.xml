@@ -23,4 +23,8 @@
     <string name="framekit_picker_video_cd">วิดีโอ %1$s</string>
     <string name="framekit_picker_today">วันนี้</string>
     <string name="framekit_picker_yesterday">เมื่อวาน</string>
+    <string name="framekit_picker_no_access_title">ปิดการเข้าถึงรูปภาพอยู่</string>
+    <string name="framekit_picker_no_access_body">อนุญาตให้เข้าถึงรูปภาพและวิดีโอเพื่อเลือกที่นี่</string>
+    <string name="framekit_picker_allow_access">อนุญาตการเข้าถึง</string>
+    <string name="framekit_picker_open_settings">เปิดการตั้งค่า</string>
 </resources>
