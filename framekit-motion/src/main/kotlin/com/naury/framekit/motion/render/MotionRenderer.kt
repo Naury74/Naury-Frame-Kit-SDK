@@ -8,6 +8,8 @@ import androidx.core.graphics.createBitmap
 import com.naury.framekit.core.geometry.PointN
 import com.naury.framekit.core.model.PixelSize
 import com.naury.framekit.core.overlay.ImageOverlay
+import com.naury.framekit.core.overlay.TextAnimations
+import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.image.effect.ColorEffectRenderer
 import com.naury.framekit.image.overlay.OverlayRenderer
 import com.naury.framekit.motion.model.CameraMotion
@@ -74,8 +76,17 @@ public class MotionRenderer(
         }
         if (!project.colorSpec.isIdentity) colorRenderer.apply(bitmap, project.colorSpec, includeCanvasEffects = true)
         if (project.overlays.isNotEmpty()) {
-            val overlays = project.overlays.map { if (animateOverlays) animate(it, timeMs) else it.overlay }
-            overlayRenderer.draw(canvas, PixelSize(width, height), overlays, emptyList())
+            val durationMs = MotionTimeline.durationMs(project, media)
+            val overlays = project.overlays.map { if (animateOverlays) animate(it, timeMs, durationMs) else it.overlay }
+            val revealed = if (animateOverlays) {
+                project.overlays.mapNotNull { item ->
+                    val length = revealedLength(item, timeMs, durationMs) ?: return@mapNotNull null
+                    if (length < (item.overlay as ImageOverlay.Text).text.length) item.overlay.id to length else null
+                }.toMap()
+            } else {
+                emptyMap()
+            }
+            overlayRenderer.draw(canvas, PixelSize(width, height), overlays, emptyList(), null, revealed)
         }
         return bitmap
     }
@@ -152,8 +163,31 @@ public class MotionRenderer(
         private const val KEN_BURNS_ZOOM = 0.15f
         private const val KEN_BURNS_PAN = 0.12f
 
-        /** [timeMs](결과 시각, 밀리초)의 움직임을 반영한 텍스트·스티커. */
-        public fun animate(item: MotionOverlay, timeMs: Long): ImageOverlay {
+        /** [timeMs](결과 시각, 밀리초)의 움직임을 반영한 텍스트·스티커. 퇴장 효과는 쓰지 않는다. */
+        public fun animate(item: MotionOverlay, timeMs: Long): ImageOverlay = animate(item, timeMs, Long.MAX_VALUE / 4000)
+
+        /**
+         * [timeMs](결과 시각, 밀리초)의 움직임과 등장·퇴장 효과([MotionOverlay.textAnimation])를 반영한 텍스트·스티커.
+         *
+         * @param durationMs 한 번 재생하는 길이(밀리초, [MotionTimeline.durationMs]). 퇴장 효과는 이 시각에 끝난다.
+         */
+        public fun animate(item: MotionOverlay, timeMs: Long, durationMs: Long): ImageOverlay {
+            val moved = animateMovement(item, timeMs)
+            if (item.textAnimation.isNone) return moved
+            return TextAnimations.apply(moved, TextAnimations.frame(item.textAnimation, range(durationMs), timeMs * 1000))
+        }
+
+        /** [timeMs]에 보일 글자 수(UTF-16 단위). 텍스트가 아니면 `null`이다. [animate]와 같은 인자를 받는다. */
+        public fun revealedLength(item: MotionOverlay, timeMs: Long, durationMs: Long): Int? {
+            val text = (item.overlay as? ImageOverlay.Text)?.text ?: return null
+            if (item.textAnimation.isNone) return text.length
+            return TextAnimations.revealedLength(text, TextAnimations.frame(item.textAnimation, range(durationMs), timeMs * 1000).reveal)
+        }
+
+        // 결과 한 번 재생 구간(µs). 마지막 시각도 보이게 끝을 1ms 넘긴다.
+        private fun range(durationMs: Long): TimeRangeUs = TimeRangeUs(0, (durationMs.coerceAtLeast(1) + 1) * 1000)
+
+        private fun animateMovement(item: MotionOverlay, timeMs: Long): ImageOverlay {
             val overlay = item.overlay
             val transform = overlay.transform
             val t = timeMs.toDouble()

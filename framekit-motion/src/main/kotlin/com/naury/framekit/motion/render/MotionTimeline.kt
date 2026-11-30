@@ -1,5 +1,7 @@
 package com.naury.framekit.motion.render
 
+import com.naury.framekit.core.overlay.TextAnimations
+import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.motion.model.CameraMotion
 import com.naury.framekit.motion.model.LoopMode
 import com.naury.framekit.motion.model.MotionKind
@@ -102,6 +104,10 @@ public object MotionTimeline {
     internal fun staticKey(project: MotionProject, media: MotionMedia, timeMs: Long): Long? {
         if (project.overlays.any { !it.animation.isEntrance && it.animation != com.naury.framekit.motion.model.OverlayAnimation.NONE }) return null
         if (project.overlays.any { it.animation.isEntrance } && timeMs < ENTRANCE_MS) return null
+        if (project.overlays.any { !it.textAnimation.isNone }) {
+            val range = TimeRangeUs(0, (durationMs(project, media).coerceAtLeast(1) + 1) * 1000)
+            if (project.overlays.any { TextAnimations.isAnimating(it.textAnimation, range, timeMs * 1000) }) return null
+        }
         return when (project.kind) {
             MotionKind.ANIMATION -> animationFrame(project, media, timeMs).toLong()
             MotionKind.SLIDESHOW -> {

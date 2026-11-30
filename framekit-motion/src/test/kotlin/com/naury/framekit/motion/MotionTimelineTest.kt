@@ -15,6 +15,8 @@ import com.naury.framekit.motion.model.OverlayAnimation
 import com.naury.framekit.motion.render.MotionMedia
 import com.naury.framekit.motion.render.MotionRenderer
 import com.naury.framekit.motion.render.MotionTimeline
+import com.naury.framekit.core.overlay.TextAnimation
+import com.naury.framekit.core.overlay.TextAnimationEffect
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -71,6 +73,28 @@ class MotionTimelineTest {
         assertThat(MotionRenderer.animate(pop, 1000).transform).isEqualTo(overlay.transform)
         val fade = MotionOverlay(overlay, OverlayAnimation.FADE_IN)
         assertThat(MotionRenderer.animate(fade, 250).transform.opacity).isWithin(1e-6).of(0.5)
+    }
+
+    @Test
+    fun `text enter and exit effects follow the whole result and stop frame merging only while they run`() {
+        val project = MotionProject(
+            MotionKind.SLIDESHOW, listOf("a", "b", "c"), slideDurationMs = 1000,
+            transition = MotionTransition.NONE, cameraMotion = CameraMotion.NONE,
+        )
+        val text = MotionOverlay(
+            ImageOverlay.Text("t", "abcd"),
+            textAnimation = TextAnimation(TextAnimationEffect.FADE, TextAnimationEffect.TYPEWRITER, 500_000, 1_000_000),
+        )
+        assertThat(MotionRenderer.animate(text, 250, 3000).transform.opacity).isWithin(1e-6).of(0.5)
+        assertThat(MotionRenderer.animate(text, 1500, 3000).transform).isEqualTo(text.overlay.transform)
+        assertThat(MotionRenderer.revealedLength(text, 1500, 3000)).isEqualTo(4)
+        assertThat(MotionRenderer.revealedLength(text, 2501, 3000)).isEqualTo(2)
+
+        val frames = MotionTimeline.outputFrames(project.copy(overlays = listOf(text)), slides, fps = 10)
+        // 처음 0.5초와 마지막 1초는 프레임마다, 그 사이 정지 구간은 사진마다 하나로 합친다.
+        assertThat(frames.take(5).map { it.durationMs }).containsExactly(100L, 100L, 100L, 100L, 100L).inOrder()
+        assertThat(frames.takeLast(10).map { it.durationMs }.toSet()).containsExactly(100L)
+        assertThat(frames.size).isLessThan(30)
     }
 
     @Suppress("unused")

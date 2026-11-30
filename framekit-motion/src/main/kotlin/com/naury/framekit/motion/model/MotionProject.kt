@@ -5,6 +5,7 @@ import com.naury.framekit.core.effect.ColorEffectSpec
 import com.naury.framekit.core.effect.FilterSelection
 import com.naury.framekit.core.model.ProjectSnapshot
 import com.naury.framekit.core.overlay.ImageOverlay
+import com.naury.framekit.core.overlay.TextAnimation
 import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.video.AudioClip
 import com.naury.framekit.core.video.AudioRole
@@ -141,8 +142,22 @@ public data class MotionAudio(
     }
 }
 
-/** 움직임이 붙은 텍스트·스티커. */
-public data class MotionOverlay(val overlay: ImageOverlay, val animation: OverlayAnimation = OverlayAnimation.NONE)
+/**
+ * 움직임이 붙은 텍스트·스티커.
+ *
+ * @property animation 처음 한 번 또는 계속 주는 움직임.
+ * @property textAnimation 결과 처음에 나타나고 끝에 사라지는 효과. 구간은 결과 한 번 재생 길이 전체다([com.naury.framekit.core.overlay.TextAnimations]).
+ *   [animation]의 등장 효과와 함께 쓰면 둘 다 적용된다. 편집기는 텍스트에만 고르게 한다.
+ */
+public data class MotionOverlay(
+    val overlay: ImageOverlay,
+    val animation: OverlayAnimation = OverlayAnimation.NONE,
+    val textAnimation: TextAnimation = TextAnimation.NONE,
+) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("textAnimation을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(overlay: ImageOverlay, animation: OverlayAnimation = OverlayAnimation.NONE) : this(overlay, animation, TextAnimation.NONE)
+}
 
 /**
  * 움직이는 이미지 편집 내용. 원본은 [sourceIds]로만 참조한다.
