@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">흐림 정도</string>
     <string name="framekit_photo_canvas_margin">여백</string>
     <string name="framekit_photo_canvas_help">사진을 자르지 않고 고른 비율 안에 맞춰 넣어요.</string>
+    <string name="framekit_cutout_use_as_sticker">스티커로 쓰기</string>
+    <string name="framekit_cutout_sticker_added">스티커에 넣었어요. 어느 사진에든 붙일 수 있어요.</string>
 </resources>

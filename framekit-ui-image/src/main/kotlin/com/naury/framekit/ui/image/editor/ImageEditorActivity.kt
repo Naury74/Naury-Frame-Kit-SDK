@@ -33,6 +33,7 @@ import com.naury.framekit.core.validation.ValidationResult
 import com.naury.framekit.image.decode.PreviewResolution
 import com.naury.framekit.android.output.AppFileOutputStore
 import com.naury.framekit.android.session.ProjectAssetStore
+import com.naury.framekit.image.face.FaceDetectors
 import com.naury.framekit.image.cutout.BackgroundRemovers
 import com.naury.framekit.image.effect.DefaultColorEffectRenderer
 import com.naury.framekit.image.export.ImageExportCoordinator
@@ -131,6 +132,7 @@ internal fun imageEditorFactory(request: ImageEditorRequest) = viewModelFactory 
             documentDirectory = File(application.filesDir, "framekit/documents"),
             memoryBudgetBytes = ImageMemoryBudget.bytes(application),
             textRecognizer = TextRecognizers.find(application),
+            faceDetector = FaceDetectors.find(application),
         )
     }
 }

@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">模糊程度</string>
     <string name="framekit_photo_canvas_margin">邊距</string>
     <string name="framekit_photo_canvas_help">照片不會被裁切，而是放入所選比例中。</string>
+    <string name="framekit_cutout_use_as_sticker">用作貼紙</string>
+    <string name="framekit_cutout_sticker_added">已加入貼紙，可貼到任何照片上。</string>
 </resources>

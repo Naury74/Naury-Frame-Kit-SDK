@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">ระดับความเบลอ</string>
     <string name="framekit_photo_canvas_margin">ขอบ</string>
     <string name="framekit_photo_canvas_help">ใส่รูปลงในสัดส่วนที่เลือกโดยไม่ครอบตัด</string>
+    <string name="framekit_cutout_use_as_sticker">ใช้เป็นสติกเกอร์</string>
+    <string name="framekit_cutout_sticker_added">เพิ่มลงในสติกเกอร์แล้ว วางบนรูปใดก็ได้</string>
 </resources>

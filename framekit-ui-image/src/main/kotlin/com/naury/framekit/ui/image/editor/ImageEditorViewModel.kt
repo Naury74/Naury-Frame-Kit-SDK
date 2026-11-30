@@ -10,6 +10,9 @@ import com.naury.framekit.core.model.PixelSize
 import com.naury.framekit.core.model.SourceMetadata
 import com.naury.framekit.image.render.ImagePreviewRenderer
 import com.naury.framekit.image.overlay.OverlayRenderer
+import com.naury.framekit.image.overlay.OverlayImages
+import com.naury.framekit.image.face.FaceDetector
+import com.naury.framekit.core.overlay.FaceMasks
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -135,6 +138,7 @@ internal class ImageEditorViewModel(
     private val documentDirectory: File? = null,
     private val memoryBudgetBytes: Long = DEFAULT_MEMORY_BUDGET,
     private val textRecognizer: TextRecognizer? = null,
+    private val faceDetector: FaceDetector? = null,
 ) : ViewModel(), ImageCanvasActions {
 
     private val _state = MutableStateFlow<ImageEditorUiState>(ImageEditorUiState.Loading)
@@ -235,6 +239,20 @@ internal class ImageEditorViewModel(
 
     // 권한을 잃은 원본을 다시 고를 때까지 이전 세션을 들고 있다가, 같은 이미지인지 확인한 뒤에만 복원한다.
     private var pendingRestore: SessionRecord? = null
+
+    private val _imageStickers = MutableStateFlow(savedState.get<ArrayList<String>>(KEY_IMAGE_STICKERS)?.toList().orEmpty())
+
+    /** 스티커 패널 맨 앞에 보일 사용자 이미지 스티커(오려 낸 피사체). 최근 것이 앞이며, 어느 쪽에든 붙일 수 있다. */
+    val imageStickers: StateFlow<List<String>> = _imageStickers.asStateFlow()
+
+    /** 얼굴 찾기 모듈이 있고 이 기기에서 쓸 수 있으면 `true`. 가리기 도구에 "얼굴 찾기"를 보여 준다. */
+    val facesAvailable: Boolean get() = faceDetector?.isAvailable == true
+
+    /** 기기에서 사진·로고를 골라 스티커로 넣을 수 있으면 `true`. 원본을 읽을 수 없는 시험 환경에서는 `false`. */
+    val canImportImages: Boolean get() = contentResolver != null
+
+    /** 배경을 지운 피사체를 스티커로 쓸 수 있으면 `true`. 스티커 도구가 꺼져 있으면 붙일 곳이 없으므로 `false`. */
+    val cutoutStickerAvailable: Boolean get() = ImageTool.STICKER in config.enabledTools
 
     val config get() = request.config
 
@@ -843,6 +861,7 @@ internal class ImageEditorViewModel(
                 else -> ready.copy(activeTool = tool)
             }
         }
+        if (tool == ImageTool.STICKER) pruneImageStickers()
         // 바로 기록되는 도구는 열 때의 상태를 기억해 두었다가, 취소하면 그 상태로 되돌린다.
         (_state.value as? ImageEditorUiState.Ready)?.takeIf { it.activeTool == tool && !tool.isDraft }?.let { toolEntry = it.transaction.history.current }
         // 상태가 바뀐 뒤에 감지를 시작해야 결과가 열린 도구에 반영된다.
@@ -946,6 +965,164 @@ internal class ImageEditorViewModel(
         val id = newId()
         commitImmediate { it.copy(overlays = it.overlays + ImageOverlay.Sticker(id, assetId)) }
         updateReady { it.copy(selectedOverlayId = id) }
+    }
+
+    // ---- 사진·로고 스티커 ----
+
+    /** 기기에서 고른 이미지를 줄여 지금 쪽의 에셋으로 복사하고, 캔버스 가운데에 스티커로 실행 취소 한 단계로 넣는다. */
+    fun importImageSticker(uri: Uri) {
+        val resolver = contentResolver ?: return
+        placeImage { assets -> OverlayImages.import(resolver, uri, assets) }
+    }
+
+    /** 이미지 스티커 줄의 항목을 지금 쪽에 붙인다. 다른 쪽에서 만든 것이면 지금 쪽의 에셋으로 복사한다. */
+    fun placeImageSticker(assetId: String) = placeImage { assets ->
+        val placed = OverlayImages.copy(assetId, assets)
+        val bitmap = placed?.let(OverlayImages::bitmap)
+        if (placed == null || bitmap == null) {
+            // 그 쪽을 빼서 파일이 사라졌으면 줄에서도 뺀다.
+            setImageStickers(_imageStickers.value - assetId)
+            throw FrameKitException(EditorErrorCode.SOURCE_UNAVAILABLE, "Image sticker is gone")
+        }
+        OverlayImages.Imported(placed, bitmap.width.toDouble() / bitmap.height)
+    }
+
+    /** 고르는 화면을 열 수 없었다. */
+    fun imageStickerUnavailable() = updateReady { it.copy(notice = SessionNotice.IMAGE_STICKER_FAILED) }
+
+    private fun placeImage(produce: (ProjectAssetStore) -> OverlayImages.Imported) {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        if (ready.addingImage || ready.export != null) return
+        if (overlayLimitReached(ready.transaction.history.current)) return updateReady { it.copy(notice = SessionNotice.OVERLAY_LIMIT) }
+        val assets = assets() ?: return
+        val page = pages.getOrNull(pageIndex)
+        updateReady { it.copy(addingImage = true) }
+        viewModelScope.launch {
+            val imported = try {
+                withContext(ioDispatcher) { produce(assets) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: FrameKitException) {
+                logFailure("image sticker", error)
+                null
+            } catch (error: Exception) {
+                logFailure("image sticker", FrameKitException(EditorErrorCode.UNKNOWN, cause = error))
+                null
+            }
+            val current = _state.value as? ImageEditorUiState.Ready
+            // 넣는 사이에 다른 쪽으로 옮겼으면 그 쪽에 넣지 않는다.
+            if (imported == null || current == null || pages.getOrNull(pageIndex) !== page || current.source != ready.source) {
+                updateReady { it.copy(addingImage = false, notice = if (imported == null) SessionNotice.IMAGE_STICKER_FAILED else it.notice) }
+                return@launch
+            }
+            val geometry = current.transaction.history.current.geometry
+            val width = OverlayImages.initialWidthRatio(imported.aspectRatio, frameOf(current, geometry).pixelAspect(geometry.crop))
+            val id = newId()
+            updateReady { it.copy(addingImage = false) }
+            commitImmediate { it.copy(overlays = it.overlays + ImageOverlay.Sticker(id, imported.assetId, widthRatio = width)) }
+            updateReady { it.copy(selectedOverlayId = id) }
+        }
+    }
+
+    private fun setImageStickers(ids: List<String>) {
+        _imageStickers.value = ids
+        savedState[KEY_IMAGE_STICKERS] = ArrayList(ids)
+    }
+
+    // 쪽을 빼 파일이 사라진 항목은 스티커 도구를 열 때 줄에서 뺀다.
+    private fun pruneImageStickers() {
+        val ids = _imageStickers.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val gone = withContext(ioDispatcher) { ids.filter { OverlayImages.file(it) == null } }
+            if (gone.isNotEmpty()) setImageStickers(_imageStickers.value - gone.toSet())
+        }
+    }
+
+    /**
+     * 배경을 지운 피사체를 피사체 둘레로 잘라 지금 쪽의 에셋으로 저장하고 이미지 스티커 줄 맨 앞에 넣은 뒤 스티커 도구를 연다.
+     * 프로젝트는 바꾸지 않는다. 사용자가 줄에서 골라 어느 쪽에든 붙인다.
+     */
+    fun useCutoutAsSticker() {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        val cutout = ready.displayed.cutout ?: return
+        if (!cutoutStickerAvailable || ready.addingImage || ready.cutoutStatus == CutoutStatus.Processing || ready.transaction.isActive) return
+        val mask = _cutoutMasks.value[cutout.maskAssetId] ?: return
+        val assets = assets() ?: return
+        val geometry = ready.displayed.geometry
+        updateReady { it.copy(addingImage = true) }
+        viewModelScope.launch {
+            val imported = try {
+                withContext(workDispatcher) {
+                    val subject = SubjectSticker.render(ready.preview.bitmap, mask, geometry) ?: return@withContext null
+                    try {
+                        OverlayImages.save(subject, assets)
+                    } finally {
+                        subject.recycle()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: FrameKitException) {
+                logFailure("cutout sticker", error)
+                null
+            } catch (error: OutOfMemoryError) {
+                logFailure("cutout sticker", FrameKitException(EditorErrorCode.INSUFFICIENT_MEMORY, cause = error))
+                null
+            }
+            updateReady { it.copy(addingImage = false) }
+            if (imported == null) return@launch updateReady { it.copy(notice = SessionNotice.IMAGE_STICKER_FAILED) }
+            setImageStickers(listOf(imported.assetId) + _imageStickers.value.filterNot { it == imported.assetId })
+            if ((_state.value as? ImageEditorUiState.Ready)?.activeTool == ImageTool.CUTOUT) {
+                closeTool()
+                selectTool(ImageTool.STICKER)
+            }
+            updateReady { it.copy(notice = SessionNotice.CUTOUT_STICKER_ADDED) }
+        }
+    }
+
+    // ---- 얼굴 찾기 ----
+
+    /** 미리보기에서 얼굴을 찾아 지금 가리기 설정(모자이크·블러, 강도, 사각형이 아니면 원)의 마스크를 실행 취소 한 단계로 놓는다. */
+    fun findFaces() {
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        val detector = faceDetector ?: return
+        if (ready.activeTool != ImageTool.PRIVACY || ready.findingFaces || ready.transaction.isActive || ready.export != null) return
+        val page = pages.getOrNull(pageIndex)
+        updateReady { it.copy(findingFaces = true) }
+        viewModelScope.launch {
+            val preview = ready.preview.bitmap
+            val faces = try {
+                detector.detect(preview)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: FrameKitException) {
+                logFailure("faces", error)
+                null
+            } catch (error: Exception) {
+                logFailure("faces", FrameKitException(EditorErrorCode.UNKNOWN, cause = error))
+                null
+            }
+            val current = _state.value as? ImageEditorUiState.Ready
+            if (faces == null || current == null || current.activeTool != ImageTool.PRIVACY || pages.getOrNull(pageIndex) !== page || current.source != ready.source) {
+                updateReady { it.copy(findingFaces = false, notice = if (faces == null) SessionNotice.FACES_FAILED else it.notice) }
+                return@launch
+            }
+            val width = preview.width.toDouble()
+            val height = preview.height.toDouble()
+            val rects = faces.map { RectN(it.left / width, it.top / height, it.right / width, it.bottom / height) }
+            val settings = current.privacy
+            val masks = FaceMasks.cover(
+                rects,
+                current.source.metadata.uprightSize,
+                current.transaction.history.current.geometry,
+                settings.effect(),
+                ellipse = settings.shape != PrivacyShape.RECTANGLE,
+                newId = ::newId,
+            )
+            updateReady { it.copy(findingFaces = false, notice = if (masks.isEmpty()) SessionNotice.NO_FACES else it.notice) }
+            if (masks.isNotEmpty()) commitImmediate { it.copy(privacyMasks = it.privacyMasks + masks) }
+        }
     }
 
     /**
@@ -2090,6 +2267,7 @@ internal class ImageEditorViewModel(
         const val KEY_PAGE_ORIGINALS = "framekit_page_originals"
         const val KEY_SHARED_WATERMARK = "framekit_shared_watermark"
         const val KEY_INITIAL_TOOL_OPENED = "framekit_initial_tool_opened"
+        const val KEY_IMAGE_STICKERS = "framekit_image_stickers"
         const val ASPECT_TOLERANCE = 1e-3
         const val AUTO_SAMPLE_PX = 256
         const val BACKDROP_SOURCE_PX = 256

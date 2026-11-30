@@ -54,6 +54,9 @@ import com.naury.framekit.ui.R as UiR
 
 /**
  * 한 번의 탭으로 배경 제거와 복원. 모델이 아직 없으면 왜 받아야 하는지와 내려받기 버튼을, 받는 중이면 진행 상황을 보여 준다.
+ *
+ * @param onUseAsSticker 배경을 지운 뒤 피사체를 스티커로 만든다. `null`이면 숨긴다.
+ * @param makingSticker 피사체 스티커를 만드는 중이면 `true`.
  */
 @Composable
 internal fun CutoutToolPanel(
@@ -64,6 +67,8 @@ internal fun CutoutToolPanel(
     onDownloadModel: () -> Unit,
     onRetryDownload: () -> Unit,
     modifier: Modifier = Modifier,
+    onUseAsSticker: (() -> Unit)? = null,
+    makingSticker: Boolean = false,
 ) {
     val colors = FrameKitTheme.colors
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -95,7 +100,21 @@ internal fun CutoutToolPanel(
             )
             // 이미 지운 사진이면 다시 지우거나 원래 배경으로 되돌릴 수 있게 둘 다 보여 준다.
             applied -> {
-                KButton(stringResource(R.string.framekit_cutout_remove_again), onClick = onRemove, fullWidth = true)
+                if (onUseAsSticker != null) {
+                    KButton(
+                        stringResource(R.string.framekit_cutout_use_as_sticker),
+                        onClick = { if (!makingSticker) onUseAsSticker() },
+                        loading = makingSticker,
+                        fullWidth = true,
+                    )
+                }
+                KButton(
+                    stringResource(R.string.framekit_cutout_remove_again),
+                    onClick = onRemove,
+                    variant = if (onUseAsSticker != null) KVariant.Tonal else KVariant.Filled,
+                    tone = if (onUseAsSticker != null) KTone.Neutral else KTone.Accent,
+                    fullWidth = true,
+                )
                 KButton(stringResource(R.string.framekit_cutout_restore), onClick = onRestore, variant = KVariant.Tonal, tone = KTone.Neutral, fullWidth = true)
             }
             else -> KButton(stringResource(R.string.framekit_cutout_remove), onClick = onRemove, fullWidth = true)

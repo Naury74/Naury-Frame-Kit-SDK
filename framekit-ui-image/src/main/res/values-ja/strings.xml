@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">ぼかしの強さ</string>
     <string name="framekit_photo_canvas_margin">余白</string>
     <string name="framekit_photo_canvas_help">写真を切り取らずに、選んだ比率の中に収めます。</string>
+    <string name="framekit_cutout_use_as_sticker">ステッカーとして使う</string>
+    <string name="framekit_cutout_sticker_added">ステッカーに追加しました。どの写真にも貼れます。</string>
 </resources>

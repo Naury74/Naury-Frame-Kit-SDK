@@ -69,6 +69,10 @@ internal sealed interface ImageEditorUiState {
         val stickerCategory: EmojiCatalog.Category? = EmojiCatalog.Category.SMILEYS,
         val privacy: PrivacySettings = PrivacySettings(),
         val cutoutStatus: CutoutStatus? = null,
+        /** 고른 사진이나 오려 낸 피사체를 스티커로 넣는 중이면 `true`. */
+        val addingImage: Boolean = false,
+        /** 가리기 도구에서 얼굴을 찾는 중이면 `true`. */
+        val findingFaces: Boolean = false,
         val pageIndex: Int = 0,
         val pageCount: Int = 1,
     ) : ImageEditorUiState {
@@ -172,6 +176,18 @@ internal enum class SessionNotice {
 
     /** 호스트가 정한 텍스트·스티커·도형 수가 다 차서 더 넣지 않았다. */
     OVERLAY_LIMIT,
+
+    /** 고른 사진이나 오려 낸 피사체를 스티커로 넣지 못했다(이미지가 아님, 읽기 실패, 메모리 부족 등). */
+    IMAGE_STICKER_FAILED,
+
+    /** 오려 낸 피사체를 이미지 스티커 줄에 넣었다. */
+    CUTOUT_STICKER_ADDED,
+
+    /** 얼굴을 찾았지만 하나도 없었다(자르기 밖에만 있는 경우 포함). */
+    NO_FACES,
+
+    /** 얼굴 찾기가 실패했다. */
+    FACES_FAILED,
 }
 
 internal sealed interface ExportUiState {

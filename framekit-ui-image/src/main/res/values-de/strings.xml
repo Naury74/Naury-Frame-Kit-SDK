@@ -103,4 +103,6 @@
     <string name="framekit_photo_canvas_blur_strength">Unschärfestärke</string>
     <string name="framekit_photo_canvas_margin">Rand</string>
     <string name="framekit_photo_canvas_help">Das Foto wird ohne Zuschnitt in das gewählte Format eingepasst.</string>
+    <string name="framekit_cutout_use_as_sticker">Als Sticker verwenden</string>
+    <string name="framekit_cutout_sticker_added">Zu den Stickern hinzugefügt. Du kannst ihn auf jedem Foto platzieren.</string>
 </resources>

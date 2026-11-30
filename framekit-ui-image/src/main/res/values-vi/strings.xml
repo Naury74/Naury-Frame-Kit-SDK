@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">Mức làm mờ</string>
     <string name="framekit_photo_canvas_margin">Viền</string>
     <string name="framekit_photo_canvas_help">Ảnh được đặt vừa trong tỉ lệ đã chọn mà không bị cắt.</string>
+    <string name="framekit_cutout_use_as_sticker">Dùng làm nhãn dán</string>
+    <string name="framekit_cutout_sticker_added">Đã thêm vào nhãn dán. Bạn có thể đặt nó lên bất kỳ ảnh nào.</string>
 </resources>

@@ -105,4 +105,6 @@
     <string name="framekit_photo_canvas_blur_strength">Сила размытия</string>
     <string name="framekit_photo_canvas_margin">Поля</string>
     <string name="framekit_photo_canvas_help">Фото вписывается в выбранные пропорции без обрезки.</string>
+    <string name="framekit_cutout_use_as_sticker">Сделать стикером</string>
+    <string name="framekit_cutout_sticker_added">Добавлено в стикеры. Его можно разместить на любом фото.</string>
 </resources>

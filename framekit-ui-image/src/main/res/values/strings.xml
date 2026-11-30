@@ -103,4 +103,6 @@
     <string name="framekit_photo_canvas_blur_strength">Blur strength</string>
     <string name="framekit_photo_canvas_margin">Border</string>
     <string name="framekit_photo_canvas_help">The photo fits inside the chosen shape without being cropped.</string>
+    <string name="framekit_cutout_use_as_sticker">Use as sticker</string>
+    <string name="framekit_cutout_sticker_added">Added to stickers. You can place it on any photo.</string>
 </resources>

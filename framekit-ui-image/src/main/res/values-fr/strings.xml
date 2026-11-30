@@ -104,4 +104,6 @@
     <string name="framekit_photo_canvas_blur_strength">Intensité du flou</string>
     <string name="framekit_photo_canvas_margin">Bordure</string>
     <string name="framekit_photo_canvas_help">La photo est placée dans le format choisi sans être recadrée.</string>
+    <string name="framekit_cutout_use_as_sticker">Utiliser comme sticker</string>
+    <string name="framekit_cutout_sticker_added">Ajouté aux stickers. Vous pouvez le placer sur n\'importe quelle photo.</string>
 </resources>

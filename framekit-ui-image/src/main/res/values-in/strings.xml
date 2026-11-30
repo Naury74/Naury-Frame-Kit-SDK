@@ -102,4 +102,6 @@
     <string name="framekit_photo_canvas_blur_strength">Tingkat buram</string>
     <string name="framekit_photo_canvas_margin">Bingkai</string>
     <string name="framekit_photo_canvas_help">Foto dimasukkan ke rasio yang dipilih tanpa dipotong.</string>
+    <string name="framekit_cutout_use_as_sticker">Jadikan stiker</string>
+    <string name="framekit_cutout_sticker_added">Ditambahkan ke stiker. Anda dapat menempelkannya di foto mana pun.</string>
 </resources>

@@ -104,4 +104,6 @@
     <string name="framekit_photo_canvas_blur_strength">Intensidade do desfoque</string>
     <string name="framekit_photo_canvas_margin">Borda</string>
     <string name="framekit_photo_canvas_help">A foto é encaixada na proporção escolhida sem ser cortada.</string>
+    <string name="framekit_cutout_use_as_sticker">Usar como figurinha</string>
+    <string name="framekit_cutout_sticker_added">Adicionado às figurinhas. Você pode colocá-lo em qualquer foto.</string>
 </resources>

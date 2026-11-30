@@ -3,6 +3,8 @@ package com.naury.framekit.ui.image.editor
 import com.naury.framekit.ui.tool.WatermarkToolPanel
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.ui.source.rememberSourceLaunchers
+import com.naury.framekit.ui.source.rememberOverlayImagePicker
+import com.naury.framekit.core.overlay.StickerCatalog
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -169,6 +171,8 @@ internal fun ImageEditorScreen(viewModel: ImageEditorViewModel, posture: FoldPos
 @Composable
 private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditorViewModel, posture: FoldPosture) {
     val snackbar = remember { SnackbarHostState() }
+    // 고르는 화면이 떠 있는 동안 도구 패널이 다시 그려져도 결과를 받도록 화면 단위로 둔다.
+    val pickImage = rememberOverlayImagePicker(onPicked = viewModel::importImageSticker, onUnavailable = viewModel::imageStickerUnavailable)
     val applyHint = stringResource(UiR.string.framekit_apply_first)
     LaunchedEffect(state.showApplyHint) {
         if (state.showApplyHint) {
@@ -188,6 +192,10 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                 SessionNotice.DOCUMENT_BATCH_SKIPPED -> R.string.framekit_document_batch_skipped
                 SessionNotice.CUTOUT_MODEL_READY -> R.string.framekit_cutout_model_ready
                 SessionNotice.OVERLAY_LIMIT -> UiR.string.framekit_overlay_limit
+                SessionNotice.IMAGE_STICKER_FAILED -> UiR.string.framekit_sticker_image_failed
+                SessionNotice.CUTOUT_STICKER_ADDED -> R.string.framekit_cutout_sticker_added
+                SessionNotice.NO_FACES -> UiR.string.framekit_privacy_no_faces
+                SessionNotice.FACES_FAILED -> UiR.string.framekit_privacy_faces_failed
             },
             viewModel.config.toolOptions.maxOverlayCount ?: 0,
         )
@@ -231,7 +239,7 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                         topBar()
                         CanvasArea(state, viewModel, Modifier.weight(1f).fillMaxWidth())
                         // 패널이 길거나 키보드가 올라와도 캔버스가 사라지지 않도록 도구 영역 높이를 제한하고 안쪽을 스크롤한다.
-                        ToolArea(state, viewModel, Modifier.fillMaxWidth().heightIn(max = available * MAX_TOOL_AREA_FRACTION), layout.maxControlsWidthDp, scrollPanel = true)
+                        ToolArea(state, viewModel, pickImage, Modifier.fillMaxWidth().heightIn(max = available * MAX_TOOL_AREA_FRACTION), layout.maxControlsWidthDp, scrollPanel = true)
                     }
                 }
                 is EditorLayout.SidePanel -> Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -239,7 +247,7 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                     Column(Modifier.width(layout.panelWidthDp.dp).fillMaxHeight()) {
                         topBar()
                         // 넓은 화면에서는 도구를 패널 위쪽부터 채우고 길어지면 스크롤한다. 적용 줄은 패널 맨 아래에 고정한다.
-                        ToolArea(state, viewModel, Modifier.fillMaxWidth().weight(1f), maxWidthDp = null, wide = true, scrollPanel = true)
+                        ToolArea(state, viewModel, pickImage, Modifier.fillMaxWidth().weight(1f), maxWidthDp = null, wide = true, scrollPanel = true)
                     }
                 }
                 is EditorLayout.SplitAtHorizontalHinge -> Column(Modifier.fillMaxSize()) {
@@ -260,7 +268,7 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        ToolArea(state, viewModel, Modifier.fillMaxWidth(), EditorLayoutPolicy.MAX_CONTROLS_WIDTH_DP, scrollPanel = true)
+                        ToolArea(state, viewModel, pickImage, Modifier.fillMaxWidth(), EditorLayoutPolicy.MAX_CONTROLS_WIDTH_DP, scrollPanel = true)
                     }
                 }
                 is EditorLayout.SplitAtVerticalHinge -> Row(Modifier.fillMaxSize()) {
@@ -281,7 +289,7 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
                     ) {
                         topBar()
                         // 넓은 화면에서는 도구를 패널 위쪽부터 채우고 길어지면 스크롤한다. 적용 줄은 패널 맨 아래에 고정한다.
-                        ToolArea(state, viewModel, Modifier.fillMaxWidth().weight(1f), maxWidthDp = null, wide = true, scrollPanel = true)
+                        ToolArea(state, viewModel, pickImage, Modifier.fillMaxWidth().weight(1f), maxWidthDp = null, wide = true, scrollPanel = true)
                     }
                 }
             }
@@ -387,6 +395,7 @@ private fun CanvasArea(state: ImageEditorUiState.Ready, viewModel: ImageEditorVi
 private fun ToolArea(
     state: ImageEditorUiState.Ready,
     viewModel: ImageEditorViewModel,
+    pickImage: () -> Unit,
     modifier: Modifier,
     maxWidthDp: Int?,
     wide: Boolean = false,
@@ -454,7 +463,15 @@ private fun ToolArea(
                     }
                 }
                 ImageTool.STICKER -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
-                    StickerToolPanel(category = state.stickerCategory, onCategory = viewModel::selectStickerCategory, onAdd = viewModel::addSticker)
+                    val images by viewModel.imageStickers.collectAsStateWithLifecycle()
+                    StickerToolPanel(
+                        category = state.stickerCategory,
+                        onCategory = viewModel::selectStickerCategory,
+                        onAdd = { id -> if (StickerCatalog.imageFileOf(id) != null) viewModel.placeImageSticker(id) else viewModel.addSticker(id) },
+                        images = images,
+                        onAddImage = pickImage.takeIf { viewModel.canImportImages },
+                        addingImage = state.addingImage,
+                    )
                 }
                 ImageTool.DRAW -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
                     CompositionLocalProvider(LocalPaletteColors provides (viewModel.swatches ?: PaletteColors)) {
@@ -493,10 +510,17 @@ private fun ToolArea(
                         onRestore = viewModel::restoreBackground,
                         onDownloadModel = viewModel::requestModelDownload,
                         onRetryDownload = viewModel::retryModelDownload,
+                        onUseAsSticker = viewModel::useCutoutAsSticker.takeIf { viewModel.cutoutStickerAvailable },
+                        makingSticker = state.addingImage,
                     )
                 }
                 ImageTool.PRIVACY -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
-                    PrivacyToolPanel(settings = state.privacy, onChange = viewModel::updatePrivacy)
+                    PrivacyToolPanel(
+                        settings = state.privacy,
+                        onChange = viewModel::updatePrivacy,
+                        onFindFaces = viewModel::findFaces.takeIf { viewModel.facesAvailable },
+                        findingFaces = state.findingFaces,
+                    )
                 }
                 ImageTool.FILTER -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide, resettable = true) {
                     val thumbnails by viewModel.filterThumbnails.collectAsStateWithLifecycle()
