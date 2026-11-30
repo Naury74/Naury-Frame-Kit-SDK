@@ -23,7 +23,9 @@ import com.naury.framekit.android.source.SourceLocation
 import com.naury.framekit.core.video.CanvasFit
 import com.naury.framekit.video.ResolvedAudio
 import com.naury.framekit.video.ResolvedClip
+import com.naury.framekit.core.audio.AudioDucking
 import com.naury.framekit.core.video.AudioPlacement
+import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.core.video.AudioSegment
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.TimeRanges
@@ -38,7 +40,8 @@ import com.naury.framekit.video.VideoRenderPlan
  *
  * 클립 단위: trim(clipping), 속도, 음소거/볼륨, geometry, 캔버스 맞춤, 색 보정. Composition 전체:
  * 출력 캔버스의 구간별 가리기 마스크와 그 위의 구간별 텍스트·스티커, HDR을 SDR로 tone-map.
- * 배경 음악은 클립마다 별도 오디오 sequence로 만들어 영상 소리와 섞는다.
+ * 배경 음악은 클립마다 별도 오디오 sequence로 만들어 영상 소리와 섞는다. [com.naury.framekit.core.video.Timeline.duckMusic]이면
+ * 음성이 나오는 동안 배경 음악을 줄인다.
  */
 internal object Media3CompositionFactory {
 
@@ -51,7 +54,8 @@ internal object Media3CompositionFactory {
             .experimentalSetForceAudioTrack(clipAudio || plan.audio.isNotEmpty())
             .build()
         val durationUs = TimelineTimeMapper.durationUs(timeline)
-        val music = plan.audio.mapNotNull { audioSequence(it, durationUs) }
+        val duck = if (timeline.duckMusic) AudioDucking.duckRanges(plan.audio.map { it.clip }, durationUs) else emptyList()
+        val music = plan.audio.mapNotNull { audioSequence(it, durationUs, if (it.clip.role == AudioRole.MUSIC) duck else emptyList()) }
         val effects = buildList<Effect> {
             if (timeline.privacyMasks.isNotEmpty()) add(PrivacyGlEffect(timeline.privacyMasks))
             if (timeline.overlays.isNotEmpty() || timeline.watermark != null) add(OverlayEffect(listOf(TimedBitmapOverlay(timeline.overlays, timeline.watermark))))
@@ -62,13 +66,16 @@ internal object Media3CompositionFactory {
             .build()
     }
 
-    private fun audioSequence(resolved: ResolvedAudio, videoDurationUs: Long): EditedMediaItemSequence? {
+    // duckRanges가 있으면 그 구간에서 소리를 줄인다(음성 아래의 배경 음악).
+    private fun audioSequence(resolved: ResolvedAudio, videoDurationUs: Long, duckRanges: List<TimeRangeUs>): EditedMediaItemSequence? {
         val segments = AudioPlacement.segments(resolved.clip, videoDurationUs)
         if (segments.none { it is AudioSegment.Play }) return null
         val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         val volume = resolved.clip.volume.toFloat()
-        val clipDuration = resolved.clip.outputRange(videoDurationUs).durationUs
-        val fades = resolved.clip.fadeInUs > 0 || resolved.clip.fadeOutUs > 0
+        val clipRange = resolved.clip.outputRange(videoDurationUs)
+        val clipDuration = clipRange.durationUs
+        val ducked = duckRanges.any { it.startUs < clipRange.endExclusiveUs && it.endExclusiveUs > clipRange.startUs }
+        val fades = resolved.clip.fadeInUs > 0 || resolved.clip.fadeOutUs > 0 || ducked
         var played = 0L
         segments.forEach { segment ->
             when (segment) {
@@ -86,7 +93,9 @@ internal object Media3CompositionFactory {
                         )
                         .build()
                     val audio = when {
-                        fades -> listOf<AudioProcessor>(FadeAudioProcessor(segmentStart, clipDuration, resolved.clip.fadeInUs, resolved.clip.fadeOutUs, volume))
+                        fades -> listOf<AudioProcessor>(
+                            FadeAudioProcessor(segmentStart, clipDuration, resolved.clip.fadeInUs, resolved.clip.fadeOutUs, volume, clipRange.startUs, if (ducked) duckRanges else emptyList()),
+                        )
                         volume != 1f -> listOf<AudioProcessor>(AudioEffects.volume(volume))
                         else -> emptyList()
                     }

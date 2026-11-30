@@ -6,18 +6,28 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import com.naury.framekit.core.audio.AudioLevels
 import java.nio.ByteOrder
 import kotlin.math.abs
 
 /**
  * 소리 크기 요약. [peaks]의 칸 하나가 원본 [bucketUs] 동안의 가장 큰 소리(`0..1`)다.
+ *
+ * @property scale [peaks]를 보기 좋게 키운 배율(0보다 큼). 원래 진폭은 `peaks / scale`이다([levels]).
  */
-public class Waveform(public val peaks: FloatArray, public val bucketUs: Long) {
+public class Waveform @JvmOverloads constructor(public val peaks: FloatArray, public val bucketUs: Long, public val scale: Float = 1f) {
+
+    /** 키우기 전 원래 진폭. 음량 맞추기·무음 찾기에 쓴다. */
+    public fun levels(): AudioLevels = AudioLevels(FloatArray(peaks.size) { (peaks[it] / scale.coerceAtLeast(MIN_SCALE)).coerceIn(0f, 1f) }, bucketUs)
 
     /** 원본 시간 [timeUs]의 소리 크기(`0..1`). 범위를 벗어나면 `0`. */
     public fun peakAt(timeUs: Long): Float {
         val index = (timeUs / bucketUs).toInt()
         return if (index in peaks.indices) peaks[index] else 0f
+    }
+
+    private companion object {
+        const val MIN_SCALE = 1e-3f
     }
 }
 
@@ -53,6 +63,8 @@ public object WaveformExtractor {
             var sampleRate = format.getIntegerOr(MediaFormat.KEY_SAMPLE_RATE, 44_100)
             var encoding = AudioFormat.ENCODING_PCM_16BIT
             val deadline = System.nanoTime() + TIME_LIMIT_NS
+            // 시간 제한으로 끝까지 못 읽으면 읽은 칸까지만 남겨, 읽지 못한 부분을 조용한 소리로 보지 않게 한다.
+            var lastIndex = -1
             while (System.nanoTime() < deadline) {
                 if (!inputDone) {
                     val inIndex = decoder.dequeueInputBuffer(TIMEOUT_US)
@@ -94,6 +106,7 @@ public object WaveformExtractor {
                                 val timeUs = info.presentationTimeUs + frame * 1_000_000L / sampleRate
                                 val index = (timeUs / bucketUs).toInt()
                                 if (index in peaks.indices && peak > peaks[index]) peaks[index] = peak
+                                if (index in peaks.indices && index > lastIndex) lastIndex = index
                                 frame++
                             }
                         }
@@ -102,7 +115,9 @@ public object WaveformExtractor {
                     }
                 }
             }
-            return Waveform(normalize(peaks), bucketUs)
+            val read = peaks.copyOf(lastIndex + 1)
+            val scale = scaleOf(read)
+            return Waveform(FloatArray(read.size) { (read[it] * scale).coerceIn(0f, 1f) }, bucketUs, scale)
         } catch (_: Exception) {
             return null
         } finally {
@@ -113,11 +128,10 @@ public object WaveformExtractor {
     }
 
     // 조용한 녹음도 모양이 보이도록 가장 큰 소리를 1에 맞춘다(너무 작게 키우지는 않는다).
-    private fun normalize(peaks: FloatArray): FloatArray {
-        val max = peaks.maxOrNull() ?: return peaks
-        if (max <= 0f) return peaks
-        val scale = 1f / max.coerceAtLeast(MIN_REFERENCE)
-        return FloatArray(peaks.size) { (peaks[it] * scale).coerceIn(0f, 1f) }
+    private fun scaleOf(peaks: FloatArray): Float {
+        val max = peaks.maxOrNull() ?: return 1f
+        if (max <= 0f) return 1f
+        return 1f / max.coerceAtLeast(MIN_REFERENCE)
     }
 
     private fun MediaFormat.getIntegerOr(key: String, fallback: Int): Int = if (containsKey(key)) getInteger(key) else fallback

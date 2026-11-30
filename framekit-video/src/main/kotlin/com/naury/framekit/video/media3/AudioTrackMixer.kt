@@ -23,9 +23,12 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.naury.framekit.android.result.EditorErrorCode
 import com.naury.framekit.android.result.FrameKitException
+import com.naury.framekit.core.audio.AudioDucking
 import com.naury.framekit.core.video.AudioClip
+import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.core.video.AudioPlacement
 import com.naury.framekit.core.video.AudioSegment
+import com.naury.framekit.core.video.TimeRangeUs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -68,8 +71,25 @@ public object AudioTrackMixer {
         tracks: List<AudioMixTrack>,
         output: File,
         onProgress: (Float) -> Unit = {},
+    ): Unit = mix(context, video, videoDurationUs, tracks, output, duckMusic = false, onProgress = onProgress)
+
+    /**
+     * [mix]와 같고, [duckMusic]이면 음성 조각([AudioRole.VOICE])이 나오는 동안 배경 음악([AudioRole.MUSIC])을 줄인다
+     * ([AudioDucking.REDUCTION_DB], 앞뒤 [AudioDucking.FADE_US] 동안 서서히).
+     *
+     * @throws FrameKitException 섞지 못하면 `ENCODE_FAILED`.
+     */
+    public suspend fun mix(
+        context: Context,
+        video: File,
+        videoDurationUs: Long,
+        tracks: List<AudioMixTrack>,
+        output: File,
+        duckMusic: Boolean,
+        onProgress: (Float) -> Unit = {},
     ): Unit = withContext(Dispatchers.Main) {
-        val sequences = tracks.mapNotNull { sequence(it, videoDurationUs) }
+        val duck = if (duckMusic) AudioDucking.duckRanges(tracks.map { it.clip }, videoDurationUs) else emptyList()
+        val sequences = tracks.mapNotNull { sequence(it, videoDurationUs, if (it.clip.role == AudioRole.MUSIC) duck else emptyList()) }
         val videoItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(video))).build()
         // 영상에는 소리가 없으므로 무음 트랙을 만들어 섞을 자리를 마련한다.
         val videoSequence = EditedMediaItemSequence.Builder(listOf(videoItem)).experimentalSetForceAudioTrack(true).build()
@@ -98,13 +118,15 @@ public object AudioTrackMixer {
         run(context.applicationContext, composition, output, onProgress, bitrate)
     }
 
-    private fun sequence(track: AudioMixTrack, videoDurationUs: Long): EditedMediaItemSequence? {
+    private fun sequence(track: AudioMixTrack, videoDurationUs: Long, duckRanges: List<TimeRangeUs> = emptyList()): EditedMediaItemSequence? {
         val segments = AudioPlacement.segments(track.clip, videoDurationUs)
         if (segments.none { it is AudioSegment.Play }) return null
         val builder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         val volume = track.clip.volume.toFloat()
-        val clipDuration = track.clip.outputRange(videoDurationUs).durationUs
-        val fades = track.clip.fadeInUs > 0 || track.clip.fadeOutUs > 0
+        val clipRange = track.clip.outputRange(videoDurationUs)
+        val clipDuration = clipRange.durationUs
+        val ducked = duckRanges.any { it.startUs < clipRange.endExclusiveUs && it.endExclusiveUs > clipRange.startUs }
+        val fades = track.clip.fadeInUs > 0 || track.clip.fadeOutUs > 0 || ducked
         var played = 0L
         segments.forEach { segment ->
             when (segment) {
@@ -122,7 +144,9 @@ public object AudioTrackMixer {
                         )
                         .build()
                     val audio = when {
-                        fades -> listOf<AudioProcessor>(FadeAudioProcessor(segmentStart, clipDuration, track.clip.fadeInUs, track.clip.fadeOutUs, volume))
+                        fades -> listOf<AudioProcessor>(
+                            FadeAudioProcessor(segmentStart, clipDuration, track.clip.fadeInUs, track.clip.fadeOutUs, volume, clipRange.startUs, if (ducked) duckRanges else emptyList()),
+                        )
                         volume != 1f -> listOf<AudioProcessor>(AudioEffects.volume(volume))
                         else -> emptyList()
                     }

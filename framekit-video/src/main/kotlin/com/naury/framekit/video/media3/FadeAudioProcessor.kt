@@ -8,14 +8,18 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.naury.framekit.core.audio.AudioDucking
+import com.naury.framekit.core.video.TimeRangeUs
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * 오디오 조각의 한 재생 구간에 볼륨과 페이드인·아웃을 적용한다. 16비트 PCM만 처리하고 다른 형식이면 그대로 둔다.
+ * 오디오 조각의 한 재생 구간에 볼륨과 페이드인·아웃, 음성 구간의 음악 줄이기를 적용한다. 16비트 PCM만 처리하고 다른 형식이면 그대로 둔다.
  *
  * @param segmentStartUs 이 구간이 조각 안에서 시작하는 위치(µs). 페이드 계산의 기준이다.
  * @param clipDurationUs 조각 전체 출력 길이(µs).
+ * @param clipStartUs 조각이 결과에서 시작하는 시각(µs). [duckRanges]를 결과 시간으로 맞추는 데 쓴다.
+ * @param duckRanges 음악을 줄일 구간([AudioDucking.duckRanges]). 비어 있으면 줄이지 않는다.
  */
 internal class FadeAudioProcessor(
     private val segmentStartUs: Long,
@@ -23,6 +27,8 @@ internal class FadeAudioProcessor(
     private val fadeInUs: Long,
     private val fadeOutUs: Long,
     private val volume: Float,
+    private val clipStartUs: Long = 0,
+    private val duckRanges: List<TimeRangeUs> = emptyList(),
 ) : BaseAudioProcessor() {
 
     private var framesSinceFlush = 0L
@@ -68,6 +74,7 @@ internal class FadeAudioProcessor(
         if (fadeInUs > 0 && timeUs < fadeInUs) gain *= (timeUs.toFloat() / fadeInUs).coerceIn(0f, 1f)
         val untilEnd = clipDurationUs - timeUs
         if (fadeOutUs > 0 && untilEnd < fadeOutUs) gain *= (untilEnd.toFloat() / fadeOutUs).coerceIn(0f, 1f)
+        if (duckRanges.isNotEmpty()) gain *= AudioDucking.gainAt(clipStartUs + timeUs, duckRanges).toFloat()
         return gain
     }
 }
