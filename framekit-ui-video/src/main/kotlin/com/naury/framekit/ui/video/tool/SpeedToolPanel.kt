@@ -32,9 +32,11 @@ internal fun SpeedToolPanel(speed: Double, sourceDurationUs: Long, onSelect: (Do
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
+        // 프리셋에 없는 배속(복원한 프로젝트 등)은 그 값도 칩으로 넣어 지금 배속이 골라져 보이게 한다.
+        val options = (VideoClip.speedPresets + speed).distinct().sorted()
         ChoiceChips(
-            options = VideoClip.speedPresets,
-            selected = VideoClip.speedPresets.firstOrNull { it == speed } ?: 1.0,
+            options = options,
+            selected = speed,
             label = { stringResource(R.string.framekit_speed_value, format.format(it)) },
             onSelect = onSelect,
         )
