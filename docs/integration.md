@@ -433,6 +433,7 @@ val picker = registerForActivityResult(MediaPickerContract()) { result ->
     when (result) {
         is MediaPickerResult.Picked -> result.items.forEach { show(it.uri, it.mimeType, it.durationMs) } // 고른 순서
         MediaPickerResult.Cancelled -> Unit
+        is MediaPickerResult.Failed -> showError(result.error.code) // 잘못된 요청: INVALID_CONFIGURATION
     }
 }
 
@@ -451,6 +452,7 @@ picker.launch(
 - 하나만 고르면(`maxItems = 1`) 누르는 즉시 돌려줍니다.
 - 제한에 걸리는 항목은 흐리게 보이고, 누르면 이유를 알려 줍니다. 형식이 맞지 않는 항목은 보이지 않습니다.
 - `PickedMedia`에는 Uri와 함께 형식·크기·가로세로(회전 반영)·영상 길이가 들어 있습니다.
+- 요청이 `validate()`를 통과하지 못하면(`minItems > maxItems`, `kind = AUDIO` 등) 화면을 열지 않고 `Failed(INVALID_CONFIGURATION)`을 돌려줍니다. `style = SYSTEM`도 같습니다.
 
 ### 편집기에서
 

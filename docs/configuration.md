@@ -431,6 +431,8 @@ FrameKitRequest(
 | `style` | `AUTO` | `SYSTEM`이면 항상 시스템 사진 선택기 |
 | `ui` | 기본값 | 갤러리의 색·언어(`EditorUiConfig`) |
 
+범위를 벗어난 요청은 화면을 열지 않고 `MediaPickerResult.Failed(INVALID_CONFIGURATION)`입니다.
+
 ## DocumentScanRequest
 
 `DocumentScanContract`로 여는 카메라 문서 스캔 요청입니다.

@@ -143,4 +143,31 @@ class FrameKitRoutingTest {
         assertThat(contract.parseResult(android.app.Activity.RESULT_OK, skipped)).isNull()
         assertThat(contract.parseResult(android.app.Activity.RESULT_CANCELED, null)).isEqualTo(com.naury.framekit.ui.picker.MediaPickerResult.Cancelled)
     }
+
+    @Test
+    fun `invalid picker requests fail with a configuration error instead of cancelling`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val contract = com.naury.framekit.ui.picker.MediaPickerContract()
+        val invalid = listOf(
+            com.naury.framekit.ui.picker.MediaPickerRequest(maxItems = 2, minItems = 3),
+            com.naury.framekit.ui.picker.MediaPickerRequest(kind = MediaKind.AUDIO),
+            com.naury.framekit.ui.picker.MediaPickerRequest(maxItems = 0, style = com.naury.framekit.ui.picker.PickerStyle.SYSTEM),
+        )
+        invalid.forEach { request ->
+            val result = contract.getSynchronousResult(context, request)?.value
+            assertThat(result).isInstanceOf(com.naury.framekit.ui.picker.MediaPickerResult.Failed::class.java)
+            assertThat((result as com.naury.framekit.ui.picker.MediaPickerResult.Failed).error.code)
+                .isEqualTo(com.naury.framekit.android.result.EditorErrorCode.INVALID_CONFIGURATION)
+        }
+        assertThat(contract.getSynchronousResult(context, com.naury.framekit.ui.picker.MediaPickerRequest())).isNull()
+
+        val (code, data) = com.naury.framekit.android.result.FrameKitResultCodec.encode(
+            com.naury.framekit.android.result.FrameKitResult.Failure(
+                com.naury.framekit.android.result.EditorError(com.naury.framekit.android.result.EditorErrorCode.INVALID_CONFIGURATION),
+            ),
+        )
+        assertThat(contract.parseResult(code, data)).isInstanceOf(com.naury.framekit.ui.picker.MediaPickerResult.Failed::class.java)
+        assertThat(RouterPickerContract().getSynchronousResult(context, invalid.first())?.value)
+            .isInstanceOf(com.naury.framekit.ui.picker.MediaPickerResult.Failed::class.java)
+    }
 }

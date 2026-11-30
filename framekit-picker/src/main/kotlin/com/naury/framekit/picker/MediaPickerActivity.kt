@@ -1,5 +1,9 @@
 package com.naury.framekit.picker
 
+import com.naury.framekit.android.result.EditorError
+import com.naury.framekit.android.result.EditorErrorCode
+import com.naury.framekit.android.result.FrameKitResult
+import com.naury.framekit.android.result.FrameKitResultCodec
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -100,7 +104,7 @@ internal class MediaPickerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val parsed = IntentCompat.getParcelableExtra(intent, MediaPickerContract.EXTRA_REQUEST, MediaPickerRequest::class.java)
-        if (parsed == null || parsed.validate() is ValidationResult.Invalid) return cancel()
+        if (parsed == null || parsed.validate() is ValidationResult.Invalid) return failInvalid()
         request = parsed
         // 갤러리가 상태 표시줄 아래까지 그려지도록 창을 만들 때 바로 적용한다.
         val darkBars = parsed.ui.themeMode != ThemeMode.LIGHT
@@ -206,6 +210,15 @@ internal class MediaPickerActivity : ComponentActivity() {
         if (delivered) return
         delivered = true
         setResult(Activity.RESULT_CANCELED)
+        finish()
+    }
+
+    // 계약이 먼저 걸러 내지만, Intent를 직접 만들어 연 경우에도 취소가 아니라 설정 오류로 돌려준다.
+    private fun failInvalid() {
+        if (delivered) return
+        delivered = true
+        val (code, data) = FrameKitResultCodec.encode(FrameKitResult.Failure(EditorError(EditorErrorCode.INVALID_CONFIGURATION)))
+        setResult(code, data)
         finish()
     }
 

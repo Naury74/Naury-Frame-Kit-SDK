@@ -96,6 +96,7 @@ internal class FrameKitActivity : ComponentActivity() {
         when {
             // 고른 것이 모두 열 수 없는 형식이었다.
             result == null -> deliver(FrameKitResult.Failure(EditorError(EditorErrorCode.UNSUPPORTED_FORMAT)))
+            result is MediaPickerResult.Failed -> deliver(FrameKitResult.Failure(result.error))
             picked.isEmpty() -> deliver(FrameKitResult.Cancelled)
             picked.size == 1 -> open(EditorInput.UriSource(picked.single()))
             else -> open(EditorInput.Multiple(picked.map(EditorInput::UriSource)))
@@ -380,6 +381,9 @@ internal class FrameKitActivity : ComponentActivity() {
  */
 internal class RouterPickerContract : ActivityResultContract<MediaPickerRequest, MediaPickerResult?>() {
     private val delegate = MediaPickerContract()
+
+    override fun getSynchronousResult(context: Context, input: MediaPickerRequest): SynchronousResult<MediaPickerResult?>? =
+        delegate.getSynchronousResult(context, input)?.let { SynchronousResult(it.value) }
 
     override fun createIntent(context: Context, input: MediaPickerRequest): Intent = delegate.createIntent(context, input)
 

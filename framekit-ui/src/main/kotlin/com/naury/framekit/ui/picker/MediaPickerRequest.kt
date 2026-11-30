@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Parcelable
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.input.MediaKind
+import com.naury.framekit.android.result.EditorError
 import com.naury.framekit.core.validation.ValidationCode
 import com.naury.framekit.core.validation.ValidationIssue
 import com.naury.framekit.core.validation.ValidationResult
@@ -107,4 +108,10 @@ public sealed interface MediaPickerResult {
 
     /** 사용자가 닫았거나, 고른 것이 모두 제한에 맞지 않았다. */
     public data object Cancelled : MediaPickerResult
+
+    /**
+     * 화면을 열 수 없었다. 요청이 [MediaPickerRequest.validate]를 통과하지 못하면 `INVALID_CONFIGURATION`이다
+     * ([MediaPickerRequest.minItems] > [MediaPickerRequest.maxItems], [MediaKind.AUDIO] 등).
+     */
+    public data class Failed(val error: EditorError) : MediaPickerResult
 }
