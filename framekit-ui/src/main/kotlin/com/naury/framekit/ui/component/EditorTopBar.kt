@@ -5,7 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -71,7 +71,8 @@ public fun FrameKitNavigationBar(
     val container = colors.background
     // 아래에 오는 내용보다 나중에 그려야 페이드가 그 위에 덮인다.
     Box(
-        modifier.zIndex(1f).fillMaxWidth().height(BAR_HEIGHT)
+        // 글자 크기를 키우면 버튼과 제목이 잘리지 않도록 높이는 최소값만 정한다.
+        modifier.zIndex(1f).fillMaxWidth().heightIn(min = BAR_HEIGHT)
             .drawWithContent {
                 drawRect(container)
                 val fade = FADE_HEIGHT.toPx()
@@ -82,16 +83,19 @@ public fun FrameKitNavigationBar(
                 )
                 drawContent()
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = BAR_PADDING),
     ) {
         val navigationLabel = stringResource(if (navigationIcon == NavigationIcon.BACK) R.string.framekit_action_back else R.string.framekit_action_close)
+        // 누르는 영역은 48dp를 지키고, 보이는 버튼은 그 안에 둔다.
         PressFade(
             onClick = onNavigate,
-            modifier = Modifier.align(Alignment.CenterStart).size(BUTTON_SIZE).frameKitGlass(CircleShape).semantics { contentDescription = navigationLabel },
+            modifier = Modifier.align(Alignment.CenterStart).size(TOUCH_SIZE).semantics { contentDescription = navigationLabel },
         ) {
-            when (navigationIcon) {
-                NavigationIcon.BACK -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = colors.foreground, modifier = Modifier.size(28.dp))
-                NavigationIcon.CLOSE -> Icon(Icons.Filled.Close, contentDescription = null, tint = colors.foreground, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(BUTTON_SIZE).frameKitGlass(CircleShape), contentAlignment = Alignment.Center) {
+                when (navigationIcon) {
+                    NavigationIcon.BACK -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = colors.foreground, modifier = Modifier.size(28.dp))
+                    NavigationIcon.CLOSE -> Icon(Icons.Filled.Close, contentDescription = null, tint = colors.foreground, modifier = Modifier.size(20.dp))
+                }
             }
         }
         // 양쪽 버튼과 겹치지 않도록 가운데 폭을 줄인다.
@@ -115,17 +119,22 @@ public fun FrameKitNavigationBar(
             PressFade(
                 onClick = onAction,
                 enabled = actionEnabled,
-                modifier = Modifier.align(Alignment.CenterEnd).height(BUTTON_SIZE).widthIn(min = BUTTON_SIZE)
-                    .frameKitGlass(CircleShape, tint = if (actionEnabled) colors.accent else null)
-                    .padding(horizontal = 18.dp),
+                modifier = Modifier.align(Alignment.CenterEnd).heightIn(min = TOUCH_SIZE).widthIn(min = TOUCH_SIZE),
             ) {
-                Text(
-                    actionLabel,
-                    color = if (actionEnabled) colors.onAccent else colors.foregroundMuted,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+                Box(
+                    Modifier.heightIn(min = BUTTON_SIZE).widthIn(min = BUTTON_SIZE)
+                        .frameKitGlass(CircleShape, tint = if (actionEnabled) colors.accent else null)
+                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        actionLabel,
+                        color = if (actionEnabled) colors.onAccent else colors.foregroundMuted,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -173,5 +182,9 @@ private fun PressFade(onClick: () -> Unit, modifier: Modifier = Modifier, enable
 
 private val BAR_HEIGHT = 60.dp
 private val BUTTON_SIZE = 42.dp
+private val TOUCH_SIZE = 48.dp
+
+// 48dp 누르는 영역 안에 보이는 버튼이 가장자리에서 12dp 떨어져 보이도록 그 차이만큼 줄인 여백.
+private val BAR_PADDING = 12.dp - (TOUCH_SIZE - BUTTON_SIZE) / 2
 private val TITLE_INSET = 100.dp
 private val FADE_HEIGHT = 20.dp
