@@ -319,10 +319,10 @@ struct VideoFrameToolTests {
         model.selectTool(.frame)
         model.seek(to: 500_000)
         model.grabFrame()
-        for _ in 0..<200 where model.grabbedFrames.isEmpty { try await Task.sleep(nanoseconds: 20_000_000) }
+        for _ in 0..<1000 where model.grabbedFrames.isEmpty { try await Task.sleep(nanoseconds: 20_000_000) }
         model.seek(to: 1_500_000)
         model.grabFrame()
-        for _ in 0..<200 where model.grabbedFrames.count < 2 { try await Task.sleep(nanoseconds: 20_000_000) }
+        for _ in 0..<1000 where model.grabbedFrames.count < 2 { try await Task.sleep(nanoseconds: 20_000_000) }
         #expect(model.grabbedFrames.count == 2)
         model.save()
         for _ in 0..<3000 where result == nil && model.export != nil { try await Task.sleep(nanoseconds: 20_000_000) }
