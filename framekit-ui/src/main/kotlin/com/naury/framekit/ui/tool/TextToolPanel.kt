@@ -35,8 +35,8 @@ import com.naury.framekit.core.overlay.TextStyleSpec
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.R
-import com.naury.kinetica.ui.KFilterChip
 import com.naury.kinetica.ui.KTextArea
+import com.naury.kinetica.ui.KToggleChip
 
 /**
  * 스타일 프리셋, 글꼴, 글자 색, 정렬, 꾸밈(외곽선·배경·그림자), 불투명도, 자간, 행간을 지정하는 텍스트 입력.
@@ -95,7 +95,7 @@ public fun TextToolPanel(
         ) {
             Decoration.entries.forEach { decoration ->
                 val on = decoration.isOn(style)
-                KFilterChip(stringResource(decoration.label), selected = on, onSelectedChange = { onStyle(decoration::toggle) }, minTouchTarget = true)
+                KToggleChip(stringResource(decoration.label), checked = on, onCheckedChange = { onStyle(decoration::toggle) })
             }
         }
         style.stroke?.let { stroke -> OutlineSettings(stroke, onStyle) }

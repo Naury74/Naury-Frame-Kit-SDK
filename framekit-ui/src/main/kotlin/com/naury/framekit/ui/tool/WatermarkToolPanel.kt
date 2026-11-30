@@ -53,6 +53,7 @@ import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KButtonSize
 import com.naury.kinetica.ui.KFilterChip
 import com.naury.kinetica.ui.KTextField
+import com.naury.kinetica.ui.KToggleChip
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import kotlin.math.roundToInt
@@ -79,7 +80,6 @@ public fun WatermarkToolPanel(
             KTextField(
                 value = watermark.text,
                 onValueChange = { value -> onChange { it.copy(text = value.replace('\n', ' ').take(Watermark.MAX_TEXT_LENGTH)) } },
-                label = stringResource(R.string.framekit_tool_watermark),
                 placeholder = stringResource(R.string.framekit_watermark_hint),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 modifier = Modifier.weight(1f),
@@ -295,7 +295,7 @@ private fun PositionPicker(selected: WatermarkPosition, rows: List<Int>, onSelec
 
 @Composable
 private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    KFilterChip(label, selected = on, onSelectedChange = onChange, minTouchTarget = true)
+    KToggleChip(label, checked = on, onCheckedChange = onChange)
 }
 
 @Composable
