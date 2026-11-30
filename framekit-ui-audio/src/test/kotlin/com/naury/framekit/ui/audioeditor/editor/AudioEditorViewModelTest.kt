@@ -16,6 +16,7 @@ import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.ui.audioeditor.contract.AudioEditorConfig
 import com.naury.framekit.ui.audioeditor.contract.AudioEditorRequest
 import com.naury.framekit.ui.audioeditor.contract.AudioTool
+import com.naury.framekit.video.audio.Waveform
 import com.naury.framekit.video.media3.AudioMixTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +42,9 @@ class AudioEditorViewModelTest {
 
     // 파일 이름별 길이(µs). 없는 이름은 열 수 없는 파일이다.
     private val durations = mutableMapOf<String, Long>()
+
+    // 파일 이름별 파형. 없으면 읽지 못한 것이다.
+    private val waveforms = mutableMapOf<String, Waveform>()
 
     @Before
     fun setUp() {
@@ -301,6 +305,44 @@ class AudioEditorViewModelTest {
     }
 
     @Test
+    fun `matching all volumes and trimming silence are single undoable steps`() {
+        // a: 고르게 작은 소리(0.05), b: 0~1초 말, 1~3초 조용, 3~4초 말.
+        waveforms["a.m4a"] = Waveform(FloatArray(100) { 0.05f }, 20_000)
+        waveforms["b.m4a"] = Waveform(FloatArray(200) { if (it < 50 || it >= 150) 0.3f else 0.001f }, 20_000)
+        val viewModel = viewModel(EditorInput.Multiple(listOf(file("a.m4a", 2_000_000), file("b.m4a", 4_000_000))))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.matchAllLoudness()
+        val matched = ready(viewModel)
+        assertThat(matched.project.mainClips.map { it.volume }).containsExactly(2.0, 0.67).inOrder()
+        assertThat(matched.notice).isEqualTo(AudioNotice.LOUDNESS_MATCHED)
+        assertThat(matched.transaction.history.past).hasSize(1)
+
+        val silences = checkNotNull(viewModel.silences(matched.project))
+        assertThat(silences).hasSize(1)
+        viewModel.trimSilences()
+        val trimmed = ready(viewModel)
+        assertThat(trimmed.project.durationUs).isEqualTo(6_000_000 - 1_700_000)
+        assertThat(trimmed.notice).isEqualTo(AudioNotice.SILENCE_TRIMMED)
+        assertThat(trimmed.noticeUs).isEqualTo(1_700_000)
+
+        viewModel.undo()
+        assertThat(ready(viewModel).project.durationUs).isEqualTo(6_000_000)
+        viewModel.undo()
+        assertThat(ready(viewModel).project.mainClips.map { it.volume }).containsExactly(1.0, 1.0)
+    }
+
+    @Test
+    fun `matching without a waveform only shows a notice`() {
+        val viewModel = viewModel(file("a.m4a", 2_000_000))
+        viewModel.selectClip(ready(viewModel).project.mainClips.first().id)
+        viewModel.matchSelectedLoudness()
+        assertThat(ready(viewModel).notice).isEqualTo(AudioNotice.LOUDNESS_UNAVAILABLE)
+        assertThat(ready(viewModel).transaction.history.past).isEmpty()
+        assertThat(viewModel.silences(ready(viewModel).project)).isNull()
+    }
+
+    @Test
     fun `redo without undo is rejected`() {
         assertThat(AudioEditorConfig(allowUndo = false).validate()).isInstanceOf(com.naury.framekit.core.validation.ValidationResult.Invalid::class.java)
     }
@@ -339,6 +381,7 @@ class AudioEditorViewModelTest {
                 mixed += duration to tracks
             },
             recordBlocked = recordBlocked,
+            waveformLoader = { uri -> waveforms[uri.lastPathSegment] },
         )
         dispatcher.scheduler.advanceUntilIdle()
         return viewModel

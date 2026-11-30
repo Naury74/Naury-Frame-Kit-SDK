@@ -52,4 +52,18 @@
     <string name="framekit_audio_target_overlay">Superponer</string>
     <string name="framekit_audio_discard_recording">¿Descartar esta grabación?</string>
     <string name="framekit_audio_keep_recording">Seguir grabando</string>
+    <string name="framekit_audio_tool_cleanup">Pulir</string>
+    <string name="framekit_audio_match_loudness">Igualar volumen</string>
+    <string name="framekit_audio_match_all">Igualar todos los volúmenes</string>
+    <string name="framekit_audio_match_all_hint">Deja todos los clips con el mismo volumen sin saturar.</string>
+    <string name="framekit_audio_trim_silence">Acortar silencios</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="one">%1$d silencio largo · %2$s menos</item>
+        <item quantity="other">%1$d silencios largos · %2$s menos</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">No hay silencios largos que acortar.</string>
+    <string name="framekit_audio_silence_checking">Leyendo el sonido…</string>
+    <string name="framekit_audio_silence_trimmed">Silencios acortados en %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Volumen igualado.</string>
+    <string name="framekit_audio_loudness_unavailable">Aún no se pudo leer el volumen. Inténtalo de nuevo en un momento.</string>
 </resources>

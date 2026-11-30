@@ -52,4 +52,20 @@
     <string name="framekit_audio_target_overlay">Наложить</string>
     <string name="framekit_audio_discard_recording">Удалить эту запись?</string>
     <string name="framekit_audio_keep_recording">Продолжить запись</string>
+    <string name="framekit_audio_tool_cleanup">Доработать</string>
+    <string name="framekit_audio_match_loudness">Выровнять громкость</string>
+    <string name="framekit_audio_match_all">Выровнять всю громкость</string>
+    <string name="framekit_audio_match_all_hint">Делает все фрагменты одинаково громкими без перегрузки.</string>
+    <string name="framekit_audio_trim_silence">Сократить паузы</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="one">%1$d длинная пауза · короче на %2$s</item>
+        <item quantity="few">%1$d длинные паузы · короче на %2$s</item>
+        <item quantity="many">%1$d длинных пауз · короче на %2$s</item>
+        <item quantity="other">%1$d длинной паузы · короче на %2$s</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">Нет длинных пауз для сокращения.</string>
+    <string name="framekit_audio_silence_checking">Чтение звука…</string>
+    <string name="framekit_audio_silence_trimmed">Паузы сокращены на %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Громкость выровнена.</string>
+    <string name="framekit_audio_loudness_unavailable">Пока не удалось определить громкость. Повторите чуть позже.</string>
 </resources>

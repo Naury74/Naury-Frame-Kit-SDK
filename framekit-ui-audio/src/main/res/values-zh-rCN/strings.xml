@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">叠加</string>
     <string name="framekit_audio_discard_recording">要舍弃这段录音吗？</string>
     <string name="framekit_audio_keep_recording">继续录音</string>
+    <string name="framekit_audio_tool_cleanup">整理</string>
+    <string name="framekit_audio_match_loudness">统一音量</string>
+    <string name="framekit_audio_match_all">统一全部音量</string>
+    <string name="framekit_audio_match_all_hint">将所有片段调整为相同响度，且不会爆音。</string>
+    <string name="framekit_audio_trim_silence">缩短静音</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">%1$d 处长静音 · 缩短 %2$s</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">没有可缩短的长静音。</string>
+    <string name="framekit_audio_silence_checking">正在读取声音…</string>
+    <string name="framekit_audio_silence_trimmed">已将静音缩短 %1$s。</string>
+    <string name="framekit_audio_loudness_matched">已统一音量。</string>
+    <string name="framekit_audio_loudness_unavailable">尚未读取到响度，请稍后再试。</string>
 </resources>

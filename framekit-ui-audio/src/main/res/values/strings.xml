@@ -52,4 +52,18 @@
     <string name="framekit_audio_target_overlay">Overlay</string>
     <string name="framekit_audio_discard_recording">Discard this recording?</string>
     <string name="framekit_audio_keep_recording">Keep recording</string>
+    <string name="framekit_audio_tool_cleanup">Clean up</string>
+    <string name="framekit_audio_match_loudness">Match volume</string>
+    <string name="framekit_audio_match_all">Match all volumes</string>
+    <string name="framekit_audio_match_all_hint">Brings every clip to the same loudness without clipping.</string>
+    <string name="framekit_audio_trim_silence">Shorten silences</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="one">%1$d long silence · %2$s shorter</item>
+        <item quantity="other">%1$d long silences · %2$s shorter</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">No long silences to shorten.</string>
+    <string name="framekit_audio_silence_checking">Reading the sound…</string>
+    <string name="framekit_audio_silence_trimmed">Shortened silences by %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Volume matched.</string>
+    <string name="framekit_audio_loudness_unavailable">Couldn\'t read the loudness yet. Try again in a moment.</string>
 </resources>

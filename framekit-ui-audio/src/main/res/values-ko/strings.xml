@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">겹쳐 넣기</string>
     <string name="framekit_audio_discard_recording">녹음을 버릴까요?</string>
     <string name="framekit_audio_keep_recording">계속 녹음</string>
+    <string name="framekit_audio_tool_cleanup">다듬기</string>
+    <string name="framekit_audio_match_loudness">음량 맞추기</string>
+    <string name="framekit_audio_match_all">모두 음량 맞추기</string>
+    <string name="framekit_audio_match_all_hint">모든 조각을 소리가 깨지지 않게 같은 크기로 맞춰요.</string>
+    <string name="framekit_audio_trim_silence">무음 구간 줄이기</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">긴 무음 %1$d곳 · %2$s 줄어요</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">줄일 긴 무음 구간이 없어요.</string>
+    <string name="framekit_audio_silence_checking">소리를 읽는 중이에요…</string>
+    <string name="framekit_audio_silence_trimmed">무음 구간을 %1$s 줄였어요.</string>
+    <string name="framekit_audio_loudness_matched">음량을 맞췄어요.</string>
+    <string name="framekit_audio_loudness_unavailable">아직 소리 크기를 읽지 못했어요. 잠시 뒤 다시 해 보세요.</string>
 </resources>

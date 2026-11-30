@@ -15,8 +15,11 @@ import com.naury.framekit.android.result.FrameKitException
 import com.naury.framekit.android.result.FrameKitResult
 import com.naury.framekit.android.session.AudioClipSnapshot
 import com.naury.framekit.android.source.SessionSourceRegistry
+import com.naury.framekit.core.audio.AudioLevels
+import com.naury.framekit.core.audio.AudioLoudness
 import com.naury.framekit.core.audio.AudioProject
 import com.naury.framekit.core.audio.AudioProjectEditing
+import com.naury.framekit.core.audio.SilenceTrimming
 import com.naury.framekit.core.history.HistoryTransaction
 import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.core.model.SourceId
@@ -420,7 +423,7 @@ internal class AudioEditorViewModel(
 
     // ---- 편집 ----
 
-    fun selectClip(id: String?) = updateReady { it.copy(selectedClipId = id, range = null) }
+    fun selectClip(id: String?) = updateReady { it.copy(selectedClipId = id, range = null, cleanup = if (id != null) false else it.cleanup) }
 
     /** 재생 위치의 본 줄 조각을 고른다(볼륨 도구). */
     fun selectClipAtPlayhead() {
@@ -476,7 +479,7 @@ internal class AudioEditorViewModel(
         if (duration <= MIN_PIECE_US) return
         val start = ready.positionUs.coerceIn(0, duration - MIN_PIECE_US)
         pause()
-        updateReady { it.copy(range = TimeRangeUs(start, minOf(duration, start + DEFAULT_RANGE_US)), selectedClipId = null) }
+        updateReady { it.copy(range = TimeRangeUs(start, minOf(duration, start + DEFAULT_RANGE_US)), selectedClipId = null, cleanup = false) }
     }
 
     /** 구간 한쪽 끝을 [timeUs]로 옮긴다. */
@@ -574,6 +577,58 @@ internal class AudioEditorViewModel(
 
     fun dismissNotice() = updateReady { it.copy(notice = null) }
 
+    // ---- 음량 맞추기·무음 줄이기 ----
+
+    private val levelCache = mutableMapOf<Waveform, AudioLevels>()
+
+    private fun levelsOf(sourceId: String): AudioLevels? {
+        val waveform = _waveforms.value[sourceId] ?: return null
+        return levelCache.getOrPut(waveform) { waveform.levels() }
+    }
+
+    /** 고른 조각을 [AudioLoudness.TARGET_DB]에 맞춘다(실행 취소 한 단계). */
+    fun matchSelectedLoudness() {
+        val ready = ready() ?: return
+        val clip = ready.selectedClip ?: return
+        val match = levelsOf(clip.source.value)?.let { AudioLoudness.match(clip, it, ready.project.durationUs) }
+            ?: return updateReady { it.copy(notice = AudioNotice.LOUDNESS_UNAVAILABLE) }
+        commit { project -> project.copy(clips = project.clips.map { if (it.id == clip.id) it.copy(volume = match.volume) else it }) }
+        updateReady { it.copy(notice = AudioNotice.LOUDNESS_MATCHED) }
+    }
+
+    /** 크기를 잴 수 있는 모든 조각을 같은 크기로 맞춘다(실행 취소 한 단계). */
+    fun matchAllLoudness() {
+        val ready = ready() ?: return
+        val duration = ready.project.durationUs
+        val volumes = ready.project.clips.mapNotNull { clip -> levelsOf(clip.source.value)?.let { AudioLoudness.match(clip, it, duration) }?.let { clip.id to it.volume } }.toMap()
+        if (volumes.isEmpty()) return updateReady { it.copy(notice = AudioNotice.LOUDNESS_UNAVAILABLE) }
+        commit { project -> project.copy(clips = project.clips.map { clip -> volumes[clip.id]?.let { clip.copy(volume = it) } ?: clip }) }
+        updateReady { it.copy(notice = AudioNotice.LOUDNESS_MATCHED, cleanup = false) }
+    }
+
+    /** 줄일 무음 구간(결과 시간). 들리는 조각의 파형을 아직 다 읽지 못했으면 `null`. */
+    fun silences(project: AudioProject): List<TimeRangeUs>? = SilenceTrimming.findSilences(project, { levelsOf(it.value) })
+
+    /** 긴 무음 구간을 한 번에 줄인다(실행 취소 한 단계). */
+    fun trimSilences() {
+        val ready = ready() ?: return
+        val silences = silences(ready.project) ?: return updateReady { it.copy(notice = AudioNotice.LOUDNESS_UNAVAILABLE) }
+        if (silences.isEmpty()) return updateReady { it.copy(notice = AudioNotice.NO_SILENCE) }
+        pause()
+        commit { SilenceTrimming.removeSilences(it, silences, ::newId) }
+        updateReady {
+            it.copy(cleanup = false, notice = AudioNotice.SILENCE_TRIMMED, noticeUs = SilenceTrimming.removedUs(silences), positionUs = it.positionUs.coerceAtMost(it.project.durationUs))
+        }
+    }
+
+    fun openCleanup() {
+        if (!hasTool(AudioTool.CLEANUP)) return
+        pause()
+        updateReady { it.copy(cleanup = true, selectedClipId = null, range = null) }
+    }
+
+    fun closeCleanup() = updateReady { it.copy(cleanup = false) }
+
     /** [tool]을 보여 줄지. 녹음할 수 없는 환경([recordBlocked])이면 녹음 도구를 숨긴다. */
     fun hasTool(tool: AudioTool): Boolean = tool in config.enabledTools && (tool != AudioTool.RECORD || recordBlocked == null)
 
@@ -599,6 +654,7 @@ internal class AudioEditorViewModel(
             _state.value is AudioEditorUiState.Recording -> cancelRecording()
             ready == null -> requestClose()
             ready.recordSheet != null -> closeRecordSheet()
+            ready.cleanup -> closeCleanup()
             ready.range != null -> cancelRange()
             ready.selectedClipId != null -> selectClip(null)
             else -> requestClose()

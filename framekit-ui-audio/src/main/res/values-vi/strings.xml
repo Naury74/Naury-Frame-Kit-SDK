@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">Phủ chồng</string>
     <string name="framekit_audio_discard_recording">Bỏ bản ghi âm này?</string>
     <string name="framekit_audio_keep_recording">Tiếp tục ghi âm</string>
+    <string name="framekit_audio_tool_cleanup">Tinh chỉnh</string>
+    <string name="framekit_audio_match_loudness">Cân bằng âm lượng</string>
+    <string name="framekit_audio_match_all">Cân bằng tất cả âm lượng</string>
+    <string name="framekit_audio_match_all_hint">Đưa mọi đoạn về cùng độ lớn mà không bị rè.</string>
+    <string name="framekit_audio_trim_silence">Rút ngắn khoảng lặng</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">%1$d khoảng lặng dài · ngắn hơn %2$s</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">Không có khoảng lặng dài để rút ngắn.</string>
+    <string name="framekit_audio_silence_checking">Đang đọc âm thanh…</string>
+    <string name="framekit_audio_silence_trimmed">Đã rút ngắn khoảng lặng %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Đã cân bằng âm lượng.</string>
+    <string name="framekit_audio_loudness_unavailable">Chưa đọc được độ lớn âm thanh. Hãy thử lại sau giây lát.</string>
 </resources>

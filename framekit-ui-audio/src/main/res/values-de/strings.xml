@@ -52,4 +52,18 @@
     <string name="framekit_audio_target_overlay">Überlagern</string>
     <string name="framekit_audio_discard_recording">Diese Aufnahme verwerfen?</string>
     <string name="framekit_audio_keep_recording">Weiter aufnehmen</string>
+    <string name="framekit_audio_tool_cleanup">Aufräumen</string>
+    <string name="framekit_audio_match_loudness">Lautstärke angleichen</string>
+    <string name="framekit_audio_match_all">Alle Lautstärken angleichen</string>
+    <string name="framekit_audio_match_all_hint">Bringt alle Clips auf dieselbe Lautheit, ohne zu übersteuern.</string>
+    <string name="framekit_audio_trim_silence">Pausen kürzen</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="one">%1$d lange Pause · %2$s kürzer</item>
+        <item quantity="other">%1$d lange Pausen · %2$s kürzer</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">Keine langen Pausen zum Kürzen.</string>
+    <string name="framekit_audio_silence_checking">Ton wird gelesen…</string>
+    <string name="framekit_audio_silence_trimmed">Pausen um %1$s gekürzt.</string>
+    <string name="framekit_audio_loudness_matched">Lautstärke angeglichen.</string>
+    <string name="framekit_audio_loudness_unavailable">Die Lautheit konnte noch nicht gelesen werden. Versuche es gleich noch einmal.</string>
 </resources>

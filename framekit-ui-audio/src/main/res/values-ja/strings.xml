@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">重ねる</string>
     <string name="framekit_audio_discard_recording">この録音を破棄しますか？</string>
     <string name="framekit_audio_keep_recording">録音を続ける</string>
+    <string name="framekit_audio_tool_cleanup">整える</string>
+    <string name="framekit_audio_match_loudness">音量をそろえる</string>
+    <string name="framekit_audio_match_all">すべての音量をそろえる</string>
+    <string name="framekit_audio_match_all_hint">音割れしないように、すべてのクリップを同じ大きさにそろえます。</string>
+    <string name="framekit_audio_trim_silence">無音部分を短くする</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">長い無音 %1$d か所 · %2$s 短くなります</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">短くできる長い無音はありません。</string>
+    <string name="framekit_audio_silence_checking">音声を読み込んでいます…</string>
+    <string name="framekit_audio_silence_trimmed">無音部分を %1$s 短くしました。</string>
+    <string name="framekit_audio_loudness_matched">音量をそろえました。</string>
+    <string name="framekit_audio_loudness_unavailable">まだ音の大きさを読み取れていません。少し待ってからもう一度お試しください。</string>
 </resources>

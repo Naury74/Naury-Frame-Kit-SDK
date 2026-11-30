@@ -52,4 +52,18 @@
     <string name="framekit_audio_target_overlay">Sobrepor</string>
     <string name="framekit_audio_discard_recording">Descartar esta gravação?</string>
     <string name="framekit_audio_keep_recording">Continuar gravando</string>
+    <string name="framekit_audio_tool_cleanup">Ajustar</string>
+    <string name="framekit_audio_match_loudness">Igualar volume</string>
+    <string name="framekit_audio_match_all">Igualar todos os volumes</string>
+    <string name="framekit_audio_match_all_hint">Deixa todos os clipes com o mesmo volume, sem distorcer.</string>
+    <string name="framekit_audio_trim_silence">Encurtar silêncios</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="one">%1$d silêncio longo · %2$s a menos</item>
+        <item quantity="other">%1$d silêncios longos · %2$s a menos</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">Nenhum silêncio longo para encurtar.</string>
+    <string name="framekit_audio_silence_checking">Lendo o som…</string>
+    <string name="framekit_audio_silence_trimmed">Silêncios encurtados em %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Volume igualado.</string>
+    <string name="framekit_audio_loudness_unavailable">Ainda não foi possível ler o volume. Tente de novo em instantes.</string>
 </resources>

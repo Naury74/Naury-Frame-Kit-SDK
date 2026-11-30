@@ -45,6 +45,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Text
 import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KIconButton
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.naury.framekit.android.input.EditorInput
+import com.naury.framekit.core.audio.SilenceTrimming
 import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.ui.audioeditor.R
 import com.naury.framekit.ui.audioeditor.contract.AudioTool
@@ -90,6 +93,7 @@ import com.naury.framekit.ui.component.ToolRail
 import com.naury.framekit.ui.component.ToolRailItem
 import com.naury.framekit.ui.component.ValueSlider
 import com.naury.framekit.ui.design.FrameKitTheme
+import com.naury.framekit.video.audio.Waveform
 import java.util.Locale
 import kotlin.math.roundToInt
 import com.naury.framekit.ui.R as UiR
@@ -162,20 +166,25 @@ private fun FirstRecording(viewModel: AudioEditorViewModel) {
 @Composable
 private fun Editor(state: AudioEditorUiState.Ready, viewModel: AudioEditorViewModel) {
     val snackbar = remember { SnackbarHostState() }
-    val noticeText = state.notice?.let {
-        stringResource(
-            when (it) {
-                AudioNotice.ADD_FAILED -> R.string.framekit_audio_add_failed
-                AudioNotice.TOO_SHORT -> R.string.framekit_audio_too_short
-                AudioNotice.SPLIT_UNAVAILABLE -> R.string.framekit_audio_split_unavailable
-                AudioNotice.RESTORED -> R.string.framekit_audio_restored
-            },
-        )
+    val noticeText = when (state.notice) {
+        AudioNotice.ADD_FAILED -> stringResource(R.string.framekit_audio_add_failed)
+        AudioNotice.TOO_SHORT -> stringResource(R.string.framekit_audio_too_short)
+        AudioNotice.SPLIT_UNAVAILABLE -> stringResource(R.string.framekit_audio_split_unavailable)
+        AudioNotice.RESTORED -> stringResource(R.string.framekit_audio_restored)
+        AudioNotice.LOUDNESS_MATCHED -> stringResource(R.string.framekit_audio_loudness_matched)
+        AudioNotice.LOUDNESS_UNAVAILABLE -> stringResource(R.string.framekit_audio_loudness_unavailable)
+        AudioNotice.SILENCE_TRIMMED -> stringResource(R.string.framekit_audio_silence_trimmed, formatSeconds(state.noticeUs))
+        AudioNotice.NO_SILENCE -> stringResource(R.string.framekit_audio_silence_none)
+        null -> null
     }
+    val undoLabel = stringResource(UiR.string.framekit_action_undo)
     LaunchedEffect(state.notice) {
         if (noticeText != null) {
-            snackbar.showSnackbar(noticeText)
+            // 한 번에 여러 곳을 바꾼 편집은 알림에서 바로 되돌릴 수 있게 한다.
+            val offerUndo = viewModel.config.allowUndo && (state.notice == AudioNotice.SILENCE_TRIMMED || state.notice == AudioNotice.LOUDNESS_MATCHED)
             viewModel.dismissNotice()
+            val result = snackbar.showSnackbar(noticeText, actionLabel = if (offerUndo) undoLabel else null)
+            if (offerUndo && result == SnackbarResult.ActionPerformed) viewModel.undo()
         }
     }
     val waveforms by viewModel.waveforms.collectAsStateWithLifecycle()
@@ -218,6 +227,7 @@ private fun Editor(state: AudioEditorUiState.Ready, viewModel: AudioEditorViewMo
                 targetState = when {
                     state.range != null -> 1
                     state.selectedClip != null -> 2
+                    state.cleanup -> 3
                     else -> 0
                 },
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
@@ -226,6 +236,7 @@ private fun Editor(state: AudioEditorUiState.Ready, viewModel: AudioEditorViewMo
                 when (panel) {
                     1 -> RangePanel(viewModel)
                     2 -> ClipPanel(state, viewModel)
+                    3 -> CleanupPanel(state, viewModel, waveforms)
                     else -> Tools(viewModel, onImport = { importer.launch(arrayOf("audio/*")) })
                 }
             }
@@ -336,6 +347,7 @@ private fun Tools(viewModel: AudioEditorViewModel, onImport: () -> Unit) {
         if (viewModel.hasTool(AudioTool.SPLIT)) add(ToolRailItem(AudioTool.SPLIT, stringResource(R.string.framekit_audio_tool_split), painterResource(UiR.drawable.framekit_ic_trim)))
         if (viewModel.hasTool(AudioTool.RANGE)) add(ToolRailItem(AudioTool.RANGE, stringResource(R.string.framekit_audio_tool_range), painterResource(R.drawable.framekit_ic_range)))
         if (viewModel.hasTool(AudioTool.VOLUME)) add(ToolRailItem(AudioTool.VOLUME, stringResource(R.string.framekit_audio_tool_volume), painterResource(UiR.drawable.framekit_ic_volume)))
+        if (viewModel.hasTool(AudioTool.CLEANUP)) add(ToolRailItem(AudioTool.CLEANUP, stringResource(R.string.framekit_audio_tool_cleanup), painterResource(R.drawable.framekit_ic_loudness)))
     }
     Column {
         Text(
@@ -351,6 +363,7 @@ private fun Tools(viewModel: AudioEditorViewModel, onImport: () -> Unit) {
                 AudioTool.SPLIT -> viewModel.splitAtPlayhead()
                 AudioTool.RANGE -> viewModel.beginRange()
                 AudioTool.VOLUME -> viewModel.selectClipAtPlayhead()
+                AudioTool.CLEANUP -> viewModel.openCleanup()
             }
         })
     }
@@ -386,6 +399,7 @@ private fun ClipPanel(state: AudioEditorUiState.Ready, viewModel: AudioEditorVie
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
             SmallAction(painterResource(UiR.drawable.framekit_ic_trim), stringResource(R.string.framekit_audio_tool_split), colors.foreground, viewModel::splitAtPlayhead)
+            SmallAction(painterResource(R.drawable.framekit_ic_loudness), stringResource(R.string.framekit_audio_match_loudness), colors.foreground, viewModel::matchSelectedLoudness)
             if (clip.role != AudioRole.VOICE) {
                 SmallAction(rememberVectorPainter(Icons.Filled.Refresh), stringResource(R.string.framekit_audio_loop), if (clip.loop) colors.accent else colors.foregroundMuted) { viewModel.setSelectedLoop(!clip.loop) }
             }
@@ -414,6 +428,59 @@ private fun ClipPanel(state: AudioEditorUiState.Ready, viewModel: AudioEditorVie
                 resetValue = 0f,
             )
         }
+    }
+}
+
+/** 다듬기: 모든 조각 음량 맞추기와 긴 무음 구간 줄이기. 줄일 길이를 먼저 보여 준다. */
+@Composable
+private fun CleanupPanel(state: AudioEditorUiState.Ready, viewModel: AudioEditorViewModel, waveforms: Map<String, Waveform>) {
+    val colors = FrameKitTheme.colors
+    // 파형이 새로 들어오거나 편집이 바뀌면 다시 찾는다.
+    val silences = remember(state.project, waveforms) { viewModel.silences(state.project) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.framekit_audio_tool_cleanup),
+                color = colors.foreground,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+            )
+            SmallAction(rememberVectorPainter(Icons.Filled.Close), stringResource(UiR.string.framekit_action_close), colors.foregroundMuted, viewModel::closeCleanup)
+        }
+        Text(
+            when {
+                silences == null -> stringResource(R.string.framekit_audio_silence_checking)
+                silences.isEmpty() -> stringResource(R.string.framekit_audio_silence_none)
+                else -> pluralStringResource(R.plurals.framekit_audio_silence_found, silences.size, silences.size, formatSeconds(SilenceTrimming.removedUs(silences)))
+            },
+            color = colors.foregroundMuted,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KButton(
+                stringResource(R.string.framekit_audio_match_all),
+                onClick = viewModel::matchAllLoudness,
+                modifier = Modifier.weight(1f),
+                variant = KVariant.Tonal,
+                tone = KTone.Neutral,
+            )
+            KButton(
+                stringResource(R.string.framekit_audio_trim_silence),
+                onClick = viewModel::trimSilences,
+                modifier = Modifier.weight(1f),
+                variant = KVariant.Tonal,
+                tone = KTone.Neutral,
+                enabled = !silences.isNullOrEmpty(),
+            )
+        }
+        Text(
+            stringResource(R.string.framekit_audio_match_all_hint),
+            color = colors.foregroundMuted,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
     }
 }
 
@@ -498,6 +565,9 @@ private fun PillButton(icon: Painter, label: String, container: Color, content: 
 private fun SmallAction(icon: Painter, label: String, tint: Color, onClick: () -> Unit) {
     KLabeledIconButton(icon, label, onClick, tint = tint)
 }
+
+// 줄어드는 길이 같은 짧은 시간을 초 한 자리로 보여 준다.
+private fun formatSeconds(us: Long): String = String.format(Locale.ROOT, "%.1fs", us / 1_000_000.0)
 
 private const val SKIP_US = 5_000_000L
 private const val MAX_FADE_US = 5_000_000L

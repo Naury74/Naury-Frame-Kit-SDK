@@ -35,6 +35,8 @@ internal sealed interface AudioEditorUiState {
      * @property selectedClipId 고른 조각. 아래에 나누기·삭제·볼륨·페이드가 나온다.
      * @property range 구간 편집 중이면 고른 구간.
      * @property recordSheet 녹음 시트를 열었으면 넣을 자리.
+     * @property cleanup 다듬기 패널을 열었으면 `true`.
+     * @property noticeUs [notice]가 알리는 길이(µs). [AudioNotice.SILENCE_TRIMMED]에서 줄어든 길이다.
      */
     data class Ready(
         val transaction: HistoryTransaction<AudioProject>,
@@ -48,6 +50,8 @@ internal sealed interface AudioEditorUiState {
         val busy: Boolean = false,
         val showDiscardDialog: Boolean = false,
         val notice: AudioNotice? = null,
+        val cleanup: Boolean = false,
+        val noticeUs: Long = 0,
     ) : AudioEditorUiState {
         val project: AudioProject get() = transaction.displayed
         val selectedClip: AudioClip? get() = project.clips.firstOrNull { it.id == selectedClipId }
@@ -72,4 +76,16 @@ internal enum class AudioNotice {
 
     /** 프로세스가 끝났다가 돌아와 이전 편집을 이어 왔다. */
     RESTORED,
+
+    /** 음량을 맞췄다. 되돌리기를 함께 제안한다. */
+    LOUDNESS_MATCHED,
+
+    /** 파형을 아직 읽지 못했거나 소리가 거의 없어 음량을 잴 수 없다. */
+    LOUDNESS_UNAVAILABLE,
+
+    /** 무음 구간을 줄였다([AudioEditorUiState.Ready.noticeUs]만큼). 되돌리기를 함께 제안한다. */
+    SILENCE_TRIMMED,
+
+    /** 줄일 긴 무음 구간이 없다. */
+    NO_SILENCE,
 }

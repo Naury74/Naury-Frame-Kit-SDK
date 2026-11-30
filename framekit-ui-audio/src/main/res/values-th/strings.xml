@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">ซ้อนทับ</string>
     <string name="framekit_audio_discard_recording">ทิ้งการบันทึกเสียงนี้ไหม</string>
     <string name="framekit_audio_keep_recording">บันทึกต่อ</string>
+    <string name="framekit_audio_tool_cleanup">ปรับแต่ง</string>
+    <string name="framekit_audio_match_loudness">ปรับระดับเสียงให้เท่ากัน</string>
+    <string name="framekit_audio_match_all">ปรับเสียงทั้งหมดให้เท่ากัน</string>
+    <string name="framekit_audio_match_all_hint">ทำให้ทุกคลิปดังเท่ากันโดยไม่แตก</string>
+    <string name="framekit_audio_trim_silence">ตัดช่วงเงียบให้สั้นลง</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">ช่วงเงียบยาว %1$d ช่วง · สั้นลง %2$s</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">ไม่มีช่วงเงียบยาวที่ต้องตัด</string>
+    <string name="framekit_audio_silence_checking">กำลังอ่านเสียง…</string>
+    <string name="framekit_audio_silence_trimmed">ตัดช่วงเงียบสั้นลง %1$s แล้ว</string>
+    <string name="framekit_audio_loudness_matched">ปรับระดับเสียงแล้ว</string>
+    <string name="framekit_audio_loudness_unavailable">ยังอ่านความดังของเสียงไม่ได้ ลองอีกครั้งในอีกสักครู่</string>
 </resources>

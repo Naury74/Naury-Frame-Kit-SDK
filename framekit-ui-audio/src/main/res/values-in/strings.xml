@@ -52,4 +52,17 @@
     <string name="framekit_audio_target_overlay">Tumpuk</string>
     <string name="framekit_audio_discard_recording">Buang rekaman ini?</string>
     <string name="framekit_audio_keep_recording">Lanjutkan merekam</string>
+    <string name="framekit_audio_tool_cleanup">Rapikan</string>
+    <string name="framekit_audio_match_loudness">Samakan volume</string>
+    <string name="framekit_audio_match_all">Samakan semua volume</string>
+    <string name="framekit_audio_match_all_hint">Membuat semua klip sama kerasnya tanpa pecah.</string>
+    <string name="framekit_audio_trim_silence">Persingkat hening</string>
+    <plurals name="framekit_audio_silence_found">
+        <item quantity="other">%1$d hening panjang · %2$s lebih pendek</item>
+    </plurals>
+    <string name="framekit_audio_silence_none">Tidak ada hening panjang untuk dipersingkat.</string>
+    <string name="framekit_audio_silence_checking">Membaca suara…</string>
+    <string name="framekit_audio_silence_trimmed">Hening dipersingkat %1$s.</string>
+    <string name="framekit_audio_loudness_matched">Volume disamakan.</string>
+    <string name="framekit_audio_loudness_unavailable">Belum bisa membaca kerasnya suara. Coba lagi sebentar lagi.</string>
 </resources>
