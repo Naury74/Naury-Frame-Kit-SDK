@@ -91,6 +91,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -579,15 +581,18 @@ private fun ClipActionBar(state: VideoEditorUiState.Ready, viewModel: VideoEdito
     ) { uris -> viewModel.addClips(uris) }
     val index = state.clips.indexOfFirst { it.id == state.clip.id }
     val enabled = state.export == null && !state.busy
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        ClipAction(Icons.Filled.Add, R.string.framekit_clip_add, enabled && state.clips.size < viewModel.config.maxClipCount) {
-            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+    // 타임라인은 RTL에서도 왼쪽이 앞이므로, 앞뒤로 옮기는 화살표도 뒤집지 않고 같은 방향으로 둔다.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            ClipAction(Icons.Filled.Add, R.string.framekit_clip_add, enabled && state.clips.size < viewModel.config.maxClipCount) {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            }
+            ClipAction(painterResource(UiR.drawable.framekit_ic_trim), R.string.framekit_clip_split, enabled, viewModel::splitAtPlayhead)
+            ClipAction(Icons.AutoMirrored.Filled.ArrowBack, R.string.framekit_clip_move_left, enabled && index > 0) { viewModel.moveSelectedClip(-1) }
+            ClipAction(Icons.AutoMirrored.Filled.ArrowForward, R.string.framekit_clip_move_right, enabled && index in 0 until state.clips.size - 1) { viewModel.moveSelectedClip(1) }
+            ClipAction(Icons.Filled.Delete, R.string.framekit_clip_delete, enabled && state.clips.size > 1, viewModel::deleteSelectedClip)
+            if (state.busy) KProgressRing(progress = null, modifier = Modifier.size(20.dp), thickness = 2.dp)
         }
-        ClipAction(painterResource(UiR.drawable.framekit_ic_trim), R.string.framekit_clip_split, enabled, viewModel::splitAtPlayhead)
-        ClipAction(Icons.AutoMirrored.Filled.ArrowBack, R.string.framekit_clip_move_left, enabled && index > 0) { viewModel.moveSelectedClip(-1) }
-        ClipAction(Icons.AutoMirrored.Filled.ArrowForward, R.string.framekit_clip_move_right, enabled && index in 0 until state.clips.size - 1) { viewModel.moveSelectedClip(1) }
-        ClipAction(Icons.Filled.Delete, R.string.framekit_clip_delete, enabled && state.clips.size > 1, viewModel::deleteSelectedClip)
-        if (state.busy) KProgressRing(progress = null, modifier = Modifier.size(20.dp), thickness = 2.dp)
     }
 }
 
