@@ -437,6 +437,31 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `dragging a clip edge keeps the playhead and shows the trimmed end after release`() {
+        val viewModel = viewModel(durationUs = 6_000_000)
+        engine.seekTo(1_000_000)
+        val id = ready(viewModel).clip.id
+
+        viewModel.beginClipEdgeTrim(id, TrimEdge.END)
+        viewModel.dragClipEdgeTrim(-2_000_000)
+        // 손가락을 멈춰 미리보기가 다시 만들어져도 재생 위치는 그대로다.
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(engine.state.value.positionUs).isEqualTo(1_000_000)
+
+        viewModel.endClipEdgeTrim()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(engine.state.value.positionUs).isEqualTo(4_000_000 - 33_333)
+
+        // 멈추지 않고 끈 뒤 놓아도 다시 만든 미리보기가 끝 프레임으로 간다.
+        engine.seekTo(500_000)
+        viewModel.beginClipEdgeTrim(id, TrimEdge.START)
+        viewModel.dragClipEdgeTrim(1_000_000)
+        viewModel.endClipEdgeTrim()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(engine.state.value.positionUs).isEqualTo(0)
+    }
+
+    @Test
     fun `audio pieces split move and fade on their own lane`() {
         val viewModel = viewModel(durationUs = 6_000_000)
         viewModel.addMusic(fileUri("audio1"))

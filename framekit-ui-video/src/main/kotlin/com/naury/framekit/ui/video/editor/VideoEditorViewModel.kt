@@ -190,6 +190,7 @@ internal class VideoEditorViewModel(
     private var overlayGestureStart: ImageOverlay? = null
     private var planRevision = 0L
     private var lastPreviewProject: VideoProject? = null
+    private var shownPreviewProject: VideoProject? = null
     private var pendingSeekUs: Long? = null
     private val previewRequests = MutableStateFlow<VideoProject?>(null)
     private val session = sessionStore?.let { VideoSessionRecorder(it, savedState, viewModelScope, ioDispatcher, snapshotDebounceMillis) }
@@ -443,6 +444,7 @@ internal class VideoEditorViewModel(
 
     private fun showPreview(project: VideoProject) {
         val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        shownPreviewProject = project
         val plan = try {
             VideoPlanFactory.create(
                 project,
@@ -779,8 +781,11 @@ internal class VideoEditorViewModel(
                     TimeRangeUs(range.startUs, end)
                 }
             }
-            val start = ready.clipStartUs
-            pendingSeekUs = if (edge == TrimEdge.START) start else start + ((next.durationUs / clip.speed).toLong() - FRAME_US).coerceAtLeast(0)
+            // 타임라인 손잡이를 끄는 동안에는 재생 위치를 두어야 가운데 재생 헤드 기준 화면이 손가락을 따라간다.
+            if (edgeTrimOrigin == null) {
+                val start = ready.clipStartUs
+                pendingSeekUs = if (edge == TrimEdge.START) start else start + ((next.durationUs / clip.speed).toLong() - FRAME_US).coerceAtLeast(0)
+            }
             clip.copy(sourceRange = next)
         }
     }
@@ -1071,14 +1076,22 @@ internal class VideoEditorViewModel(
 
     fun endClipEdgeTrim() {
         if (edgeTrimOrigin == null) return
+        val edge = trimEdge
         edgeTrimOrigin = null
         trimEdge = null
+        var changed = false
         updateReady { ready ->
             val draft = ready.transaction.draft ?: return@updateReady ready
+            changed = !draft.sameContentAs(ready.transaction.history.current)
             // 클립 길이가 바뀌면 끝을 넘은 텍스트·마스크·소리를 맞춘다.
-            val next = if (draft.sameContentAs(ready.transaction.history.current)) ready.transaction.cancel() else ready.transaction.update(Edit.clampTimed(draft)).commit()
+            val next = if (changed) ready.transaction.update(Edit.clampTimed(draft)).commit() else ready.transaction.cancel()
             ready.copy(transaction = next)
         }
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (!changed || edge == null) return
+        // 손을 뗀 뒤에 자른 끝 프레임을 한 번 보여 준다. 미리보기를 다시 만들 차례면 그때 그 위치로 간다.
+        val target = if (edge == TrimEdge.START) ready.clipStartUs else ready.clipStartUs + (ready.clip.outputDurationUs - FRAME_US).coerceAtLeast(0)
+        if (shownPreviewProject?.sameContentAs(previewProject(ready)) == true) seekTo(target) else pendingSeekUs = target
     }
 
     /** 타임라인에서 배경 음악·음성 조각을 고른다. `null`이면 고르기를 푼다. */
