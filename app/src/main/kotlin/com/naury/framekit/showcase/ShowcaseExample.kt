@@ -12,6 +12,9 @@ import com.naury.framekit.ui.motion.contract.MotionEditorRequest
 import com.naury.framekit.android.catalog.CatalogFile
 import com.naury.framekit.android.catalog.CustomFilter
 import com.naury.framekit.android.catalog.CustomSticker
+import com.naury.framekit.android.catalog.CustomTextStyle
+import com.naury.framekit.core.overlay.BackgroundSpec
+import com.naury.framekit.core.overlay.TextStyleSpec
 import com.naury.framekit.android.catalog.EditorCatalog
 import com.naury.framekit.android.input.EditorInput
 import com.naury.framekit.android.input.MediaKind
@@ -197,6 +200,13 @@ enum class ShowcaseExample(
                 stickers = listOf(
                     CustomSticker("flower", "Flower", CatalogFile.Asset("stickers/flower.png")),
                     CustomSticker("heart", "Heart", CatalogFile.Asset("stickers/heart.png")),
+                ),
+                textStyles = listOf(
+                    CustomTextStyle(
+                        "brand-badge",
+                        "Badge",
+                        TextStyleSpec(fontId = "sans-bold", colorArgb = 0xFFFFFFFF.toInt(), background = BackgroundSpec(0xFF635BFF.toInt(), 0.012, 0.02)),
+                    ),
                 ),
             ),
         ),
