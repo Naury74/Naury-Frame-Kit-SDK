@@ -569,6 +569,7 @@ internal class ImageEditorViewModel(
     fun selectPage(index: Int) {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         if (index == pageIndex || index !in pages.indices || ready.activeTool != null || ready.transaction.isActive || ready.export != null) return
+        if (ready.cutoutStatus == CutoutStatus.Processing) return
         loadPage(index)
     }
 
@@ -1001,7 +1002,8 @@ internal class ImageEditorViewModel(
 
     private fun closeToolState() = updateReady { ready ->
         when {
-            ready.documentBusy -> ready
+            // 문서를 펴거나 배경을 지우는 중에는 결과가 엉뚱한 화면에 들어가지 않게 도구를 닫지 않는다.
+            ready.documentBusy || ready.cutoutStatus == CutoutStatus.Processing -> ready
             ready.activeTool?.isDraft != false || ready.transaction.isActive -> ready
             else -> ready.copy(activeTool = null, documentQuad = null)
         }
@@ -1314,10 +1316,16 @@ internal class ImageEditorViewModel(
         val remover = backgroundRemover ?: return
         if (ready.cutoutStatus == CutoutStatus.Processing || ready.cutoutStatus.blocksRemoval || ready.transaction.isActive) return
         val assets = assets() ?: return
+        val page = pages.getOrNull(pageIndex)
         updateReady { it.copy(cutoutStatus = CutoutStatus.Processing) }
         viewModelScope.launch {
             try {
                 val mask = remover.subjectMask(ready.preview.bitmap)
+                // 도구를 닫거나 쪽을 옮기는 것은 막지만, 그래도 다른 쪽이 열려 있으면 결과를 그 쪽에 넣지 않는다.
+                if (pages.getOrNull(pageIndex) !== page || (_state.value as? ImageEditorUiState.Ready)?.source != ready.source) {
+                    updateReady { it.copy(cutoutStatus = null) }
+                    return@launch
+                }
                 val id = withContext(ioDispatcher) { CutoutMasks.save(mask, assets) }
                 _cutoutMasks.update { it + (id to mask) }
                 commitImmediate { it.copy(cutout = SubjectCutout(id)) }
@@ -1728,7 +1736,7 @@ internal class ImageEditorViewModel(
      */
     fun revertTool() = updateReady { ready ->
         val entry = toolEntry
-        if (ready.activeTool?.isDraft != false || ready.transaction.isActive) return@updateReady ready
+        if (ready.activeTool?.isDraft != false || ready.transaction.isActive || ready.cutoutStatus == CutoutStatus.Processing) return@updateReady ready
         var transaction = ready.transaction
         if (entry != null) {
             while (transaction.history.canUndo && !transaction.history.current.sameContentAs(entry)) transaction = transaction.undo()

@@ -968,6 +968,33 @@ class ImageEditorViewModelTest {
         assertThat(ready(noGms).displayed.cutout).isNull()
     }
 
+    @Test
+    fun `background removal in progress keeps the tool and page until it finishes`() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val slow = object : BackgroundRemover {
+            override suspend fun subjectMask(image: Bitmap): Bitmap {
+                gate.await()
+                return LeftHalfRemover().subjectMask(image)
+            }
+        }
+        val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
+        val viewModel = viewModel(inputs, remover = slow)
+        viewModel.selectTool(ImageTool.CUTOUT)
+        viewModel.removeBackground()
+        assertThat(ready(viewModel).cutoutStatus).isEqualTo(CutoutStatus.Processing)
+
+        viewModel.onBack()
+        viewModel.selectPage(1)
+        assertThat(ready(viewModel).activeTool).isEqualTo(ImageTool.CUTOUT)
+        assertThat(ready(viewModel).pageIndex).isEqualTo(0)
+
+        gate.complete(Unit)
+        assertThat(ready(viewModel).displayed.cutout).isNotNull()
+        viewModel.closeTool()
+        viewModel.selectPage(1)
+        assertThat(ready(viewModel).displayed.cutout).isNull()
+    }
+
     /** 처음에는 [initial] 상태이고, 내려받기를 부르면 진행 상황을 낸 뒤 [result]로 끝나는 가짜 배경 제거기. */
     private class DownloadingRemover(
         private var initial: OnDeviceModelState = OnDeviceModelState.NeedsDownload,
