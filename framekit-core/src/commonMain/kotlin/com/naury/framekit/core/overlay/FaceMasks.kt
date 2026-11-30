@@ -23,7 +23,7 @@ public object FaceMasks {
     public const val BOTTOM_MARGIN: Double = 0.15
 
     /** 자르기 안에 보이는 부분이 넓힌 상자의 이 비율보다 작으면 마스크를 만들지 않는다. */
-    public const val MIN_VISIBLE_FRACTION: Double = 0.25
+    public const val MIN_VISIBLE_FRACTION: Double = 0.2
 
     /**
      * @param faces 바로 세운 원본 기준 정규화(`0..1`) 얼굴 상자.
