@@ -19,6 +19,7 @@ struct LabelKeyTests {
         keys += MotionTool.allCases.map(\.labelKey) + AdjustKind.allCases.map(\.labelKey) + AudioTool.allCases.map(\.labelKey)
         keys += EditorCatalog.builtInFonts.map(CatalogLabelKeys.font)
         keys += CatalogLabelKeys.builtInFilterIds.map(CatalogLabelKeys.filter)
+        keys += ["audio_skip_back", "audio_skip_forward"]
         return keys
     }
 

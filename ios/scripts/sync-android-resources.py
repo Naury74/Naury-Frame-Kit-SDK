@@ -61,6 +61,17 @@ IOS_OVERRIDES = {
         "ru": "Некоторые элементы не открыты: достигнут предел.", "th": "บางรายการไม่ได้เปิดเพราะถึงจำนวนสูงสุดแล้ว",
         "vi": "Một số mục không được mở vì đã đạt giới hạn.", "zh-Hans": "已达到上限，部分项目未打开。", "zh-Hant": "已達上限，部分項目未開啟。",
     },
+    # 음성 편집기의 5초 앞뒤 이동 단추 이름(VoiceOver).
+    "audio_skip_back": {
+        "en": "Back 5 seconds", "ko": "5초 뒤로", "ja": "5秒戻る", "de": "5 Sekunden zurück", "es": "Retroceder 5 segundos",
+        "fr": "Reculer de 5 secondes", "id": "Mundur 5 detik", "pt-BR": "Voltar 5 segundos", "ru": "Назад на 5 секунд",
+        "th": "ย้อนกลับ 5 วินาที", "vi": "Lùi lại 5 giây", "zh-Hans": "后退 5 秒", "zh-Hant": "倒退 5 秒",
+    },
+    "audio_skip_forward": {
+        "en": "Forward 5 seconds", "ko": "5초 앞으로", "ja": "5秒進む", "de": "5 Sekunden vor", "es": "Avanzar 5 segundos",
+        "fr": "Avancer de 5 secondes", "id": "Maju 5 detik", "pt-BR": "Avançar 5 segundos", "ru": "Вперёд на 5 секунд",
+        "th": "ข้ามไปข้างหน้า 5 วินาที", "vi": "Tua tới 5 giây", "zh-Hans": "前进 5 秒", "zh-Hant": "快轉 5 秒",
+    },
 }
 
 

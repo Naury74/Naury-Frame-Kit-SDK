@@ -212,6 +212,7 @@ struct AudioEditorScreen: View {
                 .frame(width: 48, height: 48).contentShape(Rectangle())
         }
         .buttonStyle(PressFadeStyle())
+        .accessibilityLabel(strings(forward ? "audio_skip_forward" : "audio_skip_back"))
     }
 
     @ViewBuilder
