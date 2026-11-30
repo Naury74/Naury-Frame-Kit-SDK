@@ -2,7 +2,10 @@ package com.naury.framekit.ui.tool
 
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.runtime.remember
+import android.graphics.Bitmap
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
 import com.naury.framekit.ui.catalog.LocalCatalogUi
 import androidx.compose.foundation.clickable
@@ -17,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.naury.framekit.core.overlay.EmojiCatalog
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.R
+import com.naury.kinetica.ui.skeleton
 
 /**
  * 카테고리별 이모지와 호스트 스티커 목록. 탭하면 캔버스 중앙에 놓인다.
@@ -63,11 +68,15 @@ public fun StickerToolPanel(
             if (selected == null) {
                 items(custom, key = { it.first }) { (assetId, label) ->
                     Box(Modifier.size(64.dp).padding(4.dp).clickable { onAdd(assetId) }, contentAlignment = Alignment.Center) {
-                        val image = remember(assetId) { catalog.stickerImage(assetId) }
-                        if (image != null) {
-                            Image(image.asImageBitmap(), contentDescription = label, contentScale = ContentScale.Fit, modifier = Modifier.size(56.dp))
-                        } else {
-                            Text(label, fontSize = 11.sp, maxLines = 2)
+                        // 파일을 읽어 디코딩하므로 화면 구성 중이 아니라 IO 스레드에서 읽는다.
+                        val image by produceState<StickerImage>(StickerImage.Loading, assetId) {
+                            value = withContext(Dispatchers.IO) { StickerImage.Loaded(catalog.stickerImage(assetId)) }
+                        }
+                        val bitmap = (image as? StickerImage.Loaded)?.bitmap?.takeIf { !it.isRecycled }
+                        when {
+                            image == StickerImage.Loading -> Box(Modifier.size(56.dp).skeleton(visible = true))
+                            bitmap != null -> Image(bitmap.asImageBitmap(), contentDescription = label, contentScale = ContentScale.Fit, modifier = Modifier.size(56.dp))
+                            else -> Text(label, fontSize = 11.sp, maxLines = 2)
                         }
                     }
                 }
@@ -81,6 +90,12 @@ public fun StickerToolPanel(
             }
         }
     }
+}
+
+/** 호스트 스티커 미리보기를 읽는 상태. 읽지 못하면 [Loaded.bitmap]이 `null`이다. */
+private sealed interface StickerImage {
+    data object Loading : StickerImage
+    data class Loaded(val bitmap: Bitmap?) : StickerImage
 }
 
 private fun EmojiCatalog.Category.labelRes(): Int = when (this) {
