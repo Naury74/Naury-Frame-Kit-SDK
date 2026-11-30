@@ -1,5 +1,6 @@
 package com.naury.framekit.core.model
 
+import com.naury.framekit.core.canvas.PhotoCanvas
 import com.naury.framekit.core.effect.Adjustments
 import com.naury.framekit.core.effect.ColorEffectSpec
 import com.naury.framekit.core.effect.FilterSelection
@@ -28,6 +29,8 @@ import com.naury.framekit.core.overlay.Watermark
  * @property watermark 모든 것 위에 얹는 글자 워터마크. 없으면 `null`.
  * @property grainSeed 다시 그릴 때나 미리보기와 내보내기 사이에서 grain 패턴이 바뀌지 않도록
  *   고정한다.
+ * @property canvas 결과를 정해진 비율의 바탕에 맞춰 넣는 틀. 출력 크기는 바탕 크기가 되고, 워터마크는 바탕 전체에
+ *   그린다. 없으면 `null`.
  */
 public data class ImageProject(
     val id: ProjectId,
@@ -42,7 +45,24 @@ public data class ImageProject(
     val watermark: Watermark? = null,
     val grainSeed: Long = 0L,
     override val revision: Long = 0L,
+    val canvas: PhotoCanvas? = null,
 ) : ProjectSnapshot<ImageProject> {
+
+    @Deprecated("이전 판과의 바이너리 호환용", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        id: ProjectId,
+        source: SourceId,
+        geometry: GeometryEdit = GeometryEdit(),
+        cutout: SubjectCutout? = null,
+        adjustments: Adjustments = Adjustments(),
+        filter: FilterSelection = FilterSelection(),
+        privacyMasks: List<PrivacyMask> = emptyList(),
+        overlays: List<ImageOverlay> = emptyList(),
+        drawing: List<DrawingStroke> = emptyList(),
+        watermark: Watermark? = null,
+        grainSeed: Long = 0L,
+        revision: Long = 0L,
+    ) : this(id, source, geometry, cutout, adjustments, filter, privacyMasks, overlays, drawing, watermark, grainSeed, revision, null)
 
     /** 이 스냅샷에 대해 확정된 색상 파이프라인. */
     public val colorSpec: ColorEffectSpec get() = ColorEffectSpec.of(adjustments, filter, grainSeed)
@@ -52,5 +72,5 @@ public data class ImageProject(
     override fun sameContentAs(other: ImageProject): Boolean =
         id == other.id && source == other.source && geometry == other.geometry && cutout == other.cutout &&
             adjustments == other.adjustments && filter == other.filter && privacyMasks == other.privacyMasks && overlays == other.overlays &&
-            drawing == other.drawing && watermark == other.watermark && grainSeed == other.grainSeed
+            drawing == other.drawing && watermark == other.watermark && grainSeed == other.grainSeed && canvas == other.canvas
 }

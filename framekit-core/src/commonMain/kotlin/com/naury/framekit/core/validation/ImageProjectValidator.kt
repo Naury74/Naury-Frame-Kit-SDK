@@ -1,5 +1,7 @@
 package com.naury.framekit.core.validation
 
+import com.naury.framekit.core.canvas.CanvasBackground
+import com.naury.framekit.core.canvas.PhotoCanvas
 import com.naury.framekit.core.effect.AdjustmentKind
 import com.naury.framekit.core.effect.Adjustments
 import com.naury.framekit.core.effect.FilterSelection
@@ -35,6 +37,7 @@ public object ImageProjectValidator {
                 issues += ValidationIssue(ValidationCode.UNKNOWN_REFERENCE, "cutout.maskAssetId", "Invalid asset id")
             }
         }
+        project.canvas?.let { validateCanvas(it, "canvas", issues) }
         if (issues.isEmpty()) validateCropArea(project.geometry, metadata.uprightSize, "geometry", issues)
         return ValidationResult.of(issues)
     }
@@ -49,6 +52,32 @@ public object ImageProjectValidator {
                 "$path.crop",
                 "Crop must be at least ${CropBoundsCalculator.MIN_CROP_SIDE_PX} px on each side",
             )
+        }
+    }
+
+    /** [canvas]의 비율·여백·바탕 값을 검사한다. */
+    public fun validateCanvas(canvas: PhotoCanvas, path: String, issues: MutableList<ValidationIssue>) {
+        val w = canvas.aspectWidth
+        val h = canvas.aspectHeight
+        if ((w == null) != (h == null) || (w != null && w !in 1..PhotoCanvas.MAX_ASPECT_SIDE) || (h != null && h !in 1..PhotoCanvas.MAX_ASPECT_SIDE)) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.aspect", "Expected both sides in 1..${PhotoCanvas.MAX_ASPECT_SIDE} or both null")
+        }
+        if (!canvas.margin.isFinite()) {
+            issues += ValidationIssue(ValidationCode.NOT_FINITE, "$path.margin", "Must be finite")
+        } else if (canvas.margin !in 0.0..PhotoCanvas.MAX_MARGIN) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.margin", "Expected 0..${PhotoCanvas.MAX_MARGIN}")
+        }
+        val background = canvas.background
+        if (background is CanvasBackground.Blur) {
+            if (!background.strength.isFinite()) {
+                issues += ValidationIssue(ValidationCode.NOT_FINITE, "$path.background.strength", "Must be finite")
+            } else if (background.strength !in CanvasBackground.Blur.MIN_STRENGTH..CanvasBackground.Blur.MAX_STRENGTH) {
+                issues += ValidationIssue(
+                    ValidationCode.OUT_OF_RANGE,
+                    "$path.background.strength",
+                    "Expected ${CanvasBackground.Blur.MIN_STRENGTH}..${CanvasBackground.Blur.MAX_STRENGTH}",
+                )
+            }
         }
     }
 
