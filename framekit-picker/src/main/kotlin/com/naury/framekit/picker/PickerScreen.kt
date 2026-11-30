@@ -231,7 +231,8 @@ internal fun PickerScreen(
                         KLoadingIndicator(Modifier.align(Alignment.Center), label = stringResource(UiR.string.framekit_loading))
                     }
                     state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
-                        EmptyState(onSystemPicker, Modifier.align(Alignment.Center))
+                        // 일부만 허용했는데 보이는 것이 없으면 더 허용할 수 있게 한다.
+                        EmptyState(onSystemPicker, onManageAccess.takeIf { state.access == Access.PARTIAL }, Modifier.align(Alignment.Center))
                     }
                     else -> MediaGrid(
                         state = state,
@@ -301,13 +302,17 @@ private fun PartialBanner(onManage: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState(onSystemPicker: () -> Unit, modifier: Modifier) {
+private fun EmptyState(onSystemPicker: () -> Unit, onManageAccess: (() -> Unit)?, modifier: Modifier) {
     KEmptyState(
         title = stringResource(R.string.framekit_picker_empty),
         modifier = modifier.padding(32.dp),
+        message = if (onManageAccess != null) stringResource(R.string.framekit_picker_partial) else null,
         art = { KEmptyIcon(KEmptyIconKind.EmptyInbox) },
         action = {
-            KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onManageAccess != null) KButton(stringResource(R.string.framekit_picker_partial_manage), onClick = onManageAccess)
+                KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
+            }
         },
     )
 }
