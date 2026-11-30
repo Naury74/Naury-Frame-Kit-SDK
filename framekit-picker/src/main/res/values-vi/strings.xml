@@ -25,8 +25,6 @@
     <string name="framekit_picker_yesterday">Hôm qua</string>
     <string name="framekit_picker_no_access_title">Quyền truy cập ảnh đang tắt</string>
     <string name="framekit_picker_no_access_body">Cho phép truy cập ảnh và video để chọn tại đây.</string>
-    <string name="framekit_picker_allow_access">Cho phép truy cập</string>
-    <string name="framekit_picker_open_settings">Mở cài đặt</string>
     <string name="framekit_picker_photo_cd">Ảnh</string>
     <string name="framekit_picker_position_cd">%1$s, %2$d trên %3$d</string>
 </resources>

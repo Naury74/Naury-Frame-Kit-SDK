@@ -95,6 +95,9 @@ import com.naury.kinetica.ui.KLoadingIndicator
 import com.naury.kinetica.ui.KSelectionBadge
 import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
+import com.naury.kinetica.ui.KPermissionPrompt
+import com.naury.kinetica.ui.KPermissionPromptDefaults
+import com.naury.kinetica.ui.KPermissionStatus
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -227,14 +230,14 @@ internal fun PickerScreen(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                 when {
                     state.access == Access.NONE -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
-                        NoAccessState(onManageAccess, onOpenSettings, onSystemPicker, Modifier.align(Alignment.Center))
+                        NoAccessState(state.permission, onManageAccess, onOpenSettings, onSystemPicker, Modifier.align(Alignment.Center))
                     }
                     state.items.isEmpty() && state.loading -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
                         KLoadingIndicator(Modifier.align(Alignment.Center), label = stringResource(UiR.string.framekit_loading))
                     }
                     state.items.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = top, bottom = bottomInset)) {
                         // 일부만 허용했는데 보이는 것이 없으면 더 허용할 수 있게 한다.
-                        EmptyState(onSystemPicker, onManageAccess.takeIf { state.access == Access.PARTIAL }, Modifier.align(Alignment.Center))
+                        EmptyState(state.access == Access.PARTIAL, onManageAccess, onOpenSettings, onSystemPicker, Modifier.align(Alignment.Center))
                     }
                     else -> MediaGrid(
                         state = state,
@@ -303,37 +306,45 @@ private fun PartialBanner(onManage: () -> Unit) {
     }
 }
 
+/** 보일 항목이 없을 때. 일부만 허용했으면 더 허용하거나 설정을 열 수 있게 한다. */
 @Composable
-private fun EmptyState(onSystemPicker: () -> Unit, onManageAccess: (() -> Unit)?, modifier: Modifier) {
+private fun EmptyState(partial: Boolean, onManageAccess: () -> Unit, onOpenSettings: () -> Unit, onSystemPicker: () -> Unit, modifier: Modifier) {
+    if (partial) {
+        KPermissionPrompt(
+            status = KPermissionStatus.Partial,
+            onRequest = onManageAccess,
+            modifier = modifier.padding(32.dp),
+            onOpenSettings = onOpenSettings,
+            title = stringResource(R.string.framekit_picker_empty),
+            message = stringResource(R.string.framekit_picker_partial),
+            alternativeLabel = stringResource(R.string.framekit_picker_open_system),
+            onAlternative = onSystemPicker,
+        )
+        return
+    }
     KEmptyState(
         title = stringResource(R.string.framekit_picker_empty),
         modifier = modifier.padding(32.dp),
-        message = if (onManageAccess != null) stringResource(R.string.framekit_picker_partial) else null,
         art = { KEmptyIcon(KEmptyIconKind.EmptyInbox) },
         action = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onManageAccess != null) KButton(stringResource(R.string.framekit_picker_partial_manage), onClick = onManageAccess)
-                KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
-            }
+            KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
         },
     )
 }
 
 /** 읽기 권한이 없을 때. 다시 요청하거나, 다시 묻지 않게 된 경우 설정을 열거나, 시스템 선택기로 고른다. */
 @Composable
-private fun NoAccessState(onRequest: () -> Unit, onOpenSettings: () -> Unit, onSystemPicker: () -> Unit, modifier: Modifier) {
-    KEmptyState(
-        title = stringResource(R.string.framekit_picker_no_access_title),
+private fun NoAccessState(status: KPermissionStatus, onRequest: () -> Unit, onOpenSettings: () -> Unit, onSystemPicker: () -> Unit, modifier: Modifier) {
+    KPermissionPrompt(
+        status = status,
+        onRequest = onRequest,
         modifier = modifier.padding(32.dp),
-        message = stringResource(R.string.framekit_picker_no_access_body),
-        art = { KEmptyIcon(KEmptyIconKind.NoPermission) },
-        action = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                KButton(stringResource(R.string.framekit_picker_allow_access), onClick = onRequest)
-                KButton(stringResource(R.string.framekit_picker_open_settings), onClick = onOpenSettings, variant = KVariant.Text, tone = KTone.Neutral)
-                KButton(stringResource(R.string.framekit_picker_open_system), onClick = onSystemPicker, variant = KVariant.Tonal, tone = KTone.Neutral)
-            }
-        },
+        onOpenSettings = onOpenSettings,
+        title = stringResource(R.string.framekit_picker_no_access_title),
+        // 설정에서만 켤 수 있을 때는 그 방법을 알리는 기본 설명을 쓴다.
+        message = if (status == KPermissionStatus.PermanentlyDenied) KPermissionPromptDefaults.message(status) else stringResource(R.string.framekit_picker_no_access_body),
+        alternativeLabel = stringResource(R.string.framekit_picker_open_system),
+        onAlternative = onSystemPicker,
     )
 }
 

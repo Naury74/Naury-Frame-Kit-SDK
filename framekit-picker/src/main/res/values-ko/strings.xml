@@ -25,8 +25,6 @@
     <string name="framekit_picker_yesterday">어제</string>
     <string name="framekit_picker_no_access_title">사진 접근이 꺼져 있어요</string>
     <string name="framekit_picker_no_access_body">여기서 고르려면 사진·동영상 접근을 허용해 주세요.</string>
-    <string name="framekit_picker_allow_access">접근 허용</string>
-    <string name="framekit_picker_open_settings">설정 열기</string>
     <string name="framekit_picker_photo_cd">사진</string>
     <string name="framekit_picker_position_cd">%1$s, %3$d개 중 %2$d번째</string>
 </resources>

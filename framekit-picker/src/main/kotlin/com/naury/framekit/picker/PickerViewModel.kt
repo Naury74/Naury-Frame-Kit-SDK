@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.naury.framekit.android.input.MediaKind
 import com.naury.framekit.ui.picker.MediaPickerRequest
 import com.naury.framekit.ui.picker.PickedMedia
+import com.naury.kinetica.ui.KPermissionStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ internal sealed interface PickerMessage {
  * @property selection 고른 항목 id. 고른 순서다.
  * @property preview 미리보기로 연 항목의 [albumItems] 위치. 닫혀 있으면 `null`.
  * @property entries 지금 앨범을 날짜로 묶은 격자. [items]·[albumId]가 바뀐 뒤 IO 스레드에서 다시 만들어 잠깐 늦을 수 있다.
+ * @property permission 권한 안내에 쓸 상태. 권한 창에서 거부했는지, 다시 물을 수 있는지까지 담는다.
  */
 internal data class PickerUiState(
     val access: Access = Access.NONE,
@@ -45,6 +47,7 @@ internal data class PickerUiState(
     val preview: Int? = null,
     val message: PickerMessage? = null,
     val entries: List<GridEntry> = emptyList(),
+    val permission: KPermissionStatus = KPermissionStatus.NotRequested,
 ) {
     val album: Album? get() = albums.firstOrNull { it.id == albumId }
 
@@ -91,14 +94,17 @@ internal class PickerViewModel(
         }
     }
 
-    /** 권한 상태가 정해졌거나 바뀌었을 때 부른다. 읽을 수 있으면 목록을 (다시) 읽고, 없으면 목록을 비운다. */
-    fun onAccess(access: Access) {
+    /**
+     * 권한 상태가 정해졌거나 바뀌었을 때 부른다. 읽을 수 있으면 목록을 (다시) 읽고, 없으면 목록을 비운다.
+     * [permission]은 권한 안내의 문구와 버튼을 고르는 데 쓴다.
+     */
+    fun onAccess(access: Access, permission: KPermissionStatus = access.defaultPermission()) {
         if (access == Access.NONE) {
             loadJob?.cancel()
-            _state.update { it.copy(access = access, loading = false, items = emptyList(), albums = emptyList(), preview = null, showAlbums = false) }
+            _state.update { it.copy(access = access, permission = permission, loading = false, items = emptyList(), albums = emptyList(), preview = null, showAlbums = false) }
             return
         }
-        _state.update { it.copy(access = access) }
+        _state.update { it.copy(access = access, permission = permission) }
         reload()
     }
 
@@ -181,6 +187,12 @@ internal class PickerViewModel(
         val byId = current.items.associateBy { it.id }
         val picked = current.selection.mapNotNull { byId[it]?.toPicked() }
         if (picked.isNotEmpty()) _result.value = picked
+    }
+
+    private fun Access.defaultPermission(): KPermissionStatus = when (this) {
+        Access.FULL -> KPermissionStatus.Granted
+        Access.PARTIAL -> KPermissionStatus.Partial
+        Access.NONE -> KPermissionStatus.NotRequested
     }
 
     private fun persist() {

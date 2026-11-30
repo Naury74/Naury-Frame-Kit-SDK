@@ -34,6 +34,7 @@ import com.naury.framekit.ui.design.ProvideEditorLocale
 import com.naury.framekit.ui.picker.MediaPickerContract
 import com.naury.framekit.ui.picker.MediaPickerRequest
 import com.naury.framekit.ui.picker.PickedMedia
+import com.naury.kinetica.ui.KPermissionStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -71,6 +72,9 @@ internal class MediaPickerActivity : ComponentActivity() {
     private var mode = Mode.DECIDING
     private var delivered = false
 
+    // 갤러리를 보는 중 권한 창에서 거부했는지. 그 뒤 다시 묻는 안내를 보일 수 없으면 설정 열기로 바꾼다.
+    private var deniedInDialog = false
+
     private val viewModel: PickerViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -82,7 +86,10 @@ internal class MediaPickerActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val access = MediaAccess.current(this, request.kind)
         when {
-            mode == Mode.GALLERY -> viewModel.onAccess(access)
+            mode == Mode.GALLERY -> {
+                deniedInDialog = access == Access.NONE
+                viewModel.onAccess(access, permissionOf(access))
+            }
             access == Access.NONE -> openSystemPicker()
             else -> showGallery(access)
         }
@@ -113,6 +120,7 @@ internal class MediaPickerActivity : ComponentActivity() {
             navigationBarStyle = if (darkBars) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         mode = savedInstanceState?.getString(KEY_MODE)?.let(Mode::valueOf) ?: Mode.DECIDING
+        deniedInDialog = savedInstanceState?.getBoolean(KEY_DENIED) ?: false
         when (mode) {
             // 다시 만들어졌으면 갤러리를 다시 그린다. 시스템 선택기·권한 창은 결과가 그대로 돌아온다.
             Mode.GALLERY -> showGallery(MediaAccess.current(this, request.kind))
@@ -126,13 +134,17 @@ internal class MediaPickerActivity : ComponentActivity() {
         // 설정 화면에서 권한을 바꾸고 돌아왔을 수 있다.
         if (mode == Mode.GALLERY) {
             val access = MediaAccess.current(this, request.kind)
-            if (access != viewModel.state.value.access) viewModel.onAccess(access)
+            if (access != Access.NONE) deniedInDialog = false
+            val permission = permissionOf(access)
+            val state = viewModel.state.value
+            if (access != state.access || permission != state.permission) viewModel.onAccess(access, permission)
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_MODE, mode.name)
+        outState.putBoolean(KEY_DENIED, deniedInDialog)
     }
 
     private fun decide() {
@@ -150,7 +162,7 @@ internal class MediaPickerActivity : ComponentActivity() {
     private fun showGallery(access: Access) {
         mode = Mode.GALLERY
         val ui = request.ui
-        if (viewModel.state.value.access != access || viewModel.state.value.items.isEmpty()) viewModel.onAccess(access)
+        if (viewModel.state.value.access != access || viewModel.state.value.items.isEmpty()) viewModel.onAccess(access, permissionOf(access))
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { deliver(viewModel.result.filterNotNull().first(), skipped = 0) }
         }
@@ -170,6 +182,14 @@ internal class MediaPickerActivity : ComponentActivity() {
             }
         }
     }
+
+    // 권한 창에서 거부한 뒤 시스템이 이유 설명을 권하지 않으면 다시 묻지 않음 상태로 본다.
+    private fun permissionOf(access: Access): KPermissionStatus = KPermissionStatus.of(
+        granted = access == Access.FULL,
+        requestedBefore = deniedInDialog,
+        shouldShowRationale = MediaAccess.fullPermissions(request.kind).any(::shouldShowRequestPermissionRationale),
+        partiallyGranted = access == Access.PARTIAL,
+    )
 
     // 다시 묻지 않음 상태에서는 권한 창이 뜨지 않으므로 앱 설정을 연다. 돌아오면 onResume이 권한을 다시 확인한다.
     private fun openSettings() {
@@ -226,6 +246,7 @@ internal class MediaPickerActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_MODE = "framekit_picker_mode"
+        const val KEY_DENIED = "framekit_picker_denied"
 
         // 시스템 선택기가 준 Uri의 형식·크기·길이·크기(px)를 읽는다. 알 수 없는 값은 비운다.
         fun describe(context: Context, uri: Uri): PickedMedia {
