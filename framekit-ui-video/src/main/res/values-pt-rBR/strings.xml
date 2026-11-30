@@ -71,10 +71,18 @@
     <string name="framekit_selection_done">Concluir</string>
     <string name="framekit_mute_range_help">Arraste as alças para escolher o trecho a silenciar.</string>
     <string name="framekit_sound_timeline_help">Os sons adicionados aparecem na linha do tempo. Toque em um trecho para dividir, mover, cortar ou aplicar fade.</string>
+<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Início do clipe 0,1 s antes</string>
     <string name="framekit_timeline_start_later">Início do clipe 0,1 s depois</string>
     <string name="framekit_timeline_end_earlier">Fim do clipe 0,1 s antes</string>
     <string name="framekit_timeline_end_later">Fim do clipe 0,1 s depois</string>
     <string name="framekit_timeline_previous_clip">Selecionar o clipe anterior</string>
     <string name="framekit_timeline_next_clip">Selecionar o próximo clipe</string>
+=======
+    <string name="framekit_loudness_match">Igualar volume</string>
+    <string name="framekit_loudness_matched">Volume igualado.</string>
+    <string name="framekit_loudness_unavailable">Ainda não foi possível ler o volume. Tente de novo em instantes.</string>
+    <string name="framekit_duck_music">Abaixar a música com voz</string>
+    <string name="framekit_duck_music_help">A música fica mais baixa enquanto toca uma voz ou gravação, na prévia e no arquivo salvo.</string>
+>>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

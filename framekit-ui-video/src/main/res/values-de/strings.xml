@@ -69,10 +69,18 @@
     <string name="framekit_selection_done">Fertig</string>
     <string name="framekit_mute_range_help">Ziehe die Griffe, um den stummzuschaltenden Teil zu wählen.</string>
     <string name="framekit_sound_timeline_help">Hinzugefügte Töne erscheinen in der Zeitleiste. Tippe auf ein Stück, um es zu teilen, zu verschieben, zu kürzen oder einzublenden.</string>
+<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Clipanfang 0,1 s früher</string>
     <string name="framekit_timeline_start_later">Clipanfang 0,1 s später</string>
     <string name="framekit_timeline_end_earlier">Clipende 0,1 s früher</string>
     <string name="framekit_timeline_end_later">Clipende 0,1 s später</string>
     <string name="framekit_timeline_previous_clip">Vorherigen Clip auswählen</string>
     <string name="framekit_timeline_next_clip">Nächsten Clip auswählen</string>
+=======
+    <string name="framekit_loudness_match">Lautstärke angleichen</string>
+    <string name="framekit_loudness_matched">Lautstärke angeglichen.</string>
+    <string name="framekit_loudness_unavailable">Die Lautheit konnte noch nicht gelesen werden. Versuche es gleich noch einmal.</string>
+    <string name="framekit_duck_music">Musik bei Sprache leiser</string>
+    <string name="framekit_duck_music_help">Die Musik wird leiser, solange Sprache oder eine Aufnahme läuft – in der Vorschau und in der gespeicherten Datei.</string>
+>>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>

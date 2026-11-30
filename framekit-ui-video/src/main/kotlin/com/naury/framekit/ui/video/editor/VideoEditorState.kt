@@ -132,6 +132,12 @@ internal enum class VideoNotice {
 
     /** 이전 세션의 일부 원본을 다시 열 수 없어 그 클립이나 음악을 빼고 복원했다. */
     PARTIALLY_RESTORED,
+
+    /** 고른 소리 조각의 음량을 맞췄다. 되돌리기를 함께 제안한다. */
+    LOUDNESS_MATCHED,
+
+    /** 파형을 아직 읽지 못했거나 소리가 거의 없어 음량을 잴 수 없다. */
+    LOUDNESS_UNAVAILABLE,
 }
 
 internal sealed interface ExportUiState {

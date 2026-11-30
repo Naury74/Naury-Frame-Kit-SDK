@@ -208,13 +208,15 @@ private fun ReadyContent(state: VideoEditorUiState.Ready, viewModel: VideoEditor
         VideoNotice.ADD_FAILED -> stringResource(R.string.framekit_add_failed)
         VideoNotice.PARTIALLY_RESTORED -> stringResource(R.string.framekit_partially_restored)
         VideoNotice.CLEARED -> stringResource(R.string.framekit_cleared)
+        VideoNotice.LOUDNESS_MATCHED -> stringResource(R.string.framekit_loudness_matched)
+        VideoNotice.LOUDNESS_UNAVAILABLE -> stringResource(R.string.framekit_loudness_unavailable)
         null -> null
     }
     val undoLabel = stringResource(UiR.string.framekit_action_undo)
     var offeringUndo by remember { mutableStateOf(false) }
     LaunchedEffect(state.notice) {
         if (noticeText != null) {
-            val offerUndo = state.notice == VideoNotice.CLEARED
+            val offerUndo = state.notice == VideoNotice.CLEARED || state.notice == VideoNotice.LOUDNESS_MATCHED
             viewModel.dismissNotice()
             offeringUndo = offerUndo
             val result = try {
@@ -733,6 +735,8 @@ private fun ToolArea(
                         onTrackOffset = viewModel::changeAudioOffset,
                         onRemoveTrack = viewModel::removeAudio,
                         onGestureFinished = viewModel::finishGesture,
+                        duckMusic = state.displayed.timeline.duckMusic,
+                        onDuckMusic = viewModel::setDuckMusic,
                     )
                     if (recording) {
                         VoiceRecordDialog(

@@ -1,5 +1,6 @@
 package com.naury.framekit.ui.video.editor
 
+import com.naury.framekit.core.audio.AudioLoudness
 import com.naury.framekit.core.overlay.Watermark
 import com.naury.framekit.video.audio.Waveform
 import com.naury.framekit.core.video.TimeRanges
@@ -1184,6 +1185,19 @@ internal class VideoEditorViewModel(
             clip.copy(fadeInUs = (fadeInUs ?: clip.fadeInUs).coerceIn(0, half), fadeOutUs = (fadeOutUs ?: clip.fadeOutUs).coerceIn(0, half))
         }
     }
+
+    /** 고른 조각을 [AudioLoudness.TARGET_DB]에 맞춘다(실행 취소 한 단계). 파형을 아직 읽지 못했으면 알리기만 한다. */
+    fun matchSelectedAudioLoudness() {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val clip = ready.selectedAudio ?: return
+        val match = _waveforms.value[clip.source]?.let { AudioLoudness.match(clip, it.levels(), ready.durationUs) }
+            ?: return updateReady { it.copy(notice = VideoNotice.LOUDNESS_UNAVAILABLE) }
+        updateSelectedAudio(commit = true) { it.copy(volume = match.volume) }
+        updateReady { it.copy(notice = VideoNotice.LOUDNESS_MATCHED) }
+    }
+
+    /** 음성이 나오는 동안 배경 음악을 줄일지(실행 취소 한 단계). */
+    fun setDuckMusic(enabled: Boolean) = commitImmediate { it.copy(timeline = it.timeline.copy(duckMusic = enabled)) }
 
     private fun updateSelectedAudio(commit: Boolean, transform: (AudioClip) -> AudioClip) {
         val id = (_state.value as? VideoEditorUiState.Ready)?.selectedAudioId ?: return

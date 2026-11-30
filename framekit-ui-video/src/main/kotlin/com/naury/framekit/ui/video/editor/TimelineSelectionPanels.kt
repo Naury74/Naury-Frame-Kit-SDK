@@ -62,7 +62,7 @@ private fun MuteSelectionBar(viewModel: VideoEditorViewModel) {
     }
 }
 
-/** 고른 배경 음악·음성 조각: 나누기·반복·삭제와 볼륨·페이드. */
+/** 고른 배경 음악·음성 조각: 나누기·음량 맞추기·반복·삭제와 볼륨·페이드. */
 @Composable
 private fun AudioSelectionPanel(state: VideoEditorUiState.Ready, viewModel: VideoEditorViewModel) {
     val colors = FrameKitTheme.colors
@@ -77,6 +77,7 @@ private fun AudioSelectionPanel(state: VideoEditorUiState.Ready, viewModel: Vide
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
             ActionButton(painterResource(UiR.drawable.framekit_ic_trim), stringResource(R.string.framekit_clip_split), colors.foreground, viewModel::splitSelectedAudio)
+            ActionButton(painterResource(R.drawable.framekit_ic_loudness), stringResource(R.string.framekit_loudness_match), colors.foreground, viewModel::matchSelectedAudioLoudness)
             ActionButton(
                 rememberVectorPainter(Icons.Filled.Refresh),
                 stringResource(UiR.string.framekit_track_loop),

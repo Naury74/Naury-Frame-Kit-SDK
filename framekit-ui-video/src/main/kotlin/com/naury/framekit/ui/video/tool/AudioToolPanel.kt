@@ -26,7 +26,7 @@ import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.video.R
 import kotlin.math.roundToInt
 
-/** 선택한 클립의 원본 소리(음소거·볼륨)와 배경 음악·음성 트랙(추가·녹음·볼륨·반복·시작 위치·삭제). */
+/** 선택한 클립의 원본 소리(음소거·볼륨)와 배경 음악·음성 트랙(추가·녹음·볼륨·반복·시작 위치·삭제), 음성 아래 음악 줄이기. */
 @Composable
 internal fun AudioToolPanel(
     hasAudio: Boolean,
@@ -46,6 +46,8 @@ internal fun AudioToolPanel(
     onTrackOffset: (AudioRole, Long) -> Unit = { _, _ -> },
     onRemoveTrack: (AudioRole) -> Unit = {},
     onGestureFinished: () -> Unit = {},
+    duckMusic: Boolean = false,
+    onDuckMusic: ((Boolean) -> Unit)? = null,
 ) {
     val colors = FrameKitTheme.colors
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -91,6 +93,15 @@ internal fun AudioToolPanel(
                 onOffset = { onTrackOffset(role, it) },
                 onGestureFinished = onGestureFinished,
                 onRecord = if (role == AudioRole.VOICE) onRecordVoice else null,
+            )
+        }
+        if (onDuckMusic != null) {
+            SwitchRow(stringResource(R.string.framekit_duck_music), duckMusic, onDuckMusic)
+            Text(
+                stringResource(R.string.framekit_duck_music_help),
+                color = colors.foregroundMuted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }

@@ -73,10 +73,18 @@
     <string name="framekit_selection_done">Готово</string>
     <string name="framekit_mute_range_help">Перетащите маркеры, чтобы выбрать часть без звука.</string>
     <string name="framekit_sound_timeline_help">Добавленные звуки показаны на шкале времени. Нажмите на фрагмент, чтобы разделить, переместить, обрезать или задать затухание.</string>
+<<<<<<< HEAD
     <string name="framekit_timeline_start_earlier">Начало клипа на 0,1 с раньше</string>
     <string name="framekit_timeline_start_later">Начало клипа на 0,1 с позже</string>
     <string name="framekit_timeline_end_earlier">Конец клипа на 0,1 с раньше</string>
     <string name="framekit_timeline_end_later">Конец клипа на 0,1 с позже</string>
     <string name="framekit_timeline_previous_clip">Выбрать предыдущий клип</string>
     <string name="framekit_timeline_next_clip">Выбрать следующий клип</string>
+=======
+    <string name="framekit_loudness_match">Выровнять громкость</string>
+    <string name="framekit_loudness_matched">Громкость выровнена.</string>
+    <string name="framekit_loudness_unavailable">Пока не удалось определить громкость. Повторите чуть позже.</string>
+    <string name="framekit_duck_music">Тише музыка под голос</string>
+    <string name="framekit_duck_music_help">Музыка становится тише, пока звучит голос или запись, — в предпросмотре и в сохранённом файле.</string>
+>>>>>>> ef41709 (feat(ui-video): 소리 조각 음량 맞추기와 음성 나올 때 음악 줄이기 스위치를 추가함)
 </resources>
