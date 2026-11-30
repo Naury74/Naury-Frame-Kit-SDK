@@ -28,6 +28,10 @@ import com.naury.framekit.core.overlay.WatermarkPattern
 import com.naury.framekit.ui.video.contract.VideoEditorRequest
 import com.naury.framekit.ui.video.contract.VideoTool
 import com.naury.framekit.video.VideoRenderPlan
+import com.naury.framekit.video.export.VideoExportConfig
+import com.naury.framekit.core.video.TransitionKind
+import com.naury.framekit.core.video.VideoQuality
+import com.naury.framekit.ui.video.contract.VideoSaveOptions
 import com.naury.framekit.video.export.VideoExportProgress
 import com.naury.framekit.video.preview.VideoPlaybackState
 import com.naury.framekit.video.preview.VideoPreviewEngine
@@ -56,6 +60,9 @@ class VideoEditorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val engine = FakeEngine()
     private val exported = mutableListOf<VideoProject>()
+    private val exportConfigs = mutableListOf<VideoExportConfig>()
+    private val deleted = mutableListOf<Uri>()
+    private var grabs = 0
     private val sessions = EditorSessionStore(context, background = Executor { it.run() })
     private val musicDurationUs = 2_000_000L
 
@@ -678,6 +685,114 @@ class VideoEditorViewModelTest {
         assertThat(ready(restored).notice).isEqualTo(VideoNotice.RESTORED)
     }
 
+    @Test
+    fun `transition is chosen at a clip boundary and is one undo step`() {
+        val viewModel = viewModel(durationUs = 6_000_000, config = VideoEditorConfig(maxClipCount = 3))
+        viewModel.addClips(listOf(fileUri("video2")))
+        dispatcher.scheduler.advanceUntilIdle()
+        val first = ready(viewModel).clips.first().id
+
+        viewModel.selectBoundary(first)
+        viewModel.setTransition(TransitionKind.FADE_BLACK)
+        viewModel.setTransitionDuration(2_000_000)
+
+        val timeline = ready(viewModel).displayed.timeline
+        assertThat(timeline.transitions.single().afterClipId).isEqualTo(first)
+        assertThat(timeline.transitions.single().durationUs).isEqualTo(2_000_000)
+        assertThat(ready(viewModel).hasTimelineSelection).isTrue()
+        viewModel.undo()
+        viewModel.undo()
+        assertThat(ready(viewModel).displayed.timeline.transitions).isEmpty()
+    }
+
+    @Test
+    fun `freeze frame is inserted at the playhead and undone in one step`() {
+        val viewModel = viewModel(durationUs = 6_000_000)
+        engine.seekTo(3_000_000)
+
+        viewModel.selectTool(VideoTool.FRAME)
+        viewModel.selectFreezeDuration(2_000_000)
+        viewModel.insertFreezeFrame()
+
+        val clips = ready(viewModel).clips
+        assertThat(clips).hasSize(3)
+        assertThat(clips[1].freezeFrame).isTrue()
+        assertThat(clips[1].sourceRange.startUs).isEqualTo(3_000_000)
+        assertThat(ready(viewModel).durationUs).isEqualTo(8_000_000)
+        assertThat(ready(viewModel).clip.id).isEqualTo(clips[1].id)
+        viewModel.closeTool()
+        viewModel.undo()
+        assertThat(ready(viewModel).clips).hasSize(1)
+    }
+
+    @Test
+    fun `grabbed frames follow the video in the result`() {
+        val viewModel = viewModel(durationUs = 6_000_000)
+
+        viewModel.grabFrame()
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.grabFrame()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertThat(ready(viewModel).frameGrabs).isEqualTo(2)
+        viewModel.save()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val result = viewModel.result.value as FrameKitResult.Success
+        assertThat(result.outputs.map { it.mediaType }).containsExactly(MediaType.VIDEO, MediaType.IMAGE, MediaType.IMAGE).inOrder()
+        assertThat(deleted).isEmpty()
+    }
+
+    @Test
+    fun `grabbed frames are deleted when editing is discarded`() {
+        val viewModel = viewModel(durationUs = 6_000_000)
+        viewModel.grabFrame()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.confirmDiscard()
+
+        assertThat(deleted).hasSize(1)
+    }
+
+    @Test
+    fun `frame grabs stop at the host limit`() {
+        val viewModel = viewModel(durationUs = 6_000_000, config = VideoEditorConfig(maxFrameGrabs = 1))
+        viewModel.grabFrame()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.grabFrame()
+
+        assertThat(ready(viewModel).notice).isEqualTo(VideoNotice.FRAME_LIMIT)
+        assertThat(grabs).isEqualTo(1)
+    }
+
+    @Test
+    fun `save options open a sheet and export with the chosen settings`() {
+        val viewModel = viewModel(durationUs = 6_000_000, config = VideoEditorConfig(saveOptions = VideoSaveOptions()))
+
+        viewModel.save()
+        assertThat(ready(viewModel).showSaveSheet).isTrue()
+        assertThat(exported).isEmpty()
+        // 360p 원본이라 480·720·1080은 모두 360으로 같아 하나로 합친다.
+        assertThat(viewModel.saveResolutions().map { it.second }).containsExactly(360)
+        viewModel.saveWith(viewModel.initialSaveConfig().copy(quality = VideoQuality.LOW))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(exportConfigs.single().quality).isEqualTo(VideoQuality.LOW)
+        assertThat(viewModel.result.value).isInstanceOf(FrameKitResult.Success::class.java)
+    }
+
+    @Test
+    fun `unreachable size limit keeps editing with a notice`() {
+        val viewModel = viewModel(durationUs = 600_000_000, config = VideoEditorConfig(), export = VideoExportConfig(maxFileSizeBytes = 200_000))
+
+        viewModel.save()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertThat(ready(viewModel).notice).isEqualTo(VideoNotice.SIZE_UNREACHABLE)
+        assertThat(exported).isEmpty()
+        assertThat(viewModel.result.value).isNull()
+    }
+
     private fun fileUri(name: String): Uri = Uri.fromFile(File(context.cacheDir, "$name.mp4").apply { writeBytes(ByteArray(16)) })
 
     private fun locationOf(uri: Uri) = com.naury.framekit.android.source.SourceLocation.Content(uri).toString()
@@ -687,10 +802,11 @@ class VideoEditorViewModelTest {
         config: VideoEditorConfig = VideoEditorConfig(),
         savedState: SavedStateHandle = SavedStateHandle(),
         sessions: EditorSessionStore? = null,
+        export: VideoExportConfig = VideoExportConfig(),
     ): VideoEditorViewModel {
         val registry = SessionSourceRegistry(context)
         val viewModel = VideoEditorViewModel(
-            request = VideoEditorRequest(EditorInput.FileSource(sourceFile.absolutePath), config = config),
+            request = VideoEditorRequest(EditorInput.FileSource(sourceFile.absolutePath), config = config, export = export),
             savedState = savedState,
             registry = registry,
             readSource = { id ->
@@ -704,9 +820,10 @@ class VideoEditorViewModelTest {
                     isHdr = false,
                 )
             },
-            exporter = { project, _, _, _, onProgress ->
+            exporter = { project, _, _, _, exportConfig, onProgress ->
                 onProgress(VideoExportProgress.Encoding(50))
                 exported += project
+                exportConfigs += exportConfig
                 EditedMedia(Uri.EMPTY, MediaType.VIDEO, 640, 360, TimelineTimeMapper.durationUs(project.timeline) / 1000, "video/mp4", 1L)
             },
             readAudio = { id -> AudioSourceInfo(SourceMetadata(id, MediaType.AUDIO, "audio/mp4a-latm", PixelSize(0, 0), musicDurationUs, hasAudio = true), "audio/mp4a-latm") },
@@ -716,6 +833,11 @@ class VideoEditorViewModelTest {
             ioDispatcher = dispatcher,
             sessionStore = sessions,
             snapshotDebounceMillis = 0,
+            frameGrabber = { _, _ ->
+                grabs += 1
+                EditedMedia(Uri.parse("content://frame/$grabs"), MediaType.IMAGE, 640, 360, null, "image/jpeg", 1L)
+            },
+            deleteOutput = { deleted += it },
         )
         dispatcher.scheduler.advanceUntilIdle()
         return viewModel

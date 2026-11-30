@@ -44,6 +44,9 @@ import com.naury.framekit.ui.layout.foldPostureFlow
 import com.naury.framekit.ui.video.contract.VideoEditorContract
 import com.naury.framekit.ui.video.contract.VideoEditorRequest
 import com.naury.framekit.video.export.VideoExportCoordinator
+import com.naury.framekit.video.export.VideoExportEstimator
+import com.naury.framekit.video.frame.StillFrameStore
+import com.naury.framekit.video.frame.VideoFrameGrabber
 import com.naury.framekit.video.preview.Media3VideoPreviewEngine
 import com.naury.framekit.video.source.VideoMetadataReader
 import com.naury.framekit.video.thumbnail.VideoThumbnailLoader
@@ -121,7 +124,10 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
     initializer {
         val application = checkNotNull(this[APPLICATION_KEY])
         val registry = SessionSourceRegistry(application)
-        val coordinator = VideoExportCoordinator(application, AppFileOutputStore(application))
+        val outputStore = AppFileOutputStore(application)
+        val stillFrames = StillFrameStore(application)
+        val coordinator = VideoExportCoordinator(application, outputStore, stillFrames = stillFrames)
+        val grabber = VideoFrameGrabber(application, outputStore)
         val loader = VideoThumbnailLoader(application)
         val reader = VideoMetadataReader(application, registry)
         VideoEditorViewModel(
@@ -138,12 +144,12 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
                 }
                 WaveformExtractor.extract(application, uri)
             },
-            exporter = { project, sources, locations, audioSources, onProgress ->
+            exporter = { project, sources, locations, audioSources, config, onProgress ->
                 coordinator.export(
                     project = project,
                     sources = sources,
                     locations = locations,
-                    config = request.export,
+                    config = config,
                     target = request.output,
                     minClipOutputDurationUs = request.config.minClipDurationUs,
                     audioSources = audioSources,
@@ -157,6 +163,10 @@ internal fun videoEditorFactory(request: VideoEditorRequest) = viewModelFactory 
             sessionStore = EditorSessionStore(application),
             captureFile = { CaptureFiles.create(application, MediaKind.VIDEO) },
             cleanup = coordinator::deleteStalePartials,
+            stillFrames = stillFrames::prepare,
+            frameGrabber = FrameGrabber(grabber::grab),
+            deleteOutput = { uri -> outputStore.delete(uri) },
+            hevcSupported = VideoExportEstimator::isHevcSupported,
         )
     }
 }

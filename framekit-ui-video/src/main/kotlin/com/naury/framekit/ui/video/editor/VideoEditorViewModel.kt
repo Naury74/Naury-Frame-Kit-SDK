@@ -71,6 +71,16 @@ import com.naury.framekit.ui.video.editor.VideoSessionRecorder.Companion.toRefer
 import com.naury.framekit.ui.video.editor.VideoTimelineEditing as Edit
 import com.naury.framekit.ui.video.timeline.TimelineItemKind
 import com.naury.framekit.video.VideoPlanFactory
+import com.naury.framekit.video.VideoRenderPlan
+import com.naury.framekit.video.export.VideoExportConfig
+import com.naury.framekit.video.export.VideoExportEstimate
+import com.naury.framekit.video.export.VideoExportEstimator
+import com.naury.framekit.core.video.ClipTransition
+import com.naury.framekit.core.video.FreezeFrames
+import com.naury.framekit.core.video.TransitionKind
+import com.naury.framekit.core.video.VideoQuality
+import com.naury.framekit.core.video.VideoCodec
+import com.naury.framekit.core.video.VideoTransitions
 import com.naury.framekit.video.export.VideoExportProgress
 import com.naury.framekit.video.preview.VideoPlaybackState
 import com.naury.framekit.video.preview.VideoPreviewEngine
@@ -105,8 +115,14 @@ internal fun interface VideoExporter {
         sources: Map<SourceId, VideoSourceInfo>,
         locations: Map<SourceId, SourceLocation>,
         audioSources: Map<SourceId, AudioSourceInfo>,
+        config: VideoExportConfig,
         onProgress: (VideoExportProgress) -> Unit,
     ): EditedMedia
+}
+
+/** 출력 시각의 결과 화면을 사진으로 저장한다. 실제 앱에서는 [VideoFrameGrabber][com.naury.framekit.video.frame.VideoFrameGrabber]다. */
+internal fun interface FrameGrabber {
+    suspend fun grab(plan: VideoRenderPlan, timelineUs: Long): EditedMedia
 }
 
 /** 타임라인 프레임. 실제 앱에서는 [VideoThumbnailLoader][com.naury.framekit.video.thumbnail.VideoThumbnailLoader]다. */
@@ -141,7 +157,14 @@ internal class VideoEditorViewModel(
     private val captureFile: (() -> Pair<File, Uri>)? = null,
     cleanup: (() -> Unit)? = null,
     private val waveformLoader: (SourceLocation) -> Waveform? = { null },
+    private val stillFrames: (VideoRenderPlan) -> VideoRenderPlan = { it },
+    private val frameGrabber: FrameGrabber? = null,
+    private val deleteOutput: (Uri) -> Unit = {},
+    private val hevcSupported: () -> Boolean = { false },
 ) : ViewModel(), VideoCanvasActions {
+
+    // 사진으로 담은 장면. 영상을 저장하면 결과에 함께 넣고, 저장하지 않고 닫으면 지운다.
+    private val grabbedFrames = mutableListOf<EditedMedia>()
 
     private val _state = MutableStateFlow<VideoEditorUiState>(VideoEditorUiState.Loading)
     val state: StateFlow<VideoEditorUiState> = _state.asStateFlow()
@@ -459,6 +482,23 @@ internal class VideoEditorViewModel(
             logFailure("preview", error)
             return
         }
+        if (plan.clips.none { it.clip.freezeFrame }) return applyPreview(plan, project)
+        // 정지 화면은 원본 프레임 이미지가 있어야 재생할 수 있다. 이미지는 한 번만 만들고, 늦게 끝난 이전 계획은 엔진이 버린다.
+        viewModelScope.launch {
+            val prepared = try {
+                withContext(ioDispatcher) { stillFrames(plan) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                logFailure("preview", error as? FrameKitException ?: FrameKitException(EditorErrorCode.DECODE_FAILED, cause = error))
+                _previewFailed.value = true
+                return@launch
+            }
+            applyPreview(prepared, project)
+        }
+    }
+
+    private fun applyPreview(plan: VideoRenderPlan, project: VideoProject) {
         val duration = TimelineTimeMapper.durationUs(project.timeline)
         val position = (pendingSeekUs ?: engine.state.value.positionUs).coerceIn(0, max(0, duration - FRAME_US))
         pendingSeekUs = null
@@ -529,6 +569,8 @@ internal class VideoEditorViewModel(
         val ready = _state.value as? VideoEditorUiState.Ready ?: return
         if (ready.activeTool != null || ready.export != null || ready.transaction.isActive || ready.busy || tool !in config.enabledTools) return
         if (tool == VideoTool.WATERMARK && watermarkLocked) return
+        if (tool == VideoTool.TRANSITION) return
+        if (ready.clip.freezeFrame && tool in FREEZE_HIDDEN_TOOLS) return
         if (tool == VideoTool.FILTER) ensureFilterThumbnails(ready)
         if (tool.isDraft || tool == VideoTool.STICKER) engine.pause()
         if (tool.isGeometry) {
@@ -652,6 +694,8 @@ internal class VideoEditorViewModel(
             VideoTool.CANVAS -> setCanvas(CanvasSpec())
             // 문구는 두고 모양만 처음 값으로 되돌린다.
             VideoTool.WATERMARK -> updateWatermark { current -> (config.watermark?.template() ?: Watermark("")).copy(text = current.text) }
+            VideoTool.FRAME -> selectFreezeDuration(FreezeFrames.DEFAULT_DURATION_US)
+            VideoTool.TRANSITION -> Unit
             null -> Unit
         }
     }
@@ -1089,6 +1133,8 @@ internal class VideoEditorViewModel(
         val ready = _state.value as? VideoEditorUiState.Ready ?: return false
         if (ready.activeTool != null || ready.export != null || ready.transaction.isActive || VideoTool.TRIM !in config.enabledTools) return false
         val clip = ready.clips.firstOrNull { it.id == clipId } ?: return false
+        // 정지 화면의 길이는 넣을 때 정하며, 손잡이로 늘이면 원본 범위 계산이 맞지 않는다.
+        if (clip.freezeFrame) return false
         engine.pause()
         updateReady { it.copy(selectedClipId = clipId, selectedAudioId = null, originalSelected = false, transaction = it.transaction.begin()) }
         trimEdge = edge
@@ -1144,15 +1190,158 @@ internal class VideoEditorViewModel(
 
     /** 타임라인에서 배경 음악·음성 조각을 고른다. `null`이면 고르기를 푼다. */
     fun selectAudio(id: String?) = updateReady { ready ->
-        if (ready.activeTool != null) ready else ready.copy(selectedAudioId = id, originalSelected = false, muteSelection = null, selectedOverlayId = null, selectedMaskId = null)
+        if (ready.activeTool != null) ready else ready.copy(selectedAudioId = id, originalSelected = false, muteSelection = null, selectedOverlayId = null, selectedMaskId = null, selectedBoundaryId = null)
     }
 
     /** 클립의 원본 소리 줄을 고른다. */
     fun selectOriginal(clipId: String) = updateReady { ready ->
-        if (ready.activeTool != null) ready else ready.copy(selectedClipId = clipId, originalSelected = true, selectedAudioId = null, muteSelection = null)
+        if (ready.activeTool != null) ready else ready.copy(selectedClipId = clipId, originalSelected = true, selectedAudioId = null, muteSelection = null, selectedBoundaryId = null)
     }
 
-    fun clearTimelineSelection() = updateReady { it.copy(selectedAudioId = null, originalSelected = false, muteSelection = null) }
+    fun clearTimelineSelection() = updateReady { it.copy(selectedAudioId = null, originalSelected = false, muteSelection = null, selectedBoundaryId = null) }
+
+    // ---- 클립 경계 전환 ----
+
+    /** 전환을 고칠 수 있으면 `true`. 클립이 둘 이상이고 호스트가 켰을 때다. */
+    val transitionsEnabled: Boolean get() = VideoTool.TRANSITION in config.enabledTools && multiClip
+
+    /** 타임라인에서 클립 [afterClipId] 뒤의 경계를 고른다. 전환이 보이도록 그 앞쪽으로 재생 위치를 옮긴다. */
+    fun selectBoundary(afterClipId: String) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (!transitionsEnabled || ready.activeTool != null || ready.export != null || ready.transaction.isActive) return
+        val index = ready.clips.indexOfFirst { it.id == afterClipId }
+        if (index < 0 || index >= ready.clips.lastIndex) return
+        updateReady { it.copy(selectedBoundaryId = afterClipId, selectedAudioId = null, originalSelected = false, muteSelection = null) }
+        val window = VideoTransitions.windows(ready.displayed.timeline).firstOrNull { it.transition.afterClipId == afterClipId }
+        engine.pause()
+        seekTo(window?.window?.startUs ?: TimelineTimeMapper.clipStarts(ready.displayed.timeline)[index + 1])
+    }
+
+    /** 고른 경계의 전환 종류를 바꾼다. `null`이면 전환을 뺀다. 실행 취소 한 단계다. */
+    fun setTransition(kind: TransitionKind?) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val id = ready.selectedBoundaryId ?: return
+        val existing = VideoTransitions.after(ready.displayed.timeline, id)
+        if (existing?.kind == kind) return
+        commitImmediate { p -> p.copy(timeline = VideoTransitions.set(p.timeline, id, kind?.let { ClipTransition(id, it, existing?.durationUs ?: ClipTransition.DEFAULT_DURATION_US) })) }
+    }
+
+    /** 고른 경계의 전환 길이(µs)를 바꾼다. 전환이 없으면 무시한다. */
+    fun setTransitionDuration(durationUs: Long) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val id = ready.selectedBoundaryId ?: return
+        val existing = VideoTransitions.after(ready.displayed.timeline, id) ?: return
+        val clamped = durationUs.coerceIn(ClipTransition.MIN_DURATION_US, ClipTransition.MAX_DURATION_US)
+        if (existing.durationUs == clamped) return
+        commitImmediate { p -> p.copy(timeline = VideoTransitions.set(p.timeline, id, existing.copy(durationUs = clamped))) }
+    }
+
+    // ---- 장면 사진·정지 화면 ----
+
+    /** 사진으로 담기를 보여 줄지. */
+    val frameGrabEnabled: Boolean get() = config.maxFrameGrabs > 0 && frameGrabber != null
+
+    /** 재생 위치의 장면을 결과와 같은 모습의 사진으로 담는다. 실행 취소 대상이 아니다. */
+    fun grabFrame() {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        val grabber = frameGrabber ?: return
+        if (ready.grabbingFrame || ready.export != null || ready.transaction.isActive) return
+        if (grabbedFrames.size >= config.maxFrameGrabs) return updateReady { it.copy(notice = VideoNotice.FRAME_LIMIT) }
+        engine.pause()
+        val position = engine.state.value.positionUs
+        val project = savedProject(ready.transaction.history.current)
+        updateReady { it.copy(grabbingFrame = true) }
+        viewModelScope.launch {
+            val notice = try {
+                val plan = withContext(ioDispatcher) { stillFrames(exportPlan(ready, project, request.export.maxShortSide)) }
+                grabbedFrames += grabber.grab(plan, position.coerceIn(0, max(0, ready.durationUs - FRAME_US)))
+                VideoNotice.FRAME_ADDED
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                logFailure("frame", error as? FrameKitException ?: FrameKitException(EditorErrorCode.UNKNOWN, cause = error))
+                VideoNotice.FRAME_FAILED
+            }
+            updateReady { it.copy(grabbingFrame = false, frameGrabs = grabbedFrames.size, notice = notice) }
+        }
+    }
+
+    /** 정지 화면 넣기에 쓸 길이(µs)를 고른다. */
+    fun selectFreezeDuration(durationUs: Long) = updateReady { it.copy(freezeDurationUs = durationUs.coerceIn(config.minClipDurationUs, FreezeFrames.MAX_DURATION_US)) }
+
+    /** 재생 위치의 장면으로 정지 화면을 만들어 그 자리에 넣는다. 실행 취소 한 단계다. */
+    fun insertFreezeFrame() {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (ready.export != null || ready.transaction.isActive || ready.busy) return
+        val duration = ready.freezeDurationUs
+        if (ready.durationUs + duration > config.maxTimelineDurationUs) return updateReady { it.copy(notice = VideoNotice.TIMELINE_FULL) }
+        val freezeId = newId()
+        val current = ready.transaction.history.current
+        val inserted = FreezeFrames.insert(current.timeline, engine.state.value.positionUs, duration, config.minClipDurationUs, freezeId, newId())
+            ?: return updateReady { it.copy(notice = VideoNotice.SPLIT_UNAVAILABLE) }
+        if (inserted.videoClips.size > config.maxClipCount) return updateReady { it.copy(notice = VideoNotice.CLIP_LIMIT) }
+        engine.pause()
+        commitImmediate { it.copy(timeline = inserted) }
+        updateReady { it.copy(selectedClipId = freezeId) }
+        (_state.value as? VideoEditorUiState.Ready)?.let { seekTo(it.clipStartUs) }
+    }
+
+    // ---- 저장 설정 ----
+
+    /** 이 기기에서 HEVC로 저장할 수 있으면 `true`. */
+    val hevcAvailable: Boolean by lazy { runCatching(hevcSupported).getOrDefault(false) }
+
+    /** 호스트가 정한 결과 파일 크기 상한(바이트). 없으면 `null`. */
+    val exportSizeLimit: Long? get() = request.export.maxFileSizeBytes
+
+    /**
+     * 저장 설정 화면의 해상도 선택지. 실제 짧은 변이 같은 선택지는 하나로 합친다.
+     *
+     * @return (요청할 짧은 변 상한, 실제 짧은 변) 목록. 작은 것부터.
+     */
+    fun saveResolutions(): List<Pair<Int, Int>> {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return emptyList()
+        val options = config.saveOptions ?: return emptyList()
+        val project = ready.transaction.history.current
+        return (options.resolutions + request.export.maxShortSide).distinct().sorted().mapNotNull { side ->
+            runCatching { exportPlan(ready, project, side).canvasSize }.getOrNull()?.let { side to minOf(it.width, it.height) }
+        }.distinctBy { it.second }
+    }
+
+    /** 저장 설정 화면에서 고른 값으로 계산한 예상. 계산할 수 없으면 `null`. */
+    fun saveEstimate(config: VideoExportConfig): VideoExportEstimate? {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return null
+        return runCatching { VideoExportEstimator.estimate(exportPlan(ready, ready.transaction.history.current, config.maxShortSide), config, hevcAvailable) }.getOrNull()
+    }
+
+    /** 저장 설정 화면의 처음 값. 호스트 설정에서 고를 수 없는 값은 가장 가까운 선택지로 바꾼다. */
+    fun initialSaveConfig(): VideoExportConfig {
+        val options = config.saveOptions
+        val export = request.export
+        val quality = if (options == null || export.quality in options.qualities) export.quality else options.qualities.last()
+        val codec = if (export.codec == VideoCodec.HEVC && (options?.allowHevc != false) && hevcAvailable) VideoCodec.HEVC else VideoCodec.H264
+        return export.copy(quality = quality, codec = codec)
+    }
+
+    fun dismissSaveSheet() = updateReady { it.copy(showSaveSheet = false) }
+
+    /** 저장 설정 화면에서 고른 [choice]로 저장한다. */
+    fun saveWith(choice: VideoExportConfig) {
+        updateReady { it.copy(showSaveSheet = false) }
+        startExport(choice)
+    }
+
+    private fun exportPlan(ready: VideoEditorUiState.Ready, project: VideoProject, maxShortSide: Int): VideoRenderPlan = VideoPlanFactory.create(
+        project,
+        ready.sources.mapValues { it.value.info },
+        ready.sources.mapValues { it.value.location } + ready.music.mapValues { it.value.location },
+        maxShortSide,
+        ready.music.mapValues { it.value.info },
+    )
+
+    // 잠긴 워터마크는 복원된 세션 등과 상관없이 저장할 때 항상 넣는다.
+    private fun savedProject(committed: VideoProject): VideoProject =
+        if (watermarkLocked) committed.copy(timeline = committed.timeline.copy(watermark = config.watermark?.initialWatermark)) else committed
 
     /** 고른 조각을 재생 위치에서 둘로 나눈다. */
     fun splitSelectedAudio() {
@@ -1572,7 +1761,8 @@ internal class VideoEditorViewModel(
     private fun VideoEditorUiState.Ready.fixSelection(): VideoEditorUiState.Ready =
         if (clips.any { it.id == selectedClipId }) this else copy(selectedClipId = clips.first().id)
 
-    fun save() {
+    /** @param showOptions `false`면 저장 설정 화면 없이 호스트 설정으로 바로 저장한다(혼합 편집 화면의 일괄 저장). */
+    fun save(showOptions: Boolean = true) {
         // 열린 도구의 초안은 저장 전에 적용한다. 사용자가 적용 버튼을 따로 누르지 않아도 보이는 그대로 저장된다.
         if ((_state.value as? VideoEditorUiState.Ready)?.activeTool?.isDraft == true) applyTool()
         val ready = _state.value as? VideoEditorUiState.Ready ?: return
@@ -1581,11 +1771,19 @@ internal class VideoEditorViewModel(
             return
         }
         // 결과를 이미 보냈거나 저장이 진행 중이면 두 번째 저장 요청은 무시한다.
-        if (_result.value != null || ready.export != null || exportJob?.isActive == true || ready.busy) return
+        if (_result.value != null || ready.export != null || exportJob?.isActive == true || ready.busy || ready.grabbingFrame) return
         engine.pause()
-        // 잠긴 워터마크는 복원된 세션 등과 상관없이 저장할 때 항상 넣는다.
-        val committed = ready.transaction.history.current
-        val snapshot = if (watermarkLocked) committed.copy(timeline = committed.timeline.copy(watermark = config.watermark?.initialWatermark)) else committed
+        if (showOptions && config.saveOptions != null) return updateReady { it.copy(showSaveSheet = true) }
+        startExport(request.export)
+    }
+
+    private fun startExport(exportConfig: VideoExportConfig) {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (_result.value != null || ready.export != null || exportJob?.isActive == true) return
+        val snapshot = savedProject(ready.transaction.history.current)
+        // 정한 파일 크기 안에 맞출 수 없으면 만들지 않고 알린다. 편집은 그대로 이어 간다.
+        val estimate = runCatching { VideoExportEstimator.estimate(exportPlan(ready, snapshot, exportConfig.maxShortSide), exportConfig, hevcAvailable) }.getOrNull()
+        if (estimate?.sizeLimitUnreachable == true) return updateReady { it.copy(notice = VideoNotice.SIZE_UNREACHABLE) }
         updateReady { it.copy(export = ExportUiState.Running(ExportStageUi.PREPARING)) }
         exportJob = viewModelScope.launch {
             try {
@@ -1595,8 +1793,11 @@ internal class VideoEditorViewModel(
                     ready.sources.mapValues { it.value.info },
                     ready.sources.mapValues { it.value.location } + ready.music.mapValues { it.value.location },
                     ready.music.mapValues { it.value.info },
+                    exportConfig,
                 ) { progress -> updateReady { current -> current.withProgress(progress) } }
-                finish(FrameKitResult.Success(media))
+                val photos = grabbedFrames.toList()
+                grabbedFrames.clear()
+                finish(FrameKitResult.Success(media, listOf(media) + photos))
             } catch (cancelled: CancellationException) {
                 updateReady { it.copy(export = null) }
                 withContext(NonCancellable) { session?.markExport(snapshot, running = false) }
@@ -1702,6 +1903,7 @@ internal class VideoEditorViewModel(
 
     private fun finish(result: FrameKitResult) {
         if (_result.value != null) return
+        discardGrabbedFrames()
         engine.pause()
         pendingRestore?.let { session?.discard(it) }
         session?.end()
@@ -1762,14 +1964,23 @@ internal class VideoEditorViewModel(
         Log.w(TAG, "$stage failed: code=${error.code} cause=${error.cause?.javaClass?.simpleName}$detail")
     }
 
+    // 결과로 넘기지 않은 장면 사진은 호스트가 받을 수 없으므로 지운다.
+    private fun discardGrabbedFrames() {
+        grabbedFrames.forEach { runCatching { deleteOutput(it.uri) } }
+        grabbedFrames.clear()
+    }
+
     override fun onCleared() {
         if (_result.value == null) session?.detach()
+        discardGrabbedFrames()
         engine.release()
         colorRenderer.release()
         closeables.forEach { runCatching { it.close() } }
     }
 
     private companion object {
+        // 정지 화면 클립에는 쓰지 않는 도구. 프레임 하나를 보여 주므로 구간·속도를 고칠 것이 없다.
+        val FREEZE_HIDDEN_TOOLS = setOf(VideoTool.TRIM, VideoTool.SPEED)
         const val TAG = "FrameKit"
         const val KEY_PICKED_URIS = "framekit_picked_video_uris"
         const val KEY_CAPTURE_PATH = "framekit_capture_video_path"

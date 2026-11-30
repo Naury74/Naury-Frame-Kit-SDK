@@ -37,13 +37,14 @@ import com.naury.framekit.ui.R as UiR
 
 /** 타임라인에서 소리 조각·원본 소리·끌 구간을 골랐으면 `true`. 이때는 도구 목록 대신 [TimelineSelectionPanel]을 보여 준다. */
 internal val VideoEditorUiState.Ready.hasTimelineSelection: Boolean
-    get() = selectedAudio != null || originalSelected || muteSelection != null
+    get() = selectedAudio != null || originalSelected || muteSelection != null || selectedBoundaryId != null
 
 /** 타임라인에서 무언가를 골랐을 때 도구 목록 자리에 보여 주는 동작. */
 @Composable
 internal fun TimelineSelectionPanel(state: VideoEditorUiState.Ready, viewModel: VideoEditorViewModel) {
     when {
         state.muteSelection != null -> MuteSelectionBar(viewModel)
+        state.selectedBoundaryId != null -> TransitionSelectionPanel(state, viewModel)
         state.selectedAudio != null -> AudioSelectionPanel(state, viewModel)
         state.originalSelected -> OriginalSelectionPanel(state, viewModel)
     }

@@ -37,6 +37,9 @@ import com.naury.framekit.ui.tool.StickerToolPanel
 import com.naury.framekit.ui.tool.TextToolPanel
 import com.naury.framekit.ui.video.contract.VideoEditorConfig
 import com.naury.framekit.ui.video.timeline.TimelineClip
+import com.naury.framekit.ui.video.timeline.TimelineBoundary
+import com.naury.framekit.core.video.VideoTransitions
+import android.text.format.Formatter
 import com.naury.framekit.ui.video.timeline.TimelineItem
 import com.naury.framekit.ui.video.timeline.TimelineItemKind
 import com.naury.framekit.ui.video.tool.TimedRangeRow
@@ -210,6 +213,13 @@ private fun ReadyContent(state: VideoEditorUiState.Ready, viewModel: VideoEditor
         VideoNotice.CLEARED -> stringResource(R.string.framekit_cleared)
         VideoNotice.LOUDNESS_MATCHED -> stringResource(R.string.framekit_loudness_matched)
         VideoNotice.LOUDNESS_UNAVAILABLE -> stringResource(R.string.framekit_loudness_unavailable)
+        VideoNotice.SIZE_UNREACHABLE -> stringResource(
+            R.string.framekit_video_size_unreachable,
+            Formatter.formatShortFileSize(LocalContext.current, viewModel.exportSizeLimit ?: 0L),
+        )
+        VideoNotice.FRAME_ADDED -> stringResource(R.string.framekit_frame_photo_added)
+        VideoNotice.FRAME_FAILED -> stringResource(R.string.framekit_frame_failed)
+        VideoNotice.FRAME_LIMIT -> stringResource(R.string.framekit_frame_photo_limit)
         null -> null
     }
     val undoLabel = stringResource(UiR.string.framekit_action_undo)
@@ -327,6 +337,7 @@ private fun ReadyContent(state: VideoEditorUiState.Ready, viewModel: VideoEditor
         // 확인창 제목과 버튼에 열려 있는 도구 이름을 넣는다(툴바와 같은 이름).
         ApplyDraftDialog(toolName = state.activeTool?.railItem()?.label.orEmpty(), onApply = viewModel::applyDraftFromDialog, onDiscard = viewModel::discardDraftFromDialog, onKeepEditing = viewModel::dismissDraftDialog)
     }
+    if (state.showSaveSheet) VideoSaveSheet(viewModel)
     if (state.showDiscardDialog) {
         DiscardChangesDialog(onDiscard = viewModel::confirmDiscard, onKeepEditing = viewModel::dismissDiscard)
     }
@@ -449,7 +460,7 @@ private fun PlaybackRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
             modifier = Modifier.weight(1f),
         )
         // 소리 도구를 열지 않고도 바로 음소거할 수 있게 재생 줄에 둔다. 한 번 누를 때마다 실행 취소 한 단계다.
-        if (state.source.metadata.hasAudio && VideoTool.AUDIO in viewModel.config.enabledTools && state.export == null) {
+        if (state.source.metadata.hasAudio && !state.clip.freezeFrame && VideoTool.AUDIO in viewModel.config.enabledTools && state.export == null) {
             val muted = state.clip.muted
             KIconButton(
                 painterResource(if (muted) UiR.drawable.framekit_ic_volume_off else UiR.drawable.framekit_ic_volume),
@@ -509,11 +520,21 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     val starts = TimelineTimeMapper.clipStarts(project.timeline)
     val clips = project.timeline.videoClips.mapIndexed { index, clip ->
         val size = state.sources[clip.source]?.info?.metadata?.uprightSize
-        TimelineClip(clip.id, clip.source, clip.sourceRange, clip.speed, starts[index], clip.outputDurationUs, size?.let { it.width.toFloat() / it.height } ?: 1f)
+        TimelineClip(clip.id, clip.source, clip.sourceRange, clip.speed, starts[index], clip.outputDurationUs, size?.let { it.width.toFloat() / it.height } ?: 1f, clip.freezeFrame)
+    }
+    // 클립 경계 표시. 도구를 열지 않았을 때만 눌러 전환을 고친다.
+    val windows = VideoTransitions.windows(project.timeline)
+    val boundaries = if (viewModel.transitionsEnabled && state.activeTool == null && state.export == null) {
+        project.timeline.videoClips.dropLast(1).mapIndexed { index, clip ->
+            val window = windows.firstOrNull { it.transition.afterClipId == clip.id }
+            TimelineBoundary(clip.id, starts[index + 1], window != null, clip.id == state.selectedBoundaryId, window?.window)
+        }
+    } else {
+        emptyList()
     }
     // 원본 소리 줄: 소리가 있는 클립만 그리고, 꺼 둔 구간은 출력 시간으로 바꿔 보여 준다.
     val originals = project.timeline.videoClips.mapIndexedNotNull { index, clip ->
-        if (state.sources[clip.source]?.info?.metadata?.hasAudio != true) return@mapIndexedNotNull null
+        if (clip.freezeFrame || state.sources[clip.source]?.info?.metadata?.hasAudio != true) return@mapIndexedNotNull null
         val start = starts[index]
         val muted = TimeRanges.clip(clip.mutedRanges, clip.sourceRange).map {
             TimeRangeUs(start + ((it.startUs - clip.sourceRange.startUs) / clip.speed).toLong(), start + ((it.endExclusiveUs - clip.sourceRange.startUs) / clip.speed).toLong())
@@ -548,7 +569,7 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     }
     // TalkBack은 타임라인을 끌 수 없으므로 고른 클립 자르기·나누기·삭제와 클립 사이 이동을 동작으로 둔다.
     val clipIndex = state.clips.indexOfFirst { it.id == state.clip.id }
-    val canTrim = state.activeTool == null && VideoTool.TRIM in viewModel.config.enabledTools && state.export == null && !state.transaction.isActive
+    val canTrim = state.activeTool == null && VideoTool.TRIM in viewModel.config.enabledTools && state.export == null && !state.transaction.isActive && !state.clip.freezeFrame
     val canEditClips = state.activeTool == null && state.export == null && !state.busy && !state.transaction.isActive
     val trimLabels = listOf(
         Triple(R.string.framekit_timeline_start_earlier, TrimEdge.START, -NUDGE_US),
@@ -560,17 +581,22 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
     val nextLabel = stringResource(R.string.framekit_timeline_next_clip)
     val splitLabel = stringResource(R.string.framekit_clip_split)
     val deleteLabel = stringResource(R.string.framekit_clip_delete)
+    val transitionLabel = stringResource(R.string.framekit_transition)
     val accessibilityActions = buildList {
         if (canTrim) trimLabels.forEach { (label, edge, delta) -> add(CustomAccessibilityAction(label) { viewModel.nudgeSelectedClipEdge(edge, delta); true }) }
         if (canEditClips && clipIndex > 0) add(CustomAccessibilityAction(previousLabel) { viewModel.selectAdjacentClip(-1); true })
         if (canEditClips && clipIndex in 0 until state.clips.size - 1) add(CustomAccessibilityAction(nextLabel) { viewModel.selectAdjacentClip(1); true })
         if (canEditClips && viewModel.multiClip) add(CustomAccessibilityAction(splitLabel) { viewModel.splitAtPlayhead(); true })
         if (canEditClips && viewModel.multiClip && state.clips.size > 1) add(CustomAccessibilityAction(deleteLabel) { viewModel.deleteSelectedClip(); true })
+        // 끌기·누르기 대신 TalkBack에서 고른 클립 뒤의 경계 전환을 고칠 수 있게 한다.
+        if (canEditClips && viewModel.transitionsEnabled && clipIndex in 0 until state.clips.size - 1) {
+            add(CustomAccessibilityAction(transitionLabel) { viewModel.selectBoundary(state.clip.id); true })
+        }
     }
     TrackTimeline(
         clips = clips,
         selectedClipId = state.clip.id,
-        clipHandles = state.activeTool == null && VideoTool.TRIM in viewModel.config.enabledTools && state.export == null,
+        clipHandles = state.activeTool == null && VideoTool.TRIM in viewModel.config.enabledTools && state.export == null && !state.clip.freezeFrame,
         originals = originals,
         originalSelected = state.originalSelected,
         audio = audio,
@@ -605,9 +631,11 @@ private fun TimelineRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
             onDragAudio = viewModel::dragAudio,
             onEndAudioDrag = viewModel::endAudioDrag,
             onMoveMuteEdge = viewModel::moveMuteSelection,
+            onSelectBoundary = viewModel::selectBoundary,
         ),
         description = description,
         accessibilityActions = accessibilityActions,
+        boundaries = boundaries,
     )
 }
 
@@ -653,7 +681,11 @@ private fun ToolArea(
     scrollPanel: Boolean = false,
 ) {
     // 구간 자르기는 타임라인의 클립 손잡이로 하므로 도구 목록에서는 뺀다.
-    val tools = viewModel.config.enabledTools.filter { it != VideoTool.TRIM && (it != VideoTool.WATERMARK || !viewModel.watermarkLocked) }.sortedBy { it.ordinal }
+    // 전환은 타임라인의 클립 경계에서 고치므로 목록에 없고, 정지 화면 클립에는 속도 도구를 두지 않는다.
+    val tools = viewModel.config.enabledTools.filter {
+        it != VideoTool.TRIM && it != VideoTool.TRANSITION && (it != VideoTool.WATERMARK || !viewModel.watermarkLocked) &&
+            !(it == VideoTool.SPEED && state.clip.freezeFrame)
+    }.sortedBy { it.ordinal }
     AnimatedContent(
         targetState = state.activeTool,
         modifier = modifier.fillMaxWidth(),
@@ -719,7 +751,7 @@ private fun ToolArea(
                     // 조각별 조절은 타임라인에서 조각을 골라서 한다. 여기서는 추가만 한다.
                     val tracks = emptyMap<AudioRole, AudioTrackUi>()
                     AudioToolPanel(
-                        hasAudio = state.source.metadata.hasAudio,
+                        hasAudio = state.source.metadata.hasAudio && !state.clip.freezeFrame,
                         muted = state.clip.muted,
                         volume = state.clip.volume,
                         onMuted = viewModel::setMuted,
@@ -798,6 +830,10 @@ private fun ToolArea(
                         )
                     }
                 }
+                VideoTool.FRAME -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {
+                    FrameToolPanel(state, viewModel)
+                }
+                VideoTool.TRANSITION -> Unit
                 null -> when {
                     state.hasTimelineSelection -> TimelineSelectionPanel(state, viewModel)
                     tools.isEmpty() -> Unit
@@ -841,6 +877,8 @@ private fun VideoTool.railItem(): ToolRailItem<VideoTool> = when (this) {
     VideoTool.STICKER -> ToolRailItem(this, stringResource(UiR.string.framekit_tool_sticker), painterResource(UiR.drawable.framekit_ic_sticker))
     VideoTool.PRIVACY -> ToolRailItem(this, stringResource(UiR.string.framekit_tool_privacy), painterResource(UiR.drawable.framekit_ic_privacy))
     VideoTool.WATERMARK -> ToolRailItem(this, stringResource(UiR.string.framekit_tool_watermark), painterResource(UiR.drawable.framekit_ic_watermark))
+    VideoTool.TRANSITION -> ToolRailItem(this, stringResource(R.string.framekit_transition), painterResource(UiR.drawable.framekit_ic_duplicate))
+    VideoTool.FRAME -> ToolRailItem(this, stringResource(R.string.framekit_tool_frame), painterResource(R.drawable.framekit_ic_frame))
 }
 
 // 좁은 화면에서 재생 줄·타임라인·도구가 차지할 수 있는 최대 비율. 나머지는 미리보기 몫이다.

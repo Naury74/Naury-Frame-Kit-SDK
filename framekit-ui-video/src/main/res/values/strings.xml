@@ -80,4 +80,31 @@
     <string name="framekit_loudness_unavailable">Couldn\'t read the loudness yet. Try again in a moment.</string>
     <string name="framekit_duck_music">Lower music under voice</string>
     <string name="framekit_duck_music_help">Music gets quieter while a voice or recording plays, in the preview and the saved file.</string>
+    <string name="framekit_video_save_title">Save options</string>
+    <string name="framekit_video_save_resolution">Resolution</string>
+    <string name="framekit_video_save_quality">Quality</string>
+    <string name="framekit_video_quality_low">Low</string>
+    <string name="framekit_video_quality_standard">Standard</string>
+    <string name="framekit_video_quality_high">High</string>
+    <string name="framekit_video_save_estimate">About %1$s</string>
+    <string name="framekit_video_resolution_value" translatable="false">%1$dp</string>
+    <string name="framekit_video_codec_hevc">Smaller file (HEVC)</string>
+    <string name="framekit_video_codec_hevc_help">Some older devices and apps can\'t play HEVC.</string>
+    <string name="framekit_video_size_unreachable">Can\'t fit within %1$s. Shorten the video or choose a lower resolution.</string>
+    <string name="framekit_transition">Transition</string>
+    <string name="framekit_transition_fade_black">Fade through black</string>
+    <string name="framekit_transition_fade_white">Fade through white</string>
+    <string name="framekit_transition_remove">Remove transition</string>
+    <string name="framekit_transition_add">Add transition</string>
+    <string name="framekit_transition_duration">Length</string>
+    <string name="framekit_transition_help">Applies to the picture only. The sound continues.</string>
+    <string name="framekit_tool_frame">Frame</string>
+    <string name="framekit_frame_save_photo">Save as photo</string>
+    <string name="framekit_frame_photo_added">Photo added. It\'s delivered with the video when you save.</string>
+    <string name="framekit_frame_failed">Couldn\'t capture this frame.</string>
+    <string name="framekit_frame_freeze">Insert freeze frame</string>
+    <string name="framekit_frame_freeze_length">Freeze length</string>
+    <string name="framekit_frame_help">Uses the frame at the playhead.</string>
+    <string name="framekit_freeze_frame">Freeze frame</string>
+    <string name="framekit_frame_photo_limit">You\'ve reached the photo limit.</string>
 </resources>

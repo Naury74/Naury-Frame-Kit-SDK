@@ -29,7 +29,8 @@ public object VideoEditorEmbedding {
             viewModel.state.map { it.embedded() }.stateIn(viewModel.viewModelScope, SharingStarted.Eagerly, viewModel.state.value.embedded())
         override val result: StateFlow<FrameKitResult?> get() = viewModel.result
 
-        override fun save() = viewModel.save()
+        // 혼합 편집은 여러 항목을 한 번에 저장하므로 저장 설정 화면 없이 바로 저장한다.
+        override fun save() = viewModel.save(showOptions = false)
 
         override fun cancelExport() = viewModel.cancelExport()
 

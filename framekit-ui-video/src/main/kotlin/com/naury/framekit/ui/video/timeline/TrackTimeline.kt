@@ -122,6 +122,7 @@ internal class TrackTimelineActions(
     val onDragAudio: (Long) -> Unit,
     val onEndAudioDrag: () -> Unit,
     val onMoveMuteEdge: (TrimEdge, Long) -> Unit,
+    val onSelectBoundary: (String) -> Unit = {},
 )
 
 /**
@@ -131,6 +132,7 @@ internal class TrackTimelineActions(
  * - 눌러서 클립·원본 소리·소리 조각·텍스트를 고른다. 빈 음악·음성 줄을 누르면 추가한다.
  * - 고른 클립의 양 끝 손잡이를 끌면 그 자리에서 자르고, 고른 소리 조각은 끌어서 옮기거나 끝을 잘라 늘이고 줄인다.
  * - 원본 소리에서 끌 구간을 고르는 중이면 그 구간의 손잡이를 끌어 조절한다.
+ * - [boundaries]가 있으면 영상 줄의 클립 경계 표시를 눌러 그 경계의 전환을 고른다.
  *
  * @param clipHandles 고른 클립에 자르기 손잡이를 보일지.
  * @param accessibilityActions 타임라인 노드의 TalkBack 동작. 끌기 대신 고른 클립을 자르거나 옮겨 다닐 때 쓴다. 32개까지만 쓴다.
@@ -156,6 +158,7 @@ internal fun TrackTimeline(
     description: String,
     modifier: Modifier = Modifier,
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    boundaries: List<TimelineBoundary> = emptyList(),
 ) {
     val colors = FrameKitTheme.colors
     val density = LocalDensity.current
@@ -172,7 +175,7 @@ internal fun TrackTimeline(
     }
     val totalHeight = lanes.fold(0.dp) { sum, lane -> sum + laneHeight(lane) + LANE_GAP }
     val current by rememberUpdatedState(
-        Snapshot(clips, selectedClipId, clipHandles, originals, originalSelected, audio, selectedAudioId, items, muteSelection, durationUs, positionUs, lanes, actions),
+        Snapshot(clips, selectedClipId, clipHandles, originals, originalSelected, audio, selectedAudioId, items, muteSelection, durationUs, positionUs, lanes, actions, boundaries),
     )
     BoxWithConstraints(
         modifier
@@ -220,6 +223,7 @@ internal fun TrackTimeline(
             tiles.filter { it.key !in frames }.forEach { tile -> currentLoad(tile.source, tile.sourceTimeUs, thumbPx)?.let { frames[tile.key] = it } }
         }
         val handlePx = with(density) { HANDLE_TOUCH.toPx() }
+        val markerPx = with(density) { BOUNDARY_TOUCH.toPx() }
         val slopPx = with(density) { 10.dp.toPx() }
 
         Canvas(
@@ -293,7 +297,15 @@ internal fun TrackTimeline(
                             DragMode.SCRUB -> current.actions.onScrubEnd()
                             else -> Unit
                         }
-                        if (!moved) tap(s, lane, timeAt(down.position.x), slopPx / pxUs)
+                        if (!moved) {
+                            // 클립 경계 표시는 손잡이보다 작으므로 영상 줄에서 먼저 확인한다.
+                            val boundary = if (lane == TrackLane.VIDEO) s.boundaries.minByOrNull { abs(x(it.boundaryUs) - down.position.x) } else null
+                            if (boundary != null && abs(x(boundary.boundaryUs) - down.position.x) <= markerPx) {
+                                s.actions.onSelectBoundary(boundary.afterClipId)
+                            } else {
+                                tap(s, lane, timeAt(down.position.x), slopPx / pxUs)
+                            }
+                        }
                     }
                 },
         ) {
@@ -324,6 +336,24 @@ internal fun TrackTimeline(
                     drawRoundRect(colors.accent, Offset(left, videoTop), Size(right - left, videoPx), radius, style = Stroke(2.5.dp.toPx()))
                 }
                 if (selected && clipHandles) drawHandles(left, right, videoTop, videoPx, colors.accent)
+            }
+            // 클립 경계마다 표시를 둔다. 누르면 그 경계의 전환을 고르고, 전환이 덮는 구간도 함께 보인다.
+            boundaries.forEach { boundary ->
+                val bx = x(boundary.boundaryUs)
+                if (bx < -markerPx || bx > size.width + markerPx) return@forEach
+                boundary.window?.let { w ->
+                    drawRect(Color.Black.copy(alpha = 0.35f), Offset(x(w.startUs), videoTop), Size(x(w.endExclusiveUs) - x(w.startUs), videoPx))
+                }
+                val r = (if (boundary.selected) 10.dp else 8.dp).toPx()
+                val cy = videoTop + videoPx / 2
+                drawCircle(Color.Black.copy(alpha = 0.5f), r + 1.5.dp.toPx(), Offset(bx, cy))
+                drawCircle(if (boundary.hasTransition) colors.accent else colors.surface, r, Offset(bx, cy))
+                drawCircle(if (boundary.selected) Color.White else colors.foregroundMuted, r, Offset(bx, cy), style = Stroke(1.5.dp.toPx()))
+                if (!boundary.hasTransition) {
+                    val arm = r * 0.5f
+                    drawLine(colors.foreground, Offset(bx - arm, cy), Offset(bx + arm, cy), 1.5.dp.toPx())
+                    drawLine(colors.foreground, Offset(bx, cy - arm), Offset(bx, cy + arm), 1.5.dp.toPx())
+                }
             }
 
             // 원본 소리 줄
@@ -440,6 +470,7 @@ private data class Snapshot(
     val positionUs: Long,
     val lanes: List<TrackLane>,
     val actions: TrackTimelineActions,
+    val boundaries: List<TimelineBoundary>,
 )
 
 private enum class DragMode { NONE, SCRUB, CLIP_EDGE, AUDIO, MUTE_EDGE }
@@ -596,7 +627,7 @@ private fun visibleTrackTiles(clips: List<TimelineClip>, positionUs: Long, pxPer
         val last = kotlin.math.ceil(((width - left) / tileWidth).coerceAtMost(clipWidth / tileWidth)).toInt()
         (first until last.coerceAtLeast(first)).map { index ->
             val outputOffset = ((index + 0.5f) * tileWidth / pxPerUs).toLong().coerceIn(0, clip.outputDurationUs)
-            val sourceTime = clip.sourceRange.startUs + (outputOffset * clip.speed).toLong()
+            val sourceTime = if (clip.freezeFrame) clip.sourceRange.startUs else clip.sourceRange.startUs + (outputOffset * clip.speed).toLong()
             val bucket = sourceTime / BUCKET_US * BUCKET_US
             TrackTile("${clip.source.value}/$bucket", clip.id, clip.source, bucket, left + index * tileWidth, tileWidth)
         }
@@ -605,6 +636,7 @@ private fun visibleTrackTiles(clips: List<TimelineClip>, positionUs: Long, pxPer
 private val MUTED = Color(0xFF55555E)
 private val LANE_GAP = 2.dp
 private val HANDLE_TOUCH = 24.dp
+private val BOUNDARY_TOUCH = 18.dp
 private const val LABEL_HEIGHT_RATIO = 0.6f
 private const val MAX_FRAME_PX = 160
 private const val MAX_CUSTOM_ACTIONS = 32

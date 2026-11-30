@@ -11,6 +11,7 @@ import com.naury.framekit.core.geometry.CropAspectRatio
 import com.naury.framekit.core.history.HistoryTransaction
 import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.overlay.EmojiCatalog
+import com.naury.framekit.core.video.FreezeFrames
 import com.naury.framekit.core.video.TimelineTimeMapper
 import com.naury.framekit.core.video.VideoClip
 import com.naury.framekit.core.video.VideoProject
@@ -41,6 +42,11 @@ internal sealed interface VideoEditorUiState {
      * @property selectedAudioId 타임라인에서 고른 배경 음악·음성 조각. 고르면 아래에 그 조각의 동작이 나온다.
      * @property originalSelected 선택한 클립의 원본 소리 줄을 골랐으면 `true`(구간 음소거 등).
      * @property muteSelection 원본 소리에서 끌 구간을 고르는 중이면 그 구간(출력 시간 µs).
+     * @property selectedBoundaryId 타임라인에서 고른 클립 경계(앞 클립 id). 고르면 아래에 그 경계의 전환 선택이 나온다.
+     * @property showSaveSheet 저장 설정 화면을 띄웠으면 `true`.
+     * @property frameGrabs 사진으로 담은 장면 수. 영상을 저장하면 함께 전달된다.
+     * @property grabbingFrame 장면을 사진으로 만드는 중이면 `true`.
+     * @property freezeDurationUs 정지 화면 넣기에 쓸 길이(µs).
      */
     data class Ready(
         val sources: Map<SourceId, LoadedVideo>,
@@ -65,6 +71,11 @@ internal sealed interface VideoEditorUiState {
         val selectedAudioId: String? = null,
         val originalSelected: Boolean = false,
         val muteSelection: TimeRangeUs? = null,
+        val selectedBoundaryId: String? = null,
+        val showSaveSheet: Boolean = false,
+        val frameGrabs: Int = 0,
+        val grabbingFrame: Boolean = false,
+        val freezeDurationUs: Long = FreezeFrames.DEFAULT_DURATION_US,
     ) : VideoEditorUiState {
         val displayed: VideoProject get() = transaction.displayed
         val clips: List<VideoClip> get() = displayed.timeline.videoClips
@@ -129,6 +140,18 @@ internal enum class VideoNotice {
 
     /** 고른 영상이나 음악을 열 수 없다. */
     ADD_FAILED,
+
+    /** 저장 설정으로는 호스트가 정한 파일 크기 안에 맞출 수 없다. */
+    SIZE_UNREACHABLE,
+
+    /** 장면을 사진으로 담았다. */
+    FRAME_ADDED,
+
+    /** 장면을 사진으로 만들지 못했다. */
+    FRAME_FAILED,
+
+    /** 사진으로 담을 수 있는 장면 수에 도달했다. */
+    FRAME_LIMIT,
 
     /** 이전 세션의 일부 원본을 다시 열 수 없어 그 클립이나 음악을 빼고 복원했다. */
     PARTIALLY_RESTORED,

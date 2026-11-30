@@ -9,6 +9,7 @@ import com.naury.framekit.core.video.TimedPrivacyMask
 import com.naury.framekit.core.video.TimelineTimeMapper
 import com.naury.framekit.core.video.VideoClip
 import com.naury.framekit.core.video.VideoProject
+import com.naury.framekit.core.video.VideoTransitions
 
 /**
  * 영상 프로젝트의 클립·구간 항목을 고치는 순수 함수 모음. ViewModel 밖에 두어 직접 테스트한다.
@@ -34,11 +35,11 @@ internal object VideoTimelineEditing {
         return project.copy(timeline = TimelineTimeMapper.move(project.timeline, from, to))
     }
 
-    /** 클립을 지운다. 마지막 남은 클립은 지우지 않는다. */
+    /** 클립을 지운다. 마지막 남은 클립은 지우지 않고, 지운 클립 뒤의 전환도 뺀다. */
     fun remove(project: VideoProject, id: String): VideoProject {
         val clips = project.timeline.videoClips
         if (clips.size <= 1) return project
-        return clampTimed(project.copy(timeline = project.timeline.copy(videoClips = clips.filterNot { it.id == id })))
+        return clampTimed(project.copy(timeline = VideoTransitions.prune(project.timeline.copy(videoClips = clips.filterNot { it.id == id }))))
     }
 
     fun append(project: VideoProject, clips: List<VideoClip>): VideoProject =
