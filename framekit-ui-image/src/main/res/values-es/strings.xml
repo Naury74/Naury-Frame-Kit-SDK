@@ -82,4 +82,7 @@
     <string name="framekit_shape_dashed">Discontinua</string>
     <string name="framekit_shape_filled">Relleno</string>
     <string name="framekit_draw_shapes_help">Arrastra sobre la foto para dibujar. Toca una forma para moverla, cambiar su tamaño o su estilo.</string>
+    <string name="framekit_page_remove_title">¿Quitar esta foto?</string>
+    <string name="framekit_page_remove_message">Se perderán las ediciones de esta foto.</string>
+    <string name="framekit_page_remove_confirm">Quitar</string>
 </resources>

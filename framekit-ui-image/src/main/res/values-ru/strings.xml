@@ -83,4 +83,7 @@
     <string name="framekit_shape_dashed">Пунктир</string>
     <string name="framekit_shape_filled">Заливка</string>
     <string name="framekit_draw_shapes_help">Проведите по фото, чтобы нарисовать. Нажмите на фигуру, чтобы переместить её, изменить размер или стиль.</string>
+    <string name="framekit_page_remove_title">Убрать это фото?</string>
+    <string name="framekit_page_remove_message">Правки этого фото будут потеряны.</string>
+    <string name="framekit_page_remove_confirm">Убрать</string>
 </resources>

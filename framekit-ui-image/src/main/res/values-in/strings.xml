@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">Putus-putus</string>
     <string name="framekit_shape_filled">Isi</string>
     <string name="framekit_draw_shapes_help">Seret di atas foto untuk menggambar. Ketuk bentuk untuk memindahkan, mengubah ukuran, atau gayanya.</string>
+    <string name="framekit_page_remove_title">Keluarkan foto ini?</string>
+    <string name="framekit_page_remove_message">Hasil edit pada foto ini akan hilang.</string>
+    <string name="framekit_page_remove_confirm">Keluarkan</string>
 </resources>

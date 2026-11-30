@@ -601,10 +601,25 @@ internal class ImageEditorViewModel(
         _pageThumbnails.value = _pageThumbnails.value.toMap()
     }
 
-    /** 지금 사진을 빼고 이웃 사진을 연다. 마지막 한 장은 뺄 수 없다. */
+    /** 지금 사진을 빼고 이웃 사진을 연다. 편집한 사진이면 먼저 묻는다. 마지막 한 장은 뺄 수 없다. */
     fun removeCurrentPage() {
         val ready = _state.value as? ImageEditorUiState.Ready ?: return
         if (pages.size <= 1 || ready.export != null || ready.transaction.isActive) return
+        // 빼면 그 사진의 세션도 지워 되돌릴 수 없으므로, 편집했거나 문서로 편 사진은 확인을 받는다.
+        if (ready.isDirty || ready.documentRectified) return updateReady { it.copy(showRemovePageDialog = true) }
+        removePage()
+    }
+
+    fun confirmRemovePage() {
+        updateReady { it.copy(showRemovePageDialog = false) }
+        val ready = _state.value as? ImageEditorUiState.Ready ?: return
+        if (pages.size <= 1 || ready.export != null || ready.transaction.isActive) return
+        removePage()
+    }
+
+    fun dismissRemovePage() = updateReady { it.copy(showRemovePageDialog = false) }
+
+    private fun removePage() {
         val removed = pages.removeAt(pageIndex)
         recorders.remove(removed.id)?.end()
         _pageThumbnails.value = _pageThumbnails.value - removed.id

@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">점선</string>
     <string name="framekit_shape_filled">채우기</string>
     <string name="framekit_draw_shapes_help">사진 위를 끌어 그리세요. 그린 도형을 누르면 옮기거나 크기·모양을 바꿀 수 있어요.</string>
+    <string name="framekit_page_remove_title">이 사진을 뺄까요?</string>
+    <string name="framekit_page_remove_message">이 사진에 편집한 내용도 함께 사라집니다.</string>
+    <string name="framekit_page_remove_confirm">빼기</string>
 </resources>

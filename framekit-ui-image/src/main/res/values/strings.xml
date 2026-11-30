@@ -81,4 +81,7 @@
     <string name="framekit_shape_dashed">Dashed</string>
     <string name="framekit_shape_filled">Filled</string>
     <string name="framekit_draw_shapes_help">Drag on the photo to draw. Tap a shape to move, resize or restyle it.</string>
+    <string name="framekit_page_remove_title">Remove this photo?</string>
+    <string name="framekit_page_remove_message">The edits on this photo will be lost.</string>
+    <string name="framekit_page_remove_confirm">Remove</string>
 </resources>

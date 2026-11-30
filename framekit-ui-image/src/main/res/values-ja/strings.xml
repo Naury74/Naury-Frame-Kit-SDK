@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">点線</string>
     <string name="framekit_shape_filled">塗りつぶし</string>
     <string name="framekit_draw_shapes_help">写真の上をドラッグして描きます。描いた図形をタップすると移動やサイズ・スタイルの変更ができます。</string>
+    <string name="framekit_page_remove_title">この写真を外しますか？</string>
+    <string name="framekit_page_remove_message">この写真の編集内容も失われます。</string>
+    <string name="framekit_page_remove_confirm">外す</string>
 </resources>

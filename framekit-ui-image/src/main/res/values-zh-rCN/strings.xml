@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">虚线</string>
     <string name="framekit_shape_filled">填充</string>
     <string name="framekit_draw_shapes_help">在照片上拖动即可绘制。点按已绘制的形状可移动、调整大小或修改样式。</string>
+    <string name="framekit_page_remove_title">要移除此照片吗？</string>
+    <string name="framekit_page_remove_message">此照片的编辑内容也将丢失。</string>
+    <string name="framekit_page_remove_confirm">移除</string>
 </resources>

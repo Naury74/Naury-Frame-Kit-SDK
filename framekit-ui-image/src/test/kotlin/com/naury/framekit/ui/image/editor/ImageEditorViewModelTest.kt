@@ -1125,6 +1125,26 @@ class ImageEditorViewModelTest {
     }
 
     @Test
+    fun `removing an edited page asks first`() {
+        val inputs = EditorInput.Multiple(listOf(EditorInput.FileSource(sourceFile.absolutePath), EditorInput.FileSource(secondPhoto().absolutePath)))
+        val viewModel = viewModel(inputs)
+        viewModel.selectTool(ImageTool.ROTATE)
+        viewModel.rotateRight()
+        viewModel.applyTool()
+
+        viewModel.removeCurrentPage()
+        assertThat(ready(viewModel).showRemovePageDialog).isTrue()
+        viewModel.dismissRemovePage()
+        assertThat(ready(viewModel).pageCount).isEqualTo(2)
+
+        viewModel.removeCurrentPage()
+        viewModel.confirmRemovePage()
+        assertThat(ready(viewModel).pageCount).isEqualTo(1)
+        assertThat(ready(viewModel).showRemovePageDialog).isFalse()
+        assertThat(ready(viewModel).source.metadata.uprightSize.width).isEqualTo(120)
+    }
+
+    @Test
     fun `captured photo opens and an empty capture cancels`() {
         val target = File(context.cacheDir, "framekit/captures/test.jpg").apply { parentFile?.mkdirs(); delete() }
         val viewModel = viewModel(EditorInput.Capture(), captureFile = { target to Uri.fromFile(target) })

@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">เส้นประ</string>
     <string name="framekit_shape_filled">เติมสี</string>
     <string name="framekit_draw_shapes_help">ลากบนรูปเพื่อวาด แตะรูปทรงที่วาดแล้วเพื่อย้าย ปรับขนาด หรือเปลี่ยนรูปแบบ</string>
+    <string name="framekit_page_remove_title">นำรูปนี้ออกไหม</string>
+    <string name="framekit_page_remove_message">สิ่งที่แก้ไขในรูปนี้จะหายไปด้วย</string>
+    <string name="framekit_page_remove_confirm">นำออก</string>
 </resources>

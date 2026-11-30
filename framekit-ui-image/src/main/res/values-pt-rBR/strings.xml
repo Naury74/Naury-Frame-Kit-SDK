@@ -82,4 +82,7 @@
     <string name="framekit_shape_dashed">Tracejado</string>
     <string name="framekit_shape_filled">Preenchido</string>
     <string name="framekit_draw_shapes_help">Arraste sobre a foto para desenhar. Toque em uma forma para movê-la, redimensioná-la ou mudar o estilo.</string>
+    <string name="framekit_page_remove_title">Remover esta foto?</string>
+    <string name="framekit_page_remove_message">As edições desta foto serão perdidas.</string>
+    <string name="framekit_page_remove_confirm">Remover</string>
 </resources>

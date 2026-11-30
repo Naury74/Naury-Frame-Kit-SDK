@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">Nét đứt</string>
     <string name="framekit_shape_filled">Tô màu</string>
     <string name="framekit_draw_shapes_help">Kéo trên ảnh để vẽ. Chạm vào hình để di chuyển, đổi kích thước hoặc kiểu.</string>
+    <string name="framekit_page_remove_title">Bỏ ảnh này?</string>
+    <string name="framekit_page_remove_message">Nội dung đã chỉnh sửa trên ảnh này sẽ bị mất.</string>
+    <string name="framekit_page_remove_confirm">Bỏ</string>
 </resources>

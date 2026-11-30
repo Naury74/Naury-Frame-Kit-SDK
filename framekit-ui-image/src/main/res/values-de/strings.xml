@@ -81,4 +81,7 @@
     <string name="framekit_shape_dashed">Gestrichelt</string>
     <string name="framekit_shape_filled">Gefüllt</string>
     <string name="framekit_draw_shapes_help">Zum Zeichnen über das Foto ziehen. Tippe auf eine Form, um sie zu verschieben, ihre Größe oder ihren Stil zu ändern.</string>
+    <string name="framekit_page_remove_title">Dieses Foto entfernen?</string>
+    <string name="framekit_page_remove_message">Die Bearbeitungen an diesem Foto gehen verloren.</string>
+    <string name="framekit_page_remove_confirm">Entfernen</string>
 </resources>

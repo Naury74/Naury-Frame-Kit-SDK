@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -302,6 +303,19 @@ private fun ReadyContent(state: ImageEditorUiState.Ready, viewModel: ImageEditor
     }
     if (state.showDiscardDialog) {
         DiscardChangesDialog(onDiscard = viewModel::confirmDiscard, onKeepEditing = viewModel::dismissDiscard)
+    }
+    if (state.showRemovePageDialog) {
+        FrameKitDialog(
+            title = stringResource(R.string.framekit_page_remove_title),
+            message = stringResource(R.string.framekit_page_remove_message),
+            icon = Icons.Filled.Delete,
+            iconTint = FrameKitTheme.colors.error,
+            onDismiss = viewModel::dismissRemovePage,
+            actions = listOf(
+                DialogAction(stringResource(UiR.string.framekit_action_keep_editing), DialogActionStyle.PRIMARY, onClick = viewModel::dismissRemovePage),
+                DialogAction(stringResource(R.string.framekit_page_remove_confirm), DialogActionStyle.DESTRUCTIVE, onClick = viewModel::confirmRemovePage),
+            ),
+        )
     }
 }
 

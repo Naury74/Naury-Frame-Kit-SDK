@@ -36,6 +36,8 @@ internal sealed interface ImageEditorUiState {
         val showDiscardDialog: Boolean = false,
         val showDraftDialog: Boolean = false,
         val showModelDownloadDialog: Boolean = false,
+        /** 편집한 사진을 쪽 목록에서 빼기 전에 묻는 중이면 `true`. */
+        val showRemovePageDialog: Boolean = false,
         /** 문서 보정 도구에서 맞추는 네 모서리. 도구가 열려 있지 않으면 `null`. */
         val documentQuad: DocumentQuad? = null,
         /** 문서를 펴는 중이면 `true`. */

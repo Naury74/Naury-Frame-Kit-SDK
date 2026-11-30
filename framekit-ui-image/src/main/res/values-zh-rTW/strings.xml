@@ -80,4 +80,7 @@
     <string name="framekit_shape_dashed">虛線</string>
     <string name="framekit_shape_filled">填滿</string>
     <string name="framekit_draw_shapes_help">在相片上拖曳即可繪製。點一下已繪製的形狀可移動、調整大小或變更樣式。</string>
+    <string name="framekit_page_remove_title">要移除這張照片嗎？</string>
+    <string name="framekit_page_remove_message">這張照片的編輯內容也會遺失。</string>
+    <string name="framekit_page_remove_confirm">移除</string>
 </resources>

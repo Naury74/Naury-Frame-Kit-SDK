@@ -82,4 +82,7 @@
     <string name="framekit_shape_dashed">Pointillé</string>
     <string name="framekit_shape_filled">Rempli</string>
     <string name="framekit_draw_shapes_help">Faites glisser sur la photo pour dessiner. Touchez une forme pour la déplacer, la redimensionner ou changer son style.</string>
+    <string name="framekit_page_remove_title">Retirer cette photo ?</string>
+    <string name="framekit_page_remove_message">Les retouches de cette photo seront perdues.</string>
+    <string name="framekit_page_remove_confirm">Retirer</string>
 </resources>
