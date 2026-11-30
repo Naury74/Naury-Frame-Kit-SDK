@@ -278,7 +278,7 @@ FrameKitRequest(
 
 ### 자르기 제약
 
-`ImageEditorConfig.crop: CropConfig`. 영상 편집기 자르기에는 적용되지 않습니다.
+`ImageEditorConfig.crop: CropConfig`. 영상 편집기는 `VideoEditorConfig.crop`으로 같은 제약을 씁니다([영상 자르기 제약](#영상-자르기-제약)).
 
 | `CropConfig` | 기본값 | 내용 |
 | --- | --- | --- |
@@ -411,7 +411,7 @@ FrameKitRequest(
 | `decodeFailed` | 손상되었거나 빈 파일. 같은 파일로 다시 해도 안 되므로 `recoverable == false` | 다른 파일 선택 |
 | `unsupportedOperation` | 사진·영상을 섞고 `.reject`, 소리를 다른 종류와 섞음 | 입력 수정 |
 | `cameraUnavailable` | 카메라가 없음 | 사진 선택으로 대체 |
-| `sourceTooSmall` | 사진이 `CropConfig`의 최소 자르기 크기(비율 제약 포함)보다 작음 | 더 큰 사진 선택 |
+| `sourceTooSmall` | 사진·영상이 `CropConfig`의 최소 자르기 크기(비율 제약 포함)보다 작음 | 더 큰 사진·영상 선택 |
 
 저장 단계 오류(`insufficientMemory`, `insufficientStorage`, `encodeFailed`, `outputWriteFailed`)는 편집 화면의 다시 시도 창으로 처리됩니다. 저장 공간이 모자라면 `insufficientStorage`, 앱이 오래 뒤로 가 있거나 미디어 서비스가 끊겨 멈추면 `outputWriteFailed`(다시 시도)입니다. `resultUnavailable`은 Android와 코드를 맞추려고 둔 값이며 iOS에서는 나오지 않습니다. 여러 장을 저장하다 한 장이라도 실패하면 그 호출에서 만든 파일을 모두 지우므로 일부만 남지 않습니다.
 
@@ -526,6 +526,26 @@ FrameKitRequest(input: .pickMultiple(maxItems: 10), image: ImageEditorConfig(wat
 - 클립은 최대 `maxClipCount`개를 이어 붙이고, 재생 위치에서 나누고, 순서를 바꾸고, 지웁니다. 결과 전체 길이는 `maxTimelineDuration`(기본 10분, 최대 1시간)을 넘지 않습니다.
 - 결과: H.264(또는 HEVC) + AAC MP4(SDR). 원본보다 키우지 않고 긴 변은 4096을 넘지 않습니다.
 - HDR 영상은 SDR로 바꾸고 `hdrConvertedToSDR` 경고를, 초당 프레임을 줄였으면 `frameRateReduced` 경고를 붙입니다.
+- 보정 도구의 '자동'은 고른 클립의 재생 위치 프레임(재생 위치가 클립 밖이면 첫 프레임)을 자르기·회전대로 보고 노출·대비·밝은/어두운 영역·채도·색온도·색조를 정합니다. 실행 취소 한 단계이고 클립 전체에 같은 값이 들어갑니다.
+
+### 영상 자르기 제약
+
+`VideoEditorConfig.crop: CropConfig`. 옵션과 범위는 [사진의 자르기 제약](#자르기-제약)과 같고, 클립마다 따로 지킵니다.
+
+- `aspects`에 `.free`가 없으면 클립을 열거나 붙일 때 첫 비율의 가장 큰 가운데 자르기로 시작합니다(원본 비율이 목록에 있으면 그대로). 회전 도구로 90° 돌려도 비율을 유지합니다.
+- `minWidthPx`·`minHeightPx`는 각 클립의 자른 영역(원본 px)입니다. 손잡이와 수평 맞추기가 이 크기에서 멈춥니다.
+- 처음 연 영상이 최소 크기를 채우지 못하면 오류 화면을 보이고 `sourceTooSmall`로 끝납니다. 나중에 붙이는 영상이 작으면 붙이지 않고 알립니다.
+- `export.maxShortSide`가 최소 너비·높이 중 큰 값보다 작으면 `invalidConfiguration`입니다. 저장 설정 화면은 결과가 최소 크기보다 작아지는 해상도 선택지를 숨깁니다(`export.maxShortSide` 값은 남김).
+- 결과 화면 크기는 첫 클립의 자른 크기를 따르므로, 화면 비율 도구로 다른 비율을 고르거나 아주 길쭉하게 잘라 긴 변이 4096을 넘으면 결과가 최소 크기보다 작아질 수 있습니다. 결과 크기를 지켜야 하면 `.canvas`를 빼세요.
+- 세션을 이어 열 때 지금 제약에 맞지 않는 클립이 있으면 처음부터 엽니다.
+
+```swift
+// 1:1 프로필 영상, 최소 720×720 px
+VideoEditorConfig(
+    enabledTools: VideoTool.defaults.filter { $0 != .canvas },
+    crop: CropConfig(aspects: [.fixed(1, 1)], circleGuide: true, minWidthPx: 720, minHeightPx: 720)
+)
+```
 
 ### 영상 저장 설정
 
