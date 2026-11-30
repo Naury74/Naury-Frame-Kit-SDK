@@ -203,13 +203,23 @@ private fun ReadyContent(state: VideoEditorUiState.Ready, viewModel: VideoEditor
         null -> null
     }
     val undoLabel = stringResource(UiR.string.framekit_action_undo)
+    var offeringUndo by remember { mutableStateOf(false) }
     LaunchedEffect(state.notice) {
         if (noticeText != null) {
             val offerUndo = state.notice == VideoNotice.CLEARED
             viewModel.dismissNotice()
-            val result = snackbar.showSnackbar(noticeText, actionLabel = if (offerUndo) undoLabel else null, duration = SnackbarDuration.Short)
-            if (offerUndo && result == SnackbarResult.ActionPerformed) viewModel.undo()
+            offeringUndo = offerUndo
+            val result = try {
+                snackbar.showSnackbar(noticeText, actionLabel = if (offerUndo) undoLabel else null, duration = SnackbarDuration.Short)
+            } finally {
+                offeringUndo = false
+            }
+            if (offerUndo && result == SnackbarResult.ActionPerformed) viewModel.undoCleared()
         }
+    }
+    // 안내가 떠 있는 동안 다른 편집을 하면 실행 취소가 엉뚱한 단계를 되돌리지 않도록 안내를 닫는다.
+    LaunchedEffect(state.transaction.history, state.transaction.isActive) {
+        if (offeringUndo && !viewModel.canUndoCleared()) snackbar.currentSnackbarData?.dismiss()
     }
     val view = LocalView.current
     val exporting = state.export is ExportUiState.Running

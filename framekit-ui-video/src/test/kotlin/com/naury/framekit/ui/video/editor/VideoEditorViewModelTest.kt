@@ -226,6 +226,26 @@ class VideoEditorViewModelTest {
     }
 
     @Test
+    fun `undo from the reset notice only undoes the reset itself`() {
+        val viewModel = viewModel(durationUs = 10_000_000)
+        viewModel.selectTool(VideoTool.STICKER)
+        viewModel.addSticker(EmojiCatalog.assetId("😀"))
+        viewModel.resetTool()
+        assertThat(ready(viewModel).notice).isEqualTo(VideoNotice.CLEARED)
+        assertThat(viewModel.canUndoCleared()).isTrue()
+        viewModel.undoCleared()
+        assertThat(ready(viewModel).displayed.timeline.overlays).hasSize(1)
+
+        viewModel.resetTool()
+        viewModel.addSticker(EmojiCatalog.assetId("😀"))
+        // 초기화 뒤에 다른 편집이 있었으면 안내의 실행 취소는 아무것도 하지 않는다.
+        assertThat(viewModel.canUndoCleared()).isFalse()
+        viewModel.undoCleared()
+        assertThat(ready(viewModel).displayed.timeline.overlays).hasSize(1)
+        assertThat(ready(viewModel).transaction.history.canRedo).isFalse()
+    }
+
+    @Test
     fun `a tap does not create a mask and the limit is enforced`() {
         val viewModel = viewModel(durationUs = 10_000_000)
         viewModel.selectTool(VideoTool.PRIVACY)

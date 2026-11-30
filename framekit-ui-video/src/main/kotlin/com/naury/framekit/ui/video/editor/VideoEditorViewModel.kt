@@ -644,8 +644,27 @@ internal class VideoEditorViewModel(
         }
     }
 
+    // 초기화 직후의 기록. 안내의 실행 취소는 그 뒤로 기록이 바뀌지 않았을 때만 초기화를 되돌린다.
+    private var clearedHistory: EditHistory<VideoProject>? = null
+
     // 여러 항목을 한 번에 지운 초기화는 되돌리기 쉽도록 실행 취소를 안내한다.
-    private fun notifyCleared() = updateReady { it.copy(notice = VideoNotice.CLEARED) }
+    private fun notifyCleared() = updateReady {
+        clearedHistory = it.transaction.history
+        it.copy(notice = VideoNotice.CLEARED)
+    }
+
+    /** 초기화 안내의 실행 취소를 아직 쓸 수 있으면 `true`. 초기화 뒤에 다른 편집·실행 취소가 있었으면 `false`. */
+    fun canUndoCleared(): Boolean {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return false
+        return clearedHistory != null && clearedHistory === ready.transaction.history && !ready.transaction.isActive
+    }
+
+    /** 초기화 안내의 실행 취소. 초기화 뒤에 기록이 바뀌었으면 아무것도 하지 않는다. */
+    fun undoCleared() {
+        if (!canUndoCleared()) return
+        clearedHistory = null
+        undo()
+    }
 
     // ---- 클립 ----
 
