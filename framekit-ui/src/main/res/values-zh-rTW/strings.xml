@@ -214,4 +214,11 @@
     <string name="framekit_crop_min_size">至少 %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">這張照片小於所需尺寸。請選擇更大的照片。</string>
     <string name="framekit_overlay_limit">最多可加入 %d 個。</string>
+    <string name="framekit_sticker_add_image">新增照片</string>
+    <string name="framekit_sticker_image">圖片貼紙</string>
+    <string name="framekit_sticker_image_failed">無法新增這張圖片。</string>
+    <string name="framekit_privacy_find_faces">尋找人臉</string>
+    <string name="framekit_privacy_finding_faces">正在尋找人臉…</string>
+    <string name="framekit_privacy_no_faces">找不到人臉。</string>
+    <string name="framekit_privacy_faces_failed">無法尋找人臉，請再試一次。</string>
 </resources>

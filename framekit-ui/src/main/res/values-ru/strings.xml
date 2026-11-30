@@ -217,4 +217,11 @@
     <string name="framekit_crop_min_size">Не меньше %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">Это фото меньше нужного размера. Выберите фото побольше.</string>
     <string name="framekit_overlay_limit">Можно добавить не больше %d элементов.</string>
+    <string name="framekit_sticker_add_image">Добавить фото</string>
+    <string name="framekit_sticker_image">Стикер из изображения</string>
+    <string name="framekit_sticker_image_failed">Не удалось добавить это изображение.</string>
+    <string name="framekit_privacy_find_faces">Найти лица</string>
+    <string name="framekit_privacy_finding_faces">Поиск лиц…</string>
+    <string name="framekit_privacy_no_faces">Лица не найдены.</string>
+    <string name="framekit_privacy_faces_failed">Не удалось найти лица. Повторите попытку.</string>
 </resources>

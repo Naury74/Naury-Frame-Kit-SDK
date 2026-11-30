@@ -217,4 +217,11 @@
     <string name="framekit_crop_min_size">No mínimo %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">Esta foto é menor que o tamanho necessário. Escolha uma foto maior.</string>
     <string name="framekit_overlay_limit">Você pode adicionar até %d itens.</string>
+    <string name="framekit_sticker_add_image">Adicionar foto</string>
+    <string name="framekit_sticker_image">Figurinha de imagem</string>
+    <string name="framekit_sticker_image_failed">Não foi possível adicionar esta imagem.</string>
+    <string name="framekit_privacy_find_faces">Encontrar rostos</string>
+    <string name="framekit_privacy_finding_faces">Procurando rostos…</string>
+    <string name="framekit_privacy_no_faces">Nenhum rosto encontrado.</string>
+    <string name="framekit_privacy_faces_failed">Não foi possível procurar rostos. Tente novamente.</string>
 </resources>

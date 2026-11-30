@@ -214,4 +214,11 @@
     <string name="framekit_crop_min_size">%1$d × %2$d px 以上</string>
     <string name="framekit_error_source_too_small">必要なサイズより小さい写真です。もっと大きい写真を選択してください。</string>
     <string name="framekit_overlay_limit">追加できるのは %d 個までです。</string>
+    <string name="framekit_sticker_add_image">写真を追加</string>
+    <string name="framekit_sticker_image">画像ステッカー</string>
+    <string name="framekit_sticker_image_failed">この画像は追加できません。</string>
+    <string name="framekit_privacy_find_faces">顔を検出</string>
+    <string name="framekit_privacy_finding_faces">顔を検出しています…</string>
+    <string name="framekit_privacy_no_faces">顔が見つかりませんでした。</string>
+    <string name="framekit_privacy_faces_failed">顔を検出できませんでした。もう一度お試しください。</string>
 </resources>

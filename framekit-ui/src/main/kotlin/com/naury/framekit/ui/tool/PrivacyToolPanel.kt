@@ -14,9 +14,14 @@ import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.component.ValueSlider
 import com.naury.framekit.ui.design.FrameKitTheme
 import com.naury.framekit.ui.R
+import com.naury.kinetica.ui.KButton
+import com.naury.kinetica.ui.KTone
+import com.naury.kinetica.ui.KVariant
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
 import kotlin.math.roundToInt
 
-/** 모자이크/블러, 마스크 모양과 강도. 마스크는 캔버스에 한 손가락으로 그린다. */
+@Deprecated("이전 판과의 바이너리 호환용", level = DeprecationLevel.HIDDEN)
 @Composable
 public fun PrivacyToolPanel(
     settings: PrivacySettings,
@@ -24,7 +29,37 @@ public fun PrivacyToolPanel(
     modifier: Modifier = Modifier,
     shapes: List<PrivacyShape> = PrivacyShape.entries,
 ) {
+    PrivacyToolPanel(settings, onChange, modifier, shapes, onFindFaces = null)
+}
+
+/**
+ * 모자이크/블러, 마스크 모양과 강도. 마스크는 캔버스에 한 손가락으로 그린다.
+ *
+ * @param onFindFaces 사진 속 얼굴마다 지금 설정의 마스크를 놓는다. `null`이면 "얼굴 찾기"를 숨긴다.
+ * @param findingFaces 얼굴을 찾는 중이면 `true`. 그동안 "얼굴 찾기"를 누를 수 없다.
+ */
+@Composable
+public fun PrivacyToolPanel(
+    settings: PrivacySettings,
+    onChange: ((PrivacySettings) -> PrivacySettings) -> Unit,
+    modifier: Modifier = Modifier,
+    shapes: List<PrivacyShape> = PrivacyShape.entries,
+    onFindFaces: (() -> Unit)? = null,
+    findingFaces: Boolean = false,
+) {
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (onFindFaces != null) {
+            KButton(
+                text = stringResource(if (findingFaces) R.string.framekit_privacy_finding_faces else R.string.framekit_privacy_find_faces),
+                onClick = { if (!findingFaces) onFindFaces() },
+                variant = KVariant.Tonal,
+                tone = KTone.Neutral,
+                icon = Icons.Filled.Face,
+                loading = findingFaces,
+                fullWidth = true,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+        }
         ChoiceChips(
             options = listOf(true, false),
             selected = settings.mosaic,

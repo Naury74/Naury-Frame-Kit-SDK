@@ -214,4 +214,11 @@
     <string name="framekit_crop_min_size">อย่างน้อย %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">รูปนี้เล็กกว่าขนาดที่ต้องการ โปรดเลือกรูปที่ใหญ่กว่านี้</string>
     <string name="framekit_overlay_limit">เพิ่มได้สูงสุด %d รายการ</string>
+    <string name="framekit_sticker_add_image">เพิ่มรูปภาพ</string>
+    <string name="framekit_sticker_image">สติกเกอร์รูปภาพ</string>
+    <string name="framekit_sticker_image_failed">เพิ่มรูปภาพนี้ไม่ได้</string>
+    <string name="framekit_privacy_find_faces">ค้นหาใบหน้า</string>
+    <string name="framekit_privacy_finding_faces">กำลังค้นหาใบหน้า…</string>
+    <string name="framekit_privacy_no_faces">ไม่พบใบหน้า</string>
+    <string name="framekit_privacy_faces_failed">ค้นหาใบหน้าไม่ได้ โปรดลองอีกครั้ง</string>
 </resources>

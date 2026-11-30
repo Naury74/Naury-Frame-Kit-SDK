@@ -214,4 +214,11 @@
     <string name="framekit_crop_min_size">Minimal %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">Foto ini lebih kecil dari ukuran yang diperlukan. Pilih foto yang lebih besar.</string>
     <string name="framekit_overlay_limit">Kamu bisa menambahkan hingga %d item.</string>
+    <string name="framekit_sticker_add_image">Tambah foto</string>
+    <string name="framekit_sticker_image">Stiker gambar</string>
+    <string name="framekit_sticker_image_failed">Gambar ini tidak dapat ditambahkan.</string>
+    <string name="framekit_privacy_find_faces">Temukan wajah</string>
+    <string name="framekit_privacy_finding_faces">Mencari wajah…</string>
+    <string name="framekit_privacy_no_faces">Wajah tidak ditemukan.</string>
+    <string name="framekit_privacy_faces_failed">Tidak dapat mencari wajah. Coba lagi.</string>
 </resources>

@@ -214,4 +214,11 @@
     <string name="framekit_crop_min_size">Tối thiểu %1$d × %2$d px</string>
     <string name="framekit_error_source_too_small">Ảnh này nhỏ hơn kích thước cần thiết. Hãy chọn ảnh lớn hơn.</string>
     <string name="framekit_overlay_limit">Bạn có thể thêm tối đa %d mục.</string>
+    <string name="framekit_sticker_add_image">Thêm ảnh</string>
+    <string name="framekit_sticker_image">Nhãn dán hình ảnh</string>
+    <string name="framekit_sticker_image_failed">Không thể thêm hình ảnh này.</string>
+    <string name="framekit_privacy_find_faces">Tìm khuôn mặt</string>
+    <string name="framekit_privacy_finding_faces">Đang tìm khuôn mặt…</string>
+    <string name="framekit_privacy_no_faces">Không tìm thấy khuôn mặt nào.</string>
+    <string name="framekit_privacy_faces_failed">Không thể tìm khuôn mặt. Hãy thử lại.</string>
 </resources>
