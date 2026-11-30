@@ -121,12 +121,18 @@ extension VideoEditorModel: LayerToolHost {
         }
     }
 
-    func addSticker(_ assetId: String) {
+    func addSticker(_ assetId: String) { addSticker(assetId, widthRatio: 0.25) }
+
+    func addSticker(_ assetId: String, widthRatio: Double) {
         let id = "sticker-\(UUID().uuidString.prefix(8))"
         let range = defaultRange()
-        change { $0.overlays.append(TimedOverlay(overlay: Overlay(id: id, content: .sticker(assetId: assetId, widthRatio: 0.25)), range: range)) }
+        change { $0.overlays.append(TimedOverlay(overlay: Overlay(id: id, content: .sticker(assetId: assetId, widthRatio: widthRatio)), range: range)) }
         selectedOverlayId = id
     }
+
+    func placeImageSticker(_ assetId: String) { addSticker(assetId, widthRatio: ImageStickers.widthRatio(for: assetId, canvas: renderSize)) }
+
+    func showLayerNotice(_ key: String) { showNotice(key) }
 
     func transformSelected(from start: OverlayTransform, move: CGSize, scale: Double, rotation: Double) {
         let canvas = renderSize

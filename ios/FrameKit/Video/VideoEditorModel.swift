@@ -389,6 +389,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             session.discard()
             return false
         }
+        session.restoreImages(ImageStickers.names(in: (state.current.overlays + state.baseline.overlays).map(\.overlay)))
         phase = .loading
         Task {
             var opened: [VideoSource] = []
@@ -449,6 +450,7 @@ final class VideoEditorModel: ObservableObject, ColorToolHost {
             return file
         }
         let audio = session.audioFiles(audioSources, into: &files)
+        session.keepImages(ImageStickers.names(in: (history.current.overlays + history.baseline.overlays).map(\.overlay)), into: &files)
         session.save(VideoSessionState(sources: videos, audio: audio, current: history.current, baseline: history.baseline), files: files)
     }
 

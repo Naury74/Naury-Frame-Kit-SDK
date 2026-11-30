@@ -36,6 +36,8 @@ final class EditSession {
     private var linked: [String: String] = [:]
     private var masks: [ObjectIdentifier: (mask: CutoutMask, name: String)] = [:]
     private var lastWritten: Data?
+    /// media에 링크한 이미지 스티커 파일 이름.
+    private var keptImages = Set<String>()
     private let queue = DispatchQueue(label: "FrameKit.EditSession")
 
     /// - Parameters:
@@ -136,12 +138,45 @@ final class EditSession {
         return name
     }
 
+    /// 이미지 스티커 파일을 media에 같은 이름으로 링크하고 [files]에 넣는다. 이미 링크한 파일은 다시 하지 않는다.
+    func keepImages(_ names: Set<String>, into files: inout Set<String>) {
+        files.formUnion(names)
+        let fresh = names.subtracting(keptImages)
+        guard !fresh.isEmpty else { return }
+        keptImages.formUnion(fresh)
+        let media = media
+        let sources = fresh.compactMap { name in ImageStickers.url(name: name).map { (name, $0) } }
+        queue.async {
+            try? FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+            for (name, url) in sources where !FileManager.default.fileExists(atPath: media.appendingPathComponent(name).path) {
+                _ = Self.link(url, to: media.appendingPathComponent(name))
+            }
+        }
+    }
+
+    /// media에 남긴 이미지 스티커 파일을 임시 폴더의 같은 이름으로 되살린다. 없는 파일은 건너뛰고 그 스티커는 그리지 않는다.
+    func restoreImages(_ names: Set<String>) {
+        let media = media
+        queue.sync {
+            for name in names {
+                guard let target = ImageStickers.url(name: name) else { continue }
+                let source = media.appendingPathComponent(name)
+                guard FileManager.default.fileExists(atPath: source.path) else { continue }
+                if !FileManager.default.fileExists(atPath: target.path) { _ = Self.link(source, to: target) }
+                // 오래된 임시 파일 정리에 지워지지 않게 날짜를 새로 한다.
+                try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: target.path)
+            }
+        }
+        keptImages.formUnion(names)
+    }
+
     /// 편집 값을 쓴다. 앞서 쓴 것과 같으면 건너뛴다. [files]에 없는 media 파일은 지운다.
     func save<State: Codable>(_ state: State, files: Set<String>) {
         let envelope = Envelope(version: Self.version, kind: kind, fingerprint: fingerprint, state: state)
         guard let data = try? JSONEncoder().encode(envelope), data != lastWritten else { return }
         lastWritten = data
         masks = masks.filter { files.contains($0.value.name) }
+        keptImages = keptImages.intersection(files)
         let directory = directory, file = file, media = media
         queue.async {
             do {
@@ -163,6 +198,7 @@ final class EditSession {
         lastWritten = nil
         linked = [:]
         masks = [:]
+        keptImages = []
         let directory = directory
         queue.async { try? FileManager.default.removeItem(at: directory) }
     }

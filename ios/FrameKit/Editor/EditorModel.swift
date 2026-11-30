@@ -88,6 +88,10 @@ final class EditorModel: ObservableObject {
     /// 이 기기에서 배경 제거를 할 수 있으면 `true`. 확인이 끝나기 전에는 도구를 보이지 않는다.
     @Published var cutoutAvailable = false
     @Published var cutoutError: EditorError?
+    /// 오려 낸 피사체를 스티커로 만드는 중.
+    @Published var makingSubjectSticker = false
+    /// 이 편집기에서 만든 이미지 스티커(오려 낸 피사체). 어느 장에든 붙일 수 있다.
+    @Published var imageStickerIds: [String] = [] { didSet { persistSession() } }
 
     /// 미리 보기 결과(현재 편집, 출력 화면 크기).
     @Published var rendered: CGImage?
@@ -452,6 +456,9 @@ final class EditorModel: ObservableObject {
 
     private func restored(_ state: ImageSessionState, _ items: [OpenedPage]) {
         guard let session, !delivered else { items.forEach { $0.source.close() }; return }
+        let overlays = state.pages.flatMap { $0.current.overlays + $0.baseline.overlays }
+        let stickers = (state.imageStickers ?? []).compactMap(ImageStickers.name(of:))
+        session.restoreImages(ImageStickers.names(in: overlays).union(stickers))
         var restored: [EditorPage] = []
         for (saved, item) in zip(state.pages, items) {
             var current = saved.current, baseline = saved.baseline
@@ -472,6 +479,7 @@ final class EditorModel: ObservableObject {
                                        thumbnail: item.thumbnail))
         }
         pages = restored
+        imageStickerIds = (state.imageStickers ?? []).filter { ImageStickers.image(for: $0) != nil }
         pageIndex = min(max(0, state.pageIndex), pages.count - 1)
         working = nil
         activeTool = nil
@@ -502,7 +510,10 @@ final class EditorModel: ObservableObject {
             return ImageSessionState.Page(file: file, current: page.history.current, baseline: page.history.baseline,
                                           cutout: mask(page.history.current.cutout), baselineCutout: mask(page.history.baseline.cutout))
         }
-        session.save(ImageSessionState(pages: saved, pageIndex: pageIndex), files: files)
+        let overlays = pages.flatMap { $0.history.current.overlays + $0.history.baseline.overlays }
+        let stickers = imageStickerIds.compactMap(ImageStickers.name(of:))
+        session.keepImages(ImageStickers.names(in: overlays).union(stickers), into: &files)
+        session.save(ImageSessionState(pages: saved, pageIndex: pageIndex, imageStickers: imageStickerIds), files: files)
     }
 
     // MARK: - 여러 장

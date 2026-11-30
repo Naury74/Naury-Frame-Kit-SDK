@@ -13,6 +13,11 @@ protocol LayerToolHost: AnyObject, ObservableObject {
     var stickerCategory: Int { get set }
     var customStickerIds: [String] { get }
     func addSticker(_ assetId: String)
+    /// 스티커 패널 앞에 보일 이미지 스티커(이 편집기에서 만든 것). 없으면 빈 목록.
+    var imageStickerIds: [String] { get }
+    /// 이미지 스티커를 그림 비율에 맞는 크기로 넣고 고른다.
+    func placeImageSticker(_ assetId: String)
+    func showLayerNotice(_ key: String)
     var privacy: PrivacySettings { get set }
     var privacyModes: [PrivacySettings.Mode] { get }
     var watermarkDraft: WatermarkSpec? { get }
@@ -38,6 +43,22 @@ protocol LayerToolHost: AnyObject, ObservableObject {
     func commitGesture()
     func deleteSelected()
     func duplicateSelected()
+}
+
+extension LayerToolHost {
+    var imageStickerIds: [String] { [] }
+
+    /// 사진 선택기에서 고른 그림을 줄여 임시 폴더에 남기고 스티커로 넣는다. 읽지 못하면 안내만 띄운다.
+    func addImageSticker(from provider: NSItemProvider) {
+        let box = ImageStickers.ProviderBox(provider: provider)
+        Task { @MainActor in
+            guard let id = await Task.detached(priority: .userInitiated, operation: { await ImageStickers.importItem(box) }).value else {
+                self.showLayerNotice("sticker_image_failed")
+                return
+            }
+            self.placeImageSticker(id)
+        }
+    }
 }
 
 extension EditorModel: LayerToolHost {
@@ -368,10 +389,13 @@ struct StickerPanel<Host: LayerToolHost>: View {
         return result
     }
 
+    @State private var picking = false
+
     var body: some View {
         let groups = groups
         let index = min(model.stickerCategory, max(0, groups.count - 1))
         VStack(spacing: 8) {
+            imageRow
             chips(groups.indices.map(String.init), selected: String(index), title: { strings(groups[Int($0)!].key) }) {
                 model.stickerCategory = Int($0) ?? 0
             }
@@ -398,6 +422,45 @@ struct StickerPanel<Host: LayerToolHost>: View {
                 }
                 .frame(height: 184)
             }
+        }
+        .sheet(isPresented: $picking) {
+            PhotoPicker(limit: 1) { providers in
+                picking = false
+                if let provider = providers.first { model.addImageSticker(from: provider) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    /// 사진 추가 단추와 이 편집기에서 만든 이미지 스티커.
+    private var imageRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { picking = true } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: "plus").font(.system(size: 20))
+                        Text(strings("sticker_add_image")).scaledFont(11).lineLimit(1)
+                    }
+                    .foregroundStyle(theme.foreground)
+                    .frame(width: 64, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(theme.raised))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressFadeStyle())
+                ForEach(model.imageStickerIds, id: \.self) { assetId in
+                    Button { model.placeImageSticker(assetId) } label: {
+                        Group {
+                            if let image = ImageStickers.image(for: assetId) { Image(uiImage: image).resizable().scaledToFit().padding(4) }
+                        }
+                        .frame(width: 56, height: 56)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(theme.raised))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressFadeStyle())
+                    .accessibilityLabel(strings("sticker_image"))
+                }
+            }
+            .padding(.horizontal, 16)
         }
     }
 }

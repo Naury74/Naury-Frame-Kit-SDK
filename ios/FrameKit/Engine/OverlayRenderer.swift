@@ -354,8 +354,10 @@ enum StickerAssets {
 
     static func label(for assetId: String) -> String? { lock.withLock { labels[assetId] } }
 
+    /// 호스트 스티커이거나 이미지 스티커([ImageStickers])의 그림.
     static func image(for assetId: String) -> UIImage? {
-        lock.withLock { images[assetId] }
+        if assetId.hasPrefix(ImageStickers.prefix) { return ImageStickers.image(for: assetId) }
+        return lock.withLock { images[assetId] }
     }
 
     static var ids: [String] { lock.withLock { Array(images.keys).sorted() } }

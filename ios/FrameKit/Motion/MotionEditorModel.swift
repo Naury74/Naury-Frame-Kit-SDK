@@ -294,6 +294,7 @@ final class MotionEditorModel: ObservableObject {
             session.discard()
             return false
         }
+        session.restoreImages(ImageStickers.names(in: (state.current.overlays + state.baseline.overlays).map(\.overlay)))
         phase = .loading
         Task {
             var audio: [AudioSource] = []
@@ -331,6 +332,7 @@ final class MotionEditorModel: ObservableObject {
             return file
         }
         let audio = session.audioFiles(audioSources, into: &files)
+        session.keepImages(ImageStickers.names(in: (history.current.overlays + history.baseline.overlays).map(\.overlay)), into: &files)
         session.save(MotionSessionState(sources: images, audio: audio, current: history.current, baseline: history.baseline), files: files)
     }
 
@@ -1062,11 +1064,17 @@ extension MotionEditorModel: LayerToolHost {
         }
     }
 
-    func addSticker(_ assetId: String) {
+    func addSticker(_ assetId: String) { addSticker(assetId, widthRatio: 0.25) }
+
+    func addSticker(_ assetId: String, widthRatio: Double) {
         let id = "sticker-\(UUID().uuidString.prefix(8))"
-        change { $0.overlays.append(MotionOverlay(overlay: Overlay(id: id, content: .sticker(assetId: assetId, widthRatio: 0.25)))) }
+        change { $0.overlays.append(MotionOverlay(overlay: Overlay(id: id, content: .sticker(assetId: assetId, widthRatio: widthRatio)))) }
         selectedOverlayId = id
     }
+
+    func placeImageSticker(_ assetId: String) { addSticker(assetId, widthRatio: ImageStickers.widthRatio(for: assetId, canvas: renderSize)) }
+
+    func showLayerNotice(_ key: String) { showNotice(key) }
 
     func transformSelected(from start: OverlayTransform, move: CGSize, scale: Double, rotation: Double) {
         let canvas = renderSize

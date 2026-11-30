@@ -12,6 +12,8 @@ struct ImageSessionState: Codable {
 
     var pages: [Page]
     var pageIndex: Int
+    /// 편집기에서 만든 이미지 스티커 id. 이전 판 세션에는 없다.
+    var imageStickers: [String]?
 }
 
 /// 소리 원본 파일과 보이는 이름.

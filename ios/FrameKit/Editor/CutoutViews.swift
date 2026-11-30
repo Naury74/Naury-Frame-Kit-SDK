@@ -21,6 +21,12 @@ struct CutoutPanel: View {
                     EditorButton(title: strings("cutout_remove_again"), systemImage: "wand.and.stars") { model.removeBackground() }
                     EditorButton(title: strings("cutout_restore"), systemImage: "arrow.uturn.backward", kind: .tonal) { model.restoreBackground() }
                 }
+                if model.makingSubjectSticker {
+                    ProgressView().tint(theme.accent)
+                } else {
+                    EditorButton(title: strings("cutout_use_as_sticker"), systemImage: "square.on.square", kind: .tonal) { model.useCutoutAsSticker() }
+                        .disabled(!model.canUseCutoutAsSticker)
+                }
             } else {
                 EditorButton(title: strings("cutout_remove"), systemImage: "wand.and.stars") { model.removeBackground() }
             }
