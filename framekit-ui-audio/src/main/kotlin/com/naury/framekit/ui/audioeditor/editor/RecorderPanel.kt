@@ -1,7 +1,10 @@
 package com.naury.framekit.ui.audioeditor.editor
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -77,7 +81,10 @@ import com.naury.framekit.ui.audioeditor.R
 import com.naury.framekit.ui.audioeditor.contract.RecordMode
 import com.naury.framekit.ui.component.ChoiceChips
 import com.naury.framekit.ui.design.FrameKitTheme
+import com.naury.kinetica.ui.KButton
 import com.naury.kinetica.ui.KLiveWaveform
+import com.naury.kinetica.ui.KTone
+import com.naury.kinetica.ui.KVariant
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
@@ -109,6 +116,7 @@ internal fun RecorderPanel(
     onActiveChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val colors = FrameKitTheme.colors
     val haptics = LocalHapticFeedback.current
     val hapticsOn = FrameKitTheme.config.enableHaptics
@@ -135,8 +143,11 @@ internal fun RecorderPanel(
     val activeChange by rememberUpdatedState(onActiveChange)
 
     fun hasPermission() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    // 다시 묻지 않게 거부됐으면 시스템이 창을 띄우지 않으므로 설정으로 보낸다.
+    var blocked by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         error = if (granted) null else R.string.framekit_audio_permission
+        blocked = !granted && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
     }
 
     fun start(next: RecState): Boolean {
@@ -189,7 +200,6 @@ internal fun RecorderPanel(
     }
 
     // 백그라운드에서는 마이크가 무음으로 들어오므로, 화면이 가려지면 이어 녹음할 수 있게 멈추거나 누르던 녹음을 마친다.
-    val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations == true) return@LifecycleEventEffect
         when (state) {
@@ -224,6 +234,14 @@ internal fun RecorderPanel(
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
+        if (blocked && error == R.string.framekit_audio_permission) {
+            KButton(
+                stringResource(R.string.framekit_audio_open_settings),
+                onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
+                variant = KVariant.Tonal,
+                tone = KTone.Neutral,
+            )
+        }
         val waveHeight = when {
             short -> 40.dp
             compact -> 64.dp

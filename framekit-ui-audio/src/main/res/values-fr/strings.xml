@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">L\'autorisation du micro est nécessaire pour enregistrer. Vous pouvez l\'accorder dans les Paramètres.</string>
+    <string name="framekit_audio_open_settings">Ouvrir les paramètres</string>
     <string name="framekit_audio_mic_failed">Impossible d\'utiliser le micro. Une autre app l\'utilise peut-être.</string>
     <string name="framekit_audio_paused">En pause</string>
     <string name="framekit_audio_recording">Enregistrement</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">Annuler</string>
     <string name="framekit_audio_redo">Rétablir</string>
     <string name="framekit_audio_play">Lire</string>
+    <string name="framekit_audio_skip_back">Reculer de 5 secondes</string>
+    <string name="framekit_audio_skip_forward">Avancer de 5 secondes</string>
     <string name="framekit_audio_pause_playback">Pause</string>
     <string name="framekit_audio_tool_record">Enregistrer</string>
     <string name="framekit_audio_tool_import">Ajouter un fichier</string>

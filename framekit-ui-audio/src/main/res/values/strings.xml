@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Microphone permission is needed to record. You can allow it in Settings.</string>
+    <string name="framekit_audio_open_settings">Open settings</string>
     <string name="framekit_audio_mic_failed">Couldn\'t use the microphone. Another app may be using it.</string>
     <string name="framekit_audio_paused">Paused</string>
     <string name="framekit_audio_recording">Recording</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">Undo</string>
     <string name="framekit_audio_redo">Redo</string>
     <string name="framekit_audio_play">Play</string>
+    <string name="framekit_audio_skip_back">5 seconds back</string>
+    <string name="framekit_audio_skip_forward">5 seconds forward</string>
     <string name="framekit_audio_pause_playback">Pause</string>
     <string name="framekit_audio_tool_record">Record</string>
     <string name="framekit_audio_tool_import">Add file</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">錄音需要麥克風權限，可以在設定中開啟。</string>
+    <string name="framekit_audio_open_settings">開啟設定</string>
     <string name="framekit_audio_mic_failed">無法使用麥克風，可能有其他應用程式正在使用。</string>
     <string name="framekit_audio_paused">已暫停</string>
     <string name="framekit_audio_recording">錄音中</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">復原</string>
     <string name="framekit_audio_redo">重做</string>
     <string name="framekit_audio_play">播放</string>
+    <string name="framekit_audio_skip_back">倒退 5 秒</string>
+    <string name="framekit_audio_skip_forward">前進 5 秒</string>
     <string name="framekit_audio_pause_playback">暫停</string>
     <string name="framekit_audio_tool_record">錄音</string>
     <string name="framekit_audio_tool_import">加入檔案</string>

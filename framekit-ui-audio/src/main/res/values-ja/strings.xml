@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">録音にはマイクの許可が必要です。設定で許可できます。</string>
+    <string name="framekit_audio_open_settings">設定を開く</string>
     <string name="framekit_audio_mic_failed">マイクを使用できませんでした。別のアプリが使用中の可能性があります。</string>
     <string name="framekit_audio_paused">一時停止中</string>
     <string name="framekit_audio_recording">録音中</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">元に戻す</string>
     <string name="framekit_audio_redo">やり直す</string>
     <string name="framekit_audio_play">再生</string>
+    <string name="framekit_audio_skip_back">5秒戻る</string>
+    <string name="framekit_audio_skip_forward">5秒進む</string>
     <string name="framekit_audio_pause_playback">一時停止</string>
     <string name="framekit_audio_tool_record">録音</string>
     <string name="framekit_audio_tool_import">ファイルを追加</string>

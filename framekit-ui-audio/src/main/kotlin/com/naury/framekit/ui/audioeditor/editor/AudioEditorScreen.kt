@@ -11,8 +11,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.naury.framekit.ui.component.DialogAction
+import com.naury.framekit.ui.component.DialogActionStyle
+import com.naury.framekit.ui.component.FrameKitDialog
 import com.naury.kinetica.ui.KSheet
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -279,7 +283,14 @@ private fun PlaybackRow(state: AudioEditorUiState.Ready, viewModel: AudioEditorV
                 enabled = history.canUndo && !state.transaction.isActive,
             )
         }
-        KButton("−5s", onClick = { viewModel.skip(-SKIP_US) }, variant = KVariant.Text, tone = KTone.Neutral)
+        val skipBack = stringResource(R.string.framekit_audio_skip_back)
+        KButton(
+            "−5s",
+            onClick = { viewModel.skip(-SKIP_US) },
+            modifier = Modifier.semantics { contentDescription = skipBack },
+            variant = KVariant.Text,
+            tone = KTone.Neutral,
+        )
         Box(
             Modifier
                 .size(64.dp)
@@ -295,7 +306,14 @@ private fun PlaybackRow(state: AudioEditorUiState.Ready, viewModel: AudioEditorV
                 modifier = Modifier.size(30.dp),
             )
         }
-        KButton("+5s", onClick = { viewModel.skip(SKIP_US) }, variant = KVariant.Text, tone = KTone.Neutral)
+        val skipForward = stringResource(R.string.framekit_audio_skip_forward)
+        KButton(
+            "+5s",
+            onClick = { viewModel.skip(SKIP_US) },
+            modifier = Modifier.semantics { contentDescription = skipForward },
+            variant = KVariant.Text,
+            tone = KTone.Neutral,
+        )
         if (viewModel.config.allowRedo) {
             KIconButton(
                 painterResource(UiR.drawable.framekit_ic_redo),
@@ -401,14 +419,16 @@ private fun ClipPanel(state: AudioEditorUiState.Ready, viewModel: AudioEditorVie
 
 /**
  * 녹음 시트. 끼워 넣기(뒤를 밀기)와 겹쳐 넣기를 고르고 녹음한다.
- * 화면 너비와 상관없이 아래쪽 시트로 띄우고, 끌어 내리기·바깥 누름·뒤로 가기로 닫는다. 닫으면 진행 중인 녹음은 버린다.
+ * 화면 너비와 상관없이 아래쪽 시트로 띄우고, 끌어 내리기·바깥 누름·뒤로 가기로 닫는다. 녹음 중이면 버릴지 먼저 묻는다.
  */
 @Composable
 private fun RecordSheet(target: RecordTarget, viewModel: AudioEditorViewModel) {
     val colors = FrameKitTheme.colors
     var visible by remember { mutableStateOf(true) }
+    var active by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     val title = stringResource(R.string.framekit_audio_record_title)
-    KSheet(visible = visible, onDismissRequest = { visible = false }, title = title, onDismissed = viewModel::closeRecordSheet) {
+    KSheet(visible = visible, onDismissRequest = { if (active) confirmDiscard = true else visible = false }, title = title, onDismissed = viewModel::closeRecordSheet) {
         // 글자를 크게 하거나 가로 화면이라 높이가 모자라면 스크롤한다.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -437,8 +457,23 @@ private fun RecordSheet(target: RecordTarget, viewModel: AudioEditorViewModel) {
                 compact = true,
                 onRecorded = viewModel::onRecorded,
                 onTooShort = viewModel::onRecordingTooShort,
+                onActiveChange = { active = it },
             )
         }
+    }
+    if (confirmDiscard) {
+        FrameKitDialog(
+            title = stringResource(R.string.framekit_audio_discard_recording),
+            onDismiss = { confirmDiscard = false },
+            actions = listOf(
+                DialogAction(stringResource(R.string.framekit_audio_keep_recording), DialogActionStyle.PRIMARY) { confirmDiscard = false },
+                DialogAction(stringResource(UiR.string.framekit_action_discard), DialogActionStyle.DESTRUCTIVE) {
+                    confirmDiscard = false
+                    // 시트가 내려가며 녹음 패널이 사라질 때 녹음을 지운다.
+                    visible = false
+                },
+            ),
+        )
     }
 }
 

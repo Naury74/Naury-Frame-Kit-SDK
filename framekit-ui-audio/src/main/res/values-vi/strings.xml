@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Cần quyền micrô để ghi âm. Bạn có thể cho phép trong Cài đặt.</string>
+    <string name="framekit_audio_open_settings">Mở Cài đặt</string>
     <string name="framekit_audio_mic_failed">Không thể dùng micrô. Có thể ứng dụng khác đang sử dụng.</string>
     <string name="framekit_audio_paused">Đã tạm dừng</string>
     <string name="framekit_audio_recording">Đang ghi âm</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">Hoàn tác</string>
     <string name="framekit_audio_redo">Làm lại</string>
     <string name="framekit_audio_play">Phát</string>
+    <string name="framekit_audio_skip_back">Lùi 5 giây</string>
+    <string name="framekit_audio_skip_forward">Tới 5 giây</string>
     <string name="framekit_audio_pause_playback">Tạm dừng</string>
     <string name="framekit_audio_tool_record">Ghi âm</string>
     <string name="framekit_audio_tool_import">Thêm tệp</string>

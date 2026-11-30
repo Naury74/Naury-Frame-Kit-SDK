@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">ต้องได้รับอนุญาตใช้ไมโครโฟนเพื่ออัดเสียง อนุญาตได้ในการตั้งค่า</string>
+    <string name="framekit_audio_open_settings">เปิดการตั้งค่า</string>
     <string name="framekit_audio_mic_failed">ใช้ไมโครโฟนไม่ได้ แอปอื่นอาจกำลังใช้อยู่</string>
     <string name="framekit_audio_paused">หยุดชั่วคราว</string>
     <string name="framekit_audio_recording">กำลังอัดเสียง</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">เลิกทำ</string>
     <string name="framekit_audio_redo">ทำซ้ำ</string>
     <string name="framekit_audio_play">เล่น</string>
+    <string name="framekit_audio_skip_back">ย้อนกลับ 5 วินาที</string>
+    <string name="framekit_audio_skip_forward">ข้ามไป 5 วินาที</string>
     <string name="framekit_audio_pause_playback">หยุดชั่วคราว</string>
     <string name="framekit_audio_tool_record">อัดเสียง</string>
     <string name="framekit_audio_tool_import">เพิ่มไฟล์</string>

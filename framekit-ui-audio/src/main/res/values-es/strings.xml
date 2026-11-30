@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Se necesita permiso del micrófono para grabar. Puedes permitirlo en Ajustes.</string>
+    <string name="framekit_audio_open_settings">Abrir Ajustes</string>
     <string name="framekit_audio_mic_failed">No se pudo usar el micrófono. Puede que otra app lo esté usando.</string>
     <string name="framekit_audio_paused">En pausa</string>
     <string name="framekit_audio_recording">Grabando</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">Deshacer</string>
     <string name="framekit_audio_redo">Rehacer</string>
     <string name="framekit_audio_play">Reproducir</string>
+    <string name="framekit_audio_skip_back">Retroceder 5 segundos</string>
+    <string name="framekit_audio_skip_forward">Avanzar 5 segundos</string>
     <string name="framekit_audio_pause_playback">Pausa</string>
     <string name="framekit_audio_tool_record">Grabar</string>
     <string name="framekit_audio_tool_import">Añadir archivo</string>

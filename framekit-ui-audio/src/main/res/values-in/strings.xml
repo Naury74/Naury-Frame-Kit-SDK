@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="framekit_audio_permission">Izin mikrofon diperlukan untuk merekam. Anda dapat mengizinkannya di Setelan.</string>
+    <string name="framekit_audio_open_settings">Buka Setelan</string>
     <string name="framekit_audio_mic_failed">Tidak dapat menggunakan mikrofon. Aplikasi lain mungkin sedang menggunakannya.</string>
     <string name="framekit_audio_paused">Dijeda</string>
     <string name="framekit_audio_recording">Merekam</string>
@@ -27,6 +28,8 @@
     <string name="framekit_audio_undo">Urungkan</string>
     <string name="framekit_audio_redo">Ulangi</string>
     <string name="framekit_audio_play">Putar</string>
+    <string name="framekit_audio_skip_back">Mundur 5 detik</string>
+    <string name="framekit_audio_skip_forward">Maju 5 detik</string>
     <string name="framekit_audio_pause_playback">Jeda</string>
     <string name="framekit_audio_tool_record">Rekam</string>
     <string name="framekit_audio_tool_import">Tambah file</string>
