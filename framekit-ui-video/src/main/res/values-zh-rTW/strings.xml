@@ -104,4 +104,5 @@
     <string name="framekit_frame_help">使用播放位置的畫面。</string>
     <string name="framekit_freeze_frame">定格畫面</string>
     <string name="framekit_frame_photo_limit">已達相片數量上限。</string>
+    <string name="framekit_video_too_small">這部影片小於所需尺寸。請選擇更大的影片。</string>
 </resources>

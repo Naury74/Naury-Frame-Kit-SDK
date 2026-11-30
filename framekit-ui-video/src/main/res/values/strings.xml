@@ -107,4 +107,5 @@
     <string name="framekit_frame_help">Uses the frame at the playhead.</string>
     <string name="framekit_freeze_frame">Freeze frame</string>
     <string name="framekit_frame_photo_limit">You\'ve reached the photo limit.</string>
+    <string name="framekit_video_too_small">This video is smaller than the required size. Choose a larger video.</string>
 </resources>

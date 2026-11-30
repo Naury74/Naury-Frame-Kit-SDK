@@ -104,4 +104,5 @@
     <string name="framekit_frame_help">재생 위치의 장면을 써요.</string>
     <string name="framekit_freeze_frame">정지 화면</string>
     <string name="framekit_frame_photo_limit">사진을 더 담을 수 없어요.</string>
+    <string name="framekit_video_too_small">필요한 크기보다 작은 영상이에요. 더 큰 영상을 골라 주세요.</string>
 </resources>

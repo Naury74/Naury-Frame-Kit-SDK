@@ -50,6 +50,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import android.graphics.Bitmap
+import org.robolectric.annotation.GraphicsMode
+import com.naury.framekit.android.result.EditorErrorCode
+import com.naury.framekit.core.geometry.CropAspectRatio
+import com.naury.framekit.core.geometry.CropHandle
+import com.naury.framekit.core.geometry.GeometryFrame
+import com.naury.framekit.ui.config.CropAspect
+import com.naury.framekit.ui.config.CropConfig
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -793,6 +801,101 @@ class VideoEditorViewModelTest {
         assertThat(viewModel.result.value).isNull()
     }
 
+    @Test
+    fun `fixed aspect starts each clip with a centered crop`() {
+        val viewModel = viewModel(durationUs = 5_000_000, config = VideoEditorConfig(crop = CropConfig(aspects = listOf(CropAspect.Fixed(1, 1)))))
+
+        val geometry = ready(viewModel).clip.effects.geometry
+        val size = GeometryFrame(PixelSize(640, 360), geometry).cropPixelSize(geometry.crop)
+        assertThat(size.width).isWithin(0.5).of(360.0)
+        assertThat(size.height).isWithin(0.5).of(360.0)
+        assertThat(ready(viewModel).isDirty).isFalse()
+    }
+
+    @Test
+    fun `crop tool only offers allowed ratios`() {
+        val viewModel = viewModel(durationUs = 5_000_000, config = VideoEditorConfig(crop = CropConfig(aspects = listOf(CropAspect.Fixed(4, 5), CropAspect.Fixed(1, 1)))))
+
+        viewModel.selectTool(VideoTool.CROP)
+        assertThat(ready(viewModel).cropAspect).isEqualTo(CropAspectRatio.Fixed(4, 5))
+        viewModel.selectAspect(CropAspectRatio.Fixed(16, 9))
+        assertThat(ready(viewModel).cropAspect).isEqualTo(CropAspectRatio.Fixed(4, 5))
+        viewModel.selectAspect(CropAspectRatio.Fixed(1, 1))
+        viewModel.applyTool()
+
+        val geometry = ready(viewModel).clip.effects.geometry
+        assertThat(GeometryFrame(PixelSize(640, 360), geometry).pixelAspect(geometry.crop)).isWithin(1e-3).of(1.0)
+        assertThat(viewModel.cropAspectOptions).hasSize(2)
+    }
+
+    @Test
+    fun `crop handles stop at the minimum size`() {
+        val viewModel = viewModel(durationUs = 5_000_000, config = VideoEditorConfig(crop = CropConfig(minWidthPx = 300, minHeightPx = 150)))
+
+        viewModel.selectTool(VideoTool.CROP)
+        viewModel.beginCropDrag(CropHandle.BOTTOM_RIGHT)
+        viewModel.dragCrop(-0.9, -0.9)
+        viewModel.endCropDrag()
+        viewModel.applyTool()
+
+        val geometry = ready(viewModel).clip.effects.geometry
+        val size = GeometryFrame(PixelSize(640, 360), geometry).cropPixelSize(geometry.crop)
+        assertThat(size.width).isAtLeast(299.9)
+        assertThat(size.height).isAtLeast(149.9)
+    }
+
+    @Test
+    fun `a video smaller than the minimum fails with SOURCE_TOO_SMALL`() {
+        val viewModel = viewModel(durationUs = 5_000_000, config = VideoEditorConfig(crop = CropConfig(aspects = listOf(CropAspect.Fixed(1, 1)), minWidthPx = 400, minHeightPx = 400)))
+
+        val failed = viewModel.state.value as VideoEditorUiState.LoadFailed
+        assertThat(failed.code).isEqualTo(EditorErrorCode.SOURCE_TOO_SMALL)
+        viewModel.requestClose()
+        assertThat((viewModel.result.value as FrameKitResult.Failure).error.code).isEqualTo(EditorErrorCode.SOURCE_TOO_SMALL)
+    }
+
+    @Test
+    fun `a session that breaks the crop constraints is not restored`() {
+        val savedState = SavedStateHandle()
+        val first = viewModel(durationUs = 10_000_000, savedState = savedState, sessions = sessions)
+        first.selectTool(VideoTool.SPEED)
+        first.selectSpeed(2.0)
+        first.applyTool()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val config = VideoEditorConfig(crop = CropConfig(aspects = listOf(CropAspect.Fixed(1, 1))))
+        val second = viewModel(durationUs = 10_000_000, config = config, savedState = savedState, sessions = sessions)
+
+        assertThat(ready(second).clip.speed).isEqualTo(1.0)
+        assertThat(ready(second).notice).isNull()
+    }
+
+    @Test
+    fun `crop config is validated against the export size`() {
+        fun invalid(config: VideoEditorConfig, export: VideoExportConfig = VideoExportConfig()) =
+            !VideoEditorRequest(EditorInput.FileSource(sourceFile.absolutePath), config = config, export = export).validate().isValid
+
+        assertThat(invalid(VideoEditorConfig(crop = CropConfig(circleGuide = true)))).isTrue()
+        assertThat(invalid(VideoEditorConfig(crop = CropConfig(aspects = emptyList())))).isTrue()
+        assertThat(invalid(VideoEditorConfig(crop = CropConfig(minWidthPx = 1200)), VideoExportConfig(maxShortSide = 1080))).isTrue()
+        assertThat(invalid(VideoEditorConfig(crop = CropConfig(listOf(CropAspect.Fixed(1, 1)), circleGuide = true, minWidthPx = 720, minHeightPx = 720)))).isFalse()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `auto adjust brightens a dark frame as one undo step`() {
+        val dark = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(30, 30, 30)) }
+        val viewModel = viewModel(durationUs = 5_000_000, frames = VideoFrameSource { _, _, _, _ -> dark.copy(Bitmap.Config.ARGB_8888, false) })
+
+        viewModel.selectTool(VideoTool.ADJUST)
+        viewModel.autoAdjust()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val history = ready(viewModel).transaction.history
+        assertThat(history.past).hasSize(1)
+        assertThat(history.current.timeline.videoClips.single().effects.adjustments.exposure).isGreaterThan(0.0)
+    }
+
     private fun fileUri(name: String): Uri = Uri.fromFile(File(context.cacheDir, "$name.mp4").apply { writeBytes(ByteArray(16)) })
 
     private fun locationOf(uri: Uri) = com.naury.framekit.android.source.SourceLocation.Content(uri).toString()
@@ -803,6 +906,7 @@ class VideoEditorViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         sessions: EditorSessionStore? = null,
         export: VideoExportConfig = VideoExportConfig(),
+        frames: VideoFrameSource = VideoFrameSource { _, _, _, _ -> null },
     ): VideoEditorViewModel {
         val registry = SessionSourceRegistry(context)
         val viewModel = VideoEditorViewModel(
@@ -829,7 +933,7 @@ class VideoEditorViewModelTest {
             readAudio = { id -> AudioSourceInfo(SourceMetadata(id, MediaType.AUDIO, "audio/mp4a-latm", PixelSize(0, 0), musicDurationUs, hasAudio = true), "audio/mp4a-latm") },
             describe = { "song.m4a" },
             previewEngineFactory = { engine },
-            frames = { _, _, _, _ -> null },
+            frames = frames,
             ioDispatcher = dispatcher,
             sessionStore = sessions,
             snapshotDebounceMillis = 0,

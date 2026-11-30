@@ -104,4 +104,5 @@
     <string name="framekit_frame_help">Memakai bingkai di posisi putar.</string>
     <string name="framekit_freeze_frame">Bingkai diam</string>
     <string name="framekit_frame_photo_limit">Batas foto sudah tercapai.</string>
+    <string name="framekit_video_too_small">Video ini lebih kecil dari ukuran yang diperlukan. Pilih video yang lebih besar.</string>
 </resources>

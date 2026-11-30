@@ -108,4 +108,5 @@
     <string name="framekit_frame_help">Utilise l\'image à la tête de lecture.</string>
     <string name="framekit_freeze_frame">Arrêt sur image</string>
     <string name="framekit_frame_photo_limit">Limite de photos atteinte.</string>
+    <string name="framekit_video_too_small">Cette vidéo est plus petite que la taille requise. Choisissez une vidéo plus grande.</string>
 </resources>

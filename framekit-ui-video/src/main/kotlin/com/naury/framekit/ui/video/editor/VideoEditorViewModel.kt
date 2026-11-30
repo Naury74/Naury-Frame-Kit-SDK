@@ -51,6 +51,7 @@ import com.naury.framekit.core.validation.VideoProjectValidator
 import com.naury.framekit.core.video.AudioClip
 import com.naury.framekit.core.video.AudioRole
 import com.naury.framekit.core.video.CanvasSpec
+import com.naury.framekit.core.video.ClipEffects
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.TimedOverlay
 import com.naury.framekit.core.video.TimedPrivacyMask
@@ -103,10 +104,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.random.Random
+import android.graphics.Canvas
+import android.graphics.Paint
+import com.naury.framekit.core.effect.AutoEnhance
+import com.naury.framekit.core.model.PixelSize
+import com.naury.framekit.core.geometry.Affine2D
+import com.naury.framekit.image.render.toAndroidMatrix
+import com.naury.framekit.ui.config.toCore
 
 /** 편집한 영상을 저장한다. 실제 앱에서는 [VideoExportCoordinator][com.naury.framekit.video.export.VideoExportCoordinator]다. */
 internal fun interface VideoExporter {
@@ -224,6 +234,11 @@ internal class VideoEditorViewModel(
     private var pendingRestore: SessionRecord? = null
 
     val config get() = request.config
+
+    // 호스트가 허용한 자르기 비율(core 값)과 최소 크기(원본 px). IO 스레드의 openVideo가 읽으므로 init보다 먼저 둔다.
+    private val cropAspects: List<CropAspectRatio> = request.config.crop.aspects.map { it.toCore() }
+    private val minCropWidth = request.config.crop.minWidthPx.toDouble()
+    private val minCropHeight = request.config.crop.minHeightPx.toDouble()
 
     /** 클립을 더 붙이거나 나눌 수 있는 설정이면 `true`. */
     val multiClip: Boolean get() = config.maxClipCount > 1
@@ -387,6 +402,7 @@ internal class VideoEditorViewModel(
         if ((info.metadata.durationUs ?: 0L) < config.minClipDurationUs) {
             throw FrameKitException(EditorErrorCode.INVALID_SOURCE, "Video is shorter than the minimum clip")
         }
+        startGeometry(info.metadata.uprightSize)
         return sourceId to LoadedVideo(info, location, input.toReference())
     }
 
@@ -419,12 +435,21 @@ internal class VideoEditorViewModel(
             val metadata = sources.mapValues { it.value.info.metadata } + music.mapValues { it.value.info.metadata }
             VideoProjectValidator.validate(project, metadata, config.minClipDurationUs).isValid &&
                 TimelineTimeMapper.durationUs(project.timeline) <= config.maxTimelineDurationUs &&
-                project.timeline.videoClips.size <= config.maxClipCount
+                project.timeline.videoClips.size <= config.maxClipCount &&
+                // 지금 자르기 제약에 맞지 않는 클립이 있으면 복원하지 않고 처음부터 연다.
+                project.timeline.videoClips.all { clip ->
+                    sources[clip.source]?.let { meetsCropConstraints(clip.effects.geometry, it.info.metadata.uprightSize) } == true
+                }
         }
         // 허용 길이보다 긴 영상은 앞부분만 남긴 채로 열고, 사용자가 구간을 옮겨 고른다.
         val duration = main.info.metadata.durationUs ?: 0L
         val firstClipId = restored?.timeline?.videoClips?.firstOrNull { it.source == mainId }?.id ?: newId()
-        val clip = VideoClip(firstClipId, mainId, TimeRangeUs(0, min(duration, config.maxTimelineDurationUs)))
+        val clip = VideoClip(
+            firstClipId,
+            mainId,
+            TimeRangeUs(0, min(duration, config.maxTimelineDurationUs)),
+            effects = ClipEffects(geometry = startGeometry(main.info.metadata.uprightSize)),
+        )
         val baseline = VideoProject(
             restored?.id ?: ProjectId(newId()),
             Timeline(listOf(clip), watermark = config.watermark?.initialWatermark),
@@ -586,7 +611,7 @@ internal class VideoEditorViewModel(
                     val start = draft.timeline.watermark ?: lastWatermark ?: config.watermark?.template() ?: Watermark("")
                     it.copy(activeTool = tool, transaction = begun.update(draft.copy(timeline = draft.timeline.copy(watermark = start))))
                 }
-                tool.isDraft -> it.copy(activeTool = tool, cropAspect = CropAspectRatio.Free, transaction = it.transaction.begin())
+                tool.isDraft -> it.copy(activeTool = tool, cropAspect = entryAspect(it), transaction = it.transaction.begin())
                 else -> it.copy(activeTool = tool, selectedMaskId = null, selectedOverlayId = null)
             }
         }
@@ -687,10 +712,14 @@ internal class VideoEditorViewModel(
                 clip.copy(sourceRange = TimeRangeUs(0, min(r.sourceDurationUs, (maxClipOutputUs(r, clip) * clip.speed).roundToLong())))
             }
             VideoTool.CROP -> {
-                updateReady { it.copy(cropAspect = CropAspectRatio.Free) }
-                updateDraftGeometry { r, geometry -> geometry.copy(crop = CropBoundsCalculator.maxCrop(frameOf(r, geometry), CropAspectRatio.Free)) }
+                // 자유 비율을 허용하지 않으면 첫 비율로 되돌린다.
+                val aspect = resetAspect
+                updateReady { it.copy(cropAspect = aspect) }
+                updateDraftGeometry { r, geometry -> geometry.copy(crop = CropBoundsCalculator.maxCrop(frameOf(r, geometry), aspect)) }
             }
-            VideoTool.ROTATE -> updateDraftGeometry { _, _ -> GeometryEdit() }
+            VideoTool.ROTATE -> updateDraftGeometry { r, _ ->
+                if (config.crop.allowsFree) GeometryEdit() else GeometryOperations.withAspect(r.source.metadata.uprightSize, GeometryEdit(), resetAspect)
+            }
             VideoTool.CANVAS -> setCanvas(CanvasSpec())
             // 문구는 두고 모양만 처음 값으로 되돌린다.
             VideoTool.WATERMARK -> updateWatermark { current -> (config.watermark?.template() ?: Watermark("")).copy(text = current.text) }
@@ -793,7 +822,7 @@ internal class VideoEditorViewModel(
                         throw cancelled
                     } catch (error: Exception) {
                         logFailure("add", error as? FrameKitException ?: FrameKitException(EditorErrorCode.DECODE_FAILED, cause = error))
-                        notice = VideoNotice.ADD_FAILED
+                        notice = if ((error as? FrameKitException)?.code == EditorErrorCode.SOURCE_TOO_SMALL) VideoNotice.CLIP_TOO_SMALL else VideoNotice.ADD_FAILED
                         null
                     }
                 }
@@ -808,7 +837,7 @@ internal class VideoEditorViewModel(
                     slots <= 0 -> notice = VideoNotice.CLIP_LIMIT
                     length < config.minClipDurationUs -> notice = VideoNotice.TIMELINE_FULL
                     else -> {
-                        added += VideoClip(newId(), id, TimeRangeUs(0, length))
+                        added += VideoClip(newId(), id, TimeRangeUs(0, length), effects = ClipEffects(geometry = startGeometry(loaded.info.metadata.uprightSize)))
                         remaining -= length
                         slots -= 1
                         session?.addSource(id, loaded.reference)
@@ -876,6 +905,8 @@ internal class VideoEditorViewModel(
     // ---- 자르기·회전 ----
 
     fun selectAspect(aspect: CropAspectRatio) {
+        // 자유 비율이 없으면 직접 입력도 없으므로 목록 밖 비율은 받지 않는다.
+        if (!config.crop.allowsFree && aspect !in cropAspects) return
         updateReady { it.copy(cropAspect = aspect) }
         updateDraftGeometry { ready, geometry -> GeometryOperations.withAspect(ready.source.metadata.uprightSize, geometry, aspect) }
     }
@@ -895,7 +926,7 @@ internal class VideoEditorViewModel(
                 CropAspectRatio.Free -> null
                 else -> CropBoundsCalculator.resolvePixelAspect(frame, ratio)
             }
-            geometry.copy(crop = CropHandleDrag.drag(frame, start, handle, dx, dy, aspect))
+            geometry.copy(crop = CropHandleDrag.drag(frame, start, handle, dx, dy, aspect, minCropWidth, minCropHeight))
         }
     }
 
@@ -909,12 +940,19 @@ internal class VideoEditorViewModel(
     fun rotateRight() = updateDraftGeometry { ready, geometry -> keepAspect(ready, GeometryOperations.rotateClockwise(geometry)) }
 
     // 자르기 중 90° 회전하면 프레임의 가로세로가 뒤바뀐다. 고른 비율 칩과 실제 프레임이 어긋나지 않도록 다시 맞춘다.
-    private fun keepAspect(ready: VideoEditorUiState.Ready, geometry: GeometryEdit): GeometryEdit =
-        if (ready.activeTool == VideoTool.CROP && ready.cropAspect != CropAspectRatio.Free) {
-            GeometryOperations.withAspect(ready.source.metadata.uprightSize, geometry, ready.cropAspect)
-        } else {
-            geometry
+    // 자유 비율을 허용하지 않으면 회전 도구에서도 돌리기 전 비율을 유지한다.
+    private fun keepAspect(ready: VideoEditorUiState.Ready, geometry: GeometryEdit): GeometryEdit {
+        val upright = ready.source.metadata.uprightSize
+        return when {
+            ready.activeTool == VideoTool.CROP && ready.cropAspect != CropAspectRatio.Free -> GeometryOperations.withAspect(upright, geometry, ready.cropAspect)
+            !config.crop.allowsFree -> {
+                val before = ready.clip.effects.geometry
+                val aspect = cropAspects.firstOrNull { matches(it, before, upright) } ?: cropAspects.first()
+                GeometryOperations.withAspect(upright, geometry, aspect)
+            }
+            else -> geometry
         }
+    }
 
     fun flipHorizontal() = updateDraftGeometry { _, geometry -> GeometryOperations.flipHorizontal(geometry) }
 
@@ -923,12 +961,56 @@ internal class VideoEditorViewModel(
     fun changeStraighten(degrees: Double) {
         val ready = _state.value as? VideoEditorUiState.Ready ?: return
         val start = straightenStart ?: ready.clip.effects.geometry.also { straightenStart = it }
-        updateDraftGeometry { current, _ -> GeometryOperations.withStraighten(current.source.metadata.uprightSize, start, degrees) }
+        updateDraftGeometry { current, geometry ->
+            val upright = current.source.metadata.uprightSize
+            val next = GeometryOperations.withStraighten(upright, start, degrees)
+            // 기울이면 자르기가 줄어든다. 최소 크기보다 작아지는 각도에서는 멈춘다.
+            if (CropBoundsCalculator.meetsSize(GeometryFrame(upright, next), next.crop, minCropWidth, minCropHeight)) next else geometry
+        }
     }
 
     fun finishStraighten() {
         straightenStart = null
     }
+
+    // ---- 자르기 제약 ----
+
+    // [geometry]의 자르기가 [aspect]와 같은 비율이면 `true`. 자유 비율은 늘 맞는다.
+    private fun matches(aspect: CropAspectRatio, geometry: GeometryEdit, upright: PixelSize): Boolean {
+        if (aspect == CropAspectRatio.Free) return true
+        val frame = GeometryFrame(upright, geometry)
+        return abs(frame.pixelAspect(geometry.crop) / CropBoundsCalculator.resolvePixelAspect(frame, aspect) - 1.0) < ASPECT_TOLERANCE
+    }
+
+    private fun meetsCropConstraints(geometry: GeometryEdit, upright: PixelSize): Boolean =
+        (config.crop.allowsFree || cropAspects.any { matches(it, geometry, upright) }) &&
+            CropBoundsCalculator.meetsSize(GeometryFrame(upright, geometry), geometry.crop, minCropWidth, minCropHeight)
+
+    /**
+     * 새 클립의 처음 기하. 자유 비율을 허용하지 않고 원본 비율이 목록에 맞지 않으면 첫 비율의 가장 큰 가운데 자르기다.
+     *
+     * @throws FrameKitException 그 자르기가 최소 크기를 채우지 못하면 `SOURCE_TOO_SMALL`.
+     */
+    private fun startGeometry(upright: PixelSize): GeometryEdit {
+        val aspect = if (config.crop.allowsFree || cropAspects.any { matches(it, GeometryEdit(), upright) }) null else cropAspects.first()
+        if (!CropBoundsCalculator.canFit(GeometryFrame(upright, GeometryEdit()), aspect ?: CropAspectRatio.Free, minCropWidth, minCropHeight)) {
+            throw FrameKitException(EditorErrorCode.SOURCE_TOO_SMALL, "Source is smaller than the minimum crop")
+        }
+        return aspect?.let { GeometryOperations.withAspect(upright, GeometryEdit(), it) } ?: GeometryEdit()
+    }
+
+    // 자르기 도구를 열 때 고를 비율. 자유 비율을 허용하면 자유, 아니면 지금 자르기와 맞는 비율(없으면 첫 비율)이다.
+    private fun entryAspect(ready: VideoEditorUiState.Ready): CropAspectRatio =
+        if (config.crop.allowsFree) {
+            CropAspectRatio.Free
+        } else {
+            cropAspects.firstOrNull { matches(it, ready.clip.effects.geometry, ready.source.metadata.uprightSize) } ?: cropAspects.first()
+        }
+
+    private val resetAspect: CropAspectRatio get() = if (config.crop.allowsFree) CropAspectRatio.Free else cropAspects.first()
+
+    /** 자르기 패널에 보일 비율. */
+    internal val cropAspectOptions: List<CropAspectRatio> get() = cropAspects
 
     // ---- 화면 비율 ----
 
@@ -938,6 +1020,60 @@ internal class VideoEditorViewModel(
     // ---- 보정·필터 ----
 
     fun selectAdjustment(kind: AdjustmentKind) = updateReady { it.copy(adjustKind = kind) }
+
+    private var autoJob: Job? = null
+
+    /**
+     * 선택한 클립의 재생 위치 프레임(위치가 클립 밖이면 클립 첫 프레임)을 자르기·회전대로 줄여 그린 뒤, 밝기 분포로
+     * 노출·대비·밝은/어두운 영역·채도·색온도·색조를 정해 실행 취소 한 단계로 넣는다. 다른 보정 값은 그대로 둔다.
+     */
+    fun autoAdjust() {
+        val ready = _state.value as? VideoEditorUiState.Ready ?: return
+        if (ready.activeTool != VideoTool.ADJUST || ready.transaction.isActive || ready.export != null || autoJob?.isActive == true) return
+        val clip = ready.clip
+        val offset = engine.state.value.positionUs - ready.clipStartUs
+        val sourceUs = if (offset in 0 until clip.outputDurationUs) TimelineTimeMapper.sourceTime(clip, offset) else clip.sourceRange.startUs
+        val upright = ready.source.metadata.uprightSize
+        val location = ready.location
+        autoJob = viewModelScope.launch {
+            val frame = frames.frame(location, clip.source.value, sourceUs, AUTO_SAMPLE_PX) ?: return@launch
+            val adjustments = withContext(ioDispatcher) {
+                try {
+                    AutoEnhance.adjustments(croppedPixels(frame, upright, clip.effects.geometry), clip.effects.adjustments)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+            } ?: return@launch
+            val current = _state.value as? VideoEditorUiState.Ready ?: return@launch
+            val target = current.clips.firstOrNull { it.id == clip.id } ?: return@launch
+            // 계산하는 사이 도구를 닫거나 다른 편집을 했으면 넣지 않는다.
+            if (current.activeTool != VideoTool.ADJUST || current.transaction.isActive || target.effects != clip.effects) return@launch
+            if (adjustments != clip.effects.adjustments) {
+                commitImmediate { Edit.updateClip(it, clip.id) { c -> c.copy(effects = c.effects.copy(adjustments = adjustments)) } }
+            }
+        }
+    }
+
+    // [frame](바로 세운 원본을 줄인 것)을 [geometry]의 자르기·회전대로 긴 변 [AUTO_SAMPLE_PX] 이하로 그려 ARGB 픽셀을 돌려준다.
+    private fun croppedPixels(frame: Bitmap, upright: PixelSize, geometry: GeometryEdit): IntArray {
+        val geometryFrame = GeometryFrame(upright, geometry)
+        val crop = geometryFrame.cropPixelSize(geometry.crop)
+        val scale = AUTO_SAMPLE_PX / max(crop.width, crop.height)
+        val output = PixelSize(max(1, (crop.width * scale).roundToInt()), max(1, (crop.height * scale).roundToInt()))
+        val matrix = geometryFrame.sourceToOutput(geometry.crop, output) *
+            Affine2D.scale(upright.width.toDouble() / frame.width, upright.height.toDouble() / frame.height)
+        val bitmap = Bitmap.createBitmap(output.width, output.height, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(bitmap).drawBitmap(frame, matrix.toAndroidMatrix(), Paint(Paint.FILTER_BITMAP_FLAG))
+            return IntArray(output.width * output.height).also { bitmap.getPixels(it, 0, output.width, 0, 0, output.width, output.height) }
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     fun changeAdjustment(display: Float) = updateGesture { ready, project ->
         val kind = ready.adjustKind
@@ -1303,8 +1439,12 @@ internal class VideoEditorViewModel(
         val ready = _state.value as? VideoEditorUiState.Ready ?: return emptyList()
         val options = config.saveOptions ?: return emptyList()
         val project = ready.transaction.history.current
+        val crop = config.crop
         return (options.resolutions + request.export.maxShortSide).distinct().sorted().mapNotNull { side ->
-            runCatching { exportPlan(ready, project, side).canvasSize }.getOrNull()?.let { side to minOf(it.width, it.height) }
+            runCatching { exportPlan(ready, project, side).canvasSize }.getOrNull()
+                // 호스트 기본 해상도가 아니면서 최소 자르기 크기보다 작게 줄이는 선택지는 뺀다.
+                ?.takeIf { side == request.export.maxShortSide || (it.width >= crop.minWidthPx && it.height >= crop.minHeightPx) }
+                ?.let { side to minOf(it.width, it.height) }
         }.distinctBy { it.second }
     }
 
@@ -1988,6 +2128,8 @@ internal class VideoEditorViewModel(
         const val SNAPSHOT_DEBOUNCE_MILLIS = 300L
         const val PREVIEW_SHORT_SIDE = 720
         const val FILTER_THUMBNAIL_PX = 160
+        const val AUTO_SAMPLE_PX = 256
+        const val ASPECT_TOLERANCE = 1e-3
         const val FRAME_US = 33_333L
         const val DEFAULT_ITEM_US = 3_000_000L
         const val MIN_MUSIC_US = 1_000_000L

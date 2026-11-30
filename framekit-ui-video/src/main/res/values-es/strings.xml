@@ -108,4 +108,5 @@
     <string name="framekit_frame_help">Usa el fotograma de la posición actual.</string>
     <string name="framekit_freeze_frame">Imagen fija</string>
     <string name="framekit_frame_photo_limit">Alcanzaste el límite de fotos.</string>
+    <string name="framekit_video_too_small">Este video es más pequeño que el tamaño necesario. Elige un video más grande.</string>
 </resources>

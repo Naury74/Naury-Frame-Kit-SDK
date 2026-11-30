@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.positionChanged
@@ -75,6 +76,8 @@ import kotlin.math.roundToInt
  *
  * 오버레이 좌표가 출력 캔버스와 일치하도록 surface를 맞춰진 콘텐츠 위에 정확히 배치한다.
  * 도구 밖에서는 탭하면 재생/일시정지가 전환된다.
+ *
+ * @param circleGuide 자르기 도구에서 틀 안에 원 안내선을 그린다.
  */
 @Composable
 internal fun VideoCanvas(
@@ -87,6 +90,7 @@ internal fun VideoCanvas(
     onTap: () -> Unit,
     playing: Boolean,
     modifier: Modifier = Modifier,
+    circleGuide: Boolean = false,
 ) {
     val colors = FrameKitTheme.colors
     val density = LocalDensity.current
@@ -295,6 +299,7 @@ internal fun VideoCanvas(
                             showHandles = state.activeTool == VideoTool.CROP,
                             zoom = zoom,
                         )
+                        if (circleGuide && state.activeTool == VideoTool.CROP) drawCircleGuide(cropFrame, zoom)
                     }
                     visibleMasks.forEach { drawMask(it, viewport, selected = it.mask.id == state.selectedMaskId, accent = colors.accent, zoom = zoom) }
                     if (visibleOverlays.isNotEmpty()) {
@@ -387,4 +392,18 @@ private fun DrawScope.drawMask(timed: TimedPrivacyMask, viewport: ViewportTransf
         drawCircle(Color.Black.copy(alpha = 0.4f), 9.dp.toPx() * unit, handle)
         drawCircle(accent, 7.dp.toPx() * unit, handle)
     }
+}
+
+// 자르기 틀에 내접하는 원 안내선. 원 밖은 호스트가 원으로 오릴 때 잘리는 곳이다. 결과는 사각형 그대로다.
+private fun DrawScope.drawCircleGuide(frame: RectN, zoom: Float) {
+    val unit = 1f / zoom.coerceAtLeast(1f)
+    val center = Offset(frame.centerX.toFloat(), frame.centerY.toFloat())
+    val radius = (minOf(frame.width, frame.height) / 2.0).toFloat()
+    val corners = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(frame.left.toFloat(), frame.top.toFloat(), frame.right.toFloat(), frame.bottom.toFloat()))
+        addOval(Rect(center, radius))
+    }
+    drawPath(corners, Color.Black.copy(alpha = 0.45f))
+    drawCircle(Color.White, radius, center, style = Stroke(1.5.dp.toPx() * unit))
 }

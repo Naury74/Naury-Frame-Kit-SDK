@@ -53,6 +53,11 @@ public data class VideoEditorRequest(
         listOf(config.validate(), export.validate(), ui.validate(), catalog.validate()).forEach { result ->
             if (result is ValidationResult.Invalid) issues += result.issues
         }
+        // 저장할 때 짧은 변 상한으로 줄이면 최소 자르기 크기를 지킬 수 없다.
+        val crop = config.crop
+        if (crop.hasMinimumSize && export.maxShortSide < maxOf(crop.minWidthPx, crop.minHeightPx)) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "video.crop.minWidthPx", "export.maxShortSide is smaller than the minimum crop")
+        }
         if (ui.uiFontId != null && catalog.fonts.none { it.id == ui.uiFontId }) {
             issues += ValidationIssue(ValidationCode.UNKNOWN_REFERENCE, "ui.uiFontId", "Font is not in the catalog")
         }

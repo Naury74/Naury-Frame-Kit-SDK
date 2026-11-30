@@ -108,4 +108,5 @@
     <string name="framekit_frame_help">Usa o quadro da posição atual.</string>
     <string name="framekit_freeze_frame">Quadro congelado</string>
     <string name="framekit_frame_photo_limit">Você atingiu o limite de fotos.</string>
+    <string name="framekit_video_too_small">Este vídeo é menor que o tamanho necessário. Escolha um vídeo maior.</string>
 </resources>

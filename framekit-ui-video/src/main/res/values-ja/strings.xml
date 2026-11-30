@@ -104,4 +104,5 @@
     <string name="framekit_frame_help">再生位置の場面を使います。</string>
     <string name="framekit_freeze_frame">静止画</string>
     <string name="framekit_frame_photo_limit">これ以上写真を追加できません。</string>
+    <string name="framekit_video_too_small">必要なサイズより小さい動画です。もっと大きい動画を選択してください。</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.naury.framekit.ui.video.contract
 
+import com.naury.framekit.ui.config.CropConfig
 import com.naury.framekit.ui.config.WatermarkConfig
 import android.os.Parcelable
 import com.naury.framekit.core.validation.ValidationCode
@@ -18,6 +19,9 @@ import kotlinx.parcelize.Parcelize
  * @property maxFrameGrabs 사진으로 저장할 수 있는 장면 수, `0..MAX_FRAME_GRABS`. 0이면 사진 저장을 숨긴다. 사진은 영상을 저장할 때
  *   `FrameKitResult.Success.outputs`에 영상 뒤로 담은 순서대로 들어가며(JPEG, `MediaType.IMAGE`), 저장하지 않고 닫으면 지운다.
  * @property watermark 호스트가 정하는 워터마크(미리 채울 문구, 열 때 바로 얹기, 잠금). 영상 처음부터 끝까지 들어간다.
+ * @property crop 자르기 비율·원 안내선·최소 크기 제약. 클립마다 따로 지키며, 최소 크기는 각 클립의 자른 영역(원본 px)이다.
+ *   원본이 최소 크기를 채우지 못하면 처음 영상은 `SOURCE_TOO_SMALL`로 실패하고, 나중에 붙이는 영상은 붙이지 않고 알린다.
+ *   [VideoEditorRequest.export]의 짧은 변 상한이 최소 너비·높이 중 큰 값보다 작으면 검증에 실패한다.
  */
 @Parcelize
 public data class VideoEditorConfig(
@@ -30,6 +34,7 @@ public data class VideoEditorConfig(
     val watermark: WatermarkConfig? = null,
     val saveOptions: VideoSaveOptions? = null,
     val maxFrameGrabs: Int = 10,
+    val crop: CropConfig = CropConfig(),
 ) : Parcelable {
     /** 이전 판과 바이너리 호환을 위한 생성자. */
     @Deprecated("saveOptions·maxFrameGrabs를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
@@ -43,6 +48,19 @@ public data class VideoEditorConfig(
         watermark: WatermarkConfig? = null,
     ) : this(enabledTools, allowUndo, allowRedo, minClipDurationUs, maxTimelineDurationUs, maxClipCount, watermark, null, 10)
 
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("crop을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        enabledTools: Set<VideoTool> = VideoTool.defaults,
+        allowUndo: Boolean = true,
+        allowRedo: Boolean = true,
+        minClipDurationUs: Long = 1_000_000L,
+        maxTimelineDurationUs: Long = 600_000_000L,
+        maxClipCount: Int = 10,
+        watermark: WatermarkConfig? = null,
+        saveOptions: VideoSaveOptions? = null,
+        maxFrameGrabs: Int = 10,
+    ) : this(enabledTools, allowUndo, allowRedo, minClipDurationUs, maxTimelineDurationUs, maxClipCount, watermark, saveOptions, maxFrameGrabs, CropConfig())
 
     public fun validate(): ValidationResult {
         val issues = mutableListOf<ValidationIssue>()
@@ -63,6 +81,7 @@ public data class VideoEditorConfig(
         if (maxFrameGrabs !in 0..MAX_FRAME_GRABS) {
             issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "video.maxFrameGrabs", "Expected 0..$MAX_FRAME_GRABS")
         }
+        (crop.validate("video.crop") as? ValidationResult.Invalid)?.let { issues += it.issues }
         return ValidationResult.of(issues)
     }
 

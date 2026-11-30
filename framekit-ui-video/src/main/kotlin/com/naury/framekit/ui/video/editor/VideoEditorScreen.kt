@@ -107,6 +107,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import com.naury.framekit.android.result.EditorErrorCode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.naury.framekit.core.video.Timeline
 import com.naury.framekit.ui.R as UiR
@@ -178,13 +180,39 @@ internal fun VideoEditorScreen(viewModel: VideoEditorViewModel, posture: FoldPos
                 }
             }
             VideoEditorUiState.Loading -> EditorLoadingView(Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
-            is VideoEditorUiState.LoadFailed -> EditorErrorView(
-                code = current.code,
-                onClose = viewModel::requestClose,
-                onChooseAnother = if (current.canChooseAnother) viewModel::chooseAnother else null,
-                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
-            )
+            // 공통 문구는 사진 기준이므로 최소 크기 실패는 영상 문구로 보인다.
+            is VideoEditorUiState.LoadFailed -> if (current.code == EditorErrorCode.SOURCE_TOO_SMALL) {
+                VideoTooSmallView(
+                    onClose = viewModel::requestClose,
+                    onChooseAnother = if (current.canChooseAnother) viewModel::chooseAnother else null,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                )
+            } else {
+                EditorErrorView(
+                    code = current.code,
+                    onClose = viewModel::requestClose,
+                    onChooseAnother = if (current.canChooseAnother) viewModel::chooseAnother else null,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                )
+            }
             is VideoEditorUiState.Ready -> ReadyContent(current, viewModel, posture)
+        }
+    }
+}
+
+// EditorErrorView와 같은 배치에 영상 문구를 쓴다.
+@Composable
+private fun VideoTooSmallView(onClose: () -> Unit, onChooseAnother: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                stringResource(R.string.framekit_video_too_small),
+                color = FrameKitTheme.colors.foreground,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            if (onChooseAnother != null) KButton(stringResource(UiR.string.framekit_action_choose_another), onClick = onChooseAnother)
+            KButton(stringResource(UiR.string.framekit_action_close), onClick = onClose, variant = KVariant.Tonal, tone = KTone.Neutral)
         }
     }
 }
@@ -209,6 +237,7 @@ private fun ReadyContent(state: VideoEditorUiState.Ready, viewModel: VideoEditor
         VideoNotice.TIMELINE_FULL -> stringResource(R.string.framekit_timeline_full)
         VideoNotice.SPLIT_UNAVAILABLE -> stringResource(R.string.framekit_split_unavailable)
         VideoNotice.ADD_FAILED -> stringResource(R.string.framekit_add_failed)
+        VideoNotice.CLIP_TOO_SMALL -> stringResource(R.string.framekit_video_too_small)
         VideoNotice.PARTIALLY_RESTORED -> stringResource(R.string.framekit_partially_restored)
         VideoNotice.CLEARED -> stringResource(R.string.framekit_cleared)
         VideoNotice.LOUDNESS_MATCHED -> stringResource(R.string.framekit_loudness_matched)
@@ -357,6 +386,7 @@ private fun CanvasArea(state: VideoEditorUiState.Ready, viewModel: VideoEditorVi
             onDetachSurface = viewModel::detachSurface,
             onTap = viewModel::togglePlayback,
             playing = playback.isPlaying,
+            circleGuide = viewModel.config.crop.circleGuide,
         )
         val previewFailed by viewModel.previewFailed.collectAsStateWithLifecycle()
         val previewError = playback.error
@@ -705,6 +735,9 @@ private fun ToolArea(
                         onRotateLeft = viewModel::rotateLeft,
                         onRotateRight = viewModel::rotateRight,
                         onFlipHorizontal = viewModel::flipHorizontal,
+                        aspects = viewModel.cropAspectOptions,
+                        minWidthPx = viewModel.config.crop.minWidthPx,
+                        minHeightPx = viewModel.config.crop.minHeightPx,
                     )
                 }
                 VideoTool.ROTATE -> ToolPanelWithActions(viewModel, isDraft = true, scrollPanel, wide) {
@@ -728,6 +761,7 @@ private fun ToolArea(
                         onSelect = viewModel::selectAdjustment,
                         onChange = viewModel::changeAdjustment,
                         onChangeFinished = viewModel::finishGesture,
+                        onAuto = viewModel::autoAdjust,
                     )
                 }
                 VideoTool.FILTER -> ToolPanelWithActions(viewModel, isDraft = false, scrollPanel, wide) {

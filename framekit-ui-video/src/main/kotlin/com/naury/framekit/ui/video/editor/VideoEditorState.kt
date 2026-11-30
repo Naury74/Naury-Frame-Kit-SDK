@@ -141,6 +141,9 @@ internal enum class VideoNotice {
     /** 고른 영상이나 음악을 열 수 없다. */
     ADD_FAILED,
 
+    /** 고른 영상이 호스트가 정한 최소 자르기 크기보다 작아 붙이지 않았다. */
+    CLIP_TOO_SMALL,
+
     /** 저장 설정으로는 호스트가 정한 파일 크기 안에 맞출 수 없다. */
     SIZE_UNREACHABLE,
 
