@@ -43,6 +43,8 @@ dependencies {
     // 배경 제거를 시연하기 위한 선택 모듈. 이 줄이 없으면 편집기에서 배경 제거 도구가 숨겨진다.
     implementation(project(":framekit-segmentation"))
     implementation(project(":framekit-ocr"))
+    // 가리기 도구의 얼굴 찾기를 시연한다. 이 줄이 없으면 얼굴 찾기 단추가 숨겨진다.
+    implementation(project(":framekit-faces"))
     // 샘플 앱 화면(홈·Playground·결과)의 화면 이동, 목록, 조작부, 알림에만 쓴다. SDK 모듈은 의존하지 않는다.
     implementation(libs.kinetica.ui)
 
