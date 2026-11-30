@@ -97,6 +97,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.naury.framekit.core.video.Timeline
@@ -337,6 +340,7 @@ private fun CanvasArea(state: VideoEditorUiState.Ready, viewModel: VideoEditorVi
             onAttachSurface = viewModel::attachSurface,
             onDetachSurface = viewModel::detachSurface,
             onTap = viewModel::togglePlayback,
+            playing = playback.isPlaying,
         )
         val previewFailed by viewModel.previewFailed.collectAsStateWithLifecycle()
         val previewError = playback.error
@@ -438,8 +442,10 @@ private fun PlaybackRow(state: VideoEditorUiState.Ready, viewModel: VideoEditorV
             val muted = state.clip.muted
             KIconButton(
                 painterResource(if (muted) UiR.drawable.framekit_ic_volume_off else UiR.drawable.framekit_ic_volume),
-                stringResource(if (muted) R.string.framekit_audio_unmute else R.string.framekit_audio_mute),
+                stringResource(R.string.framekit_audio_mute),
                 { viewModel.setMuted(!muted) },
+                // 이름은 그대로 두고 켜짐 상태로 음소거 여부를 알린다.
+                modifier = Modifier.semantics { toggleableState = ToggleableState(muted) },
                 variant = KVariant.Text,
                 tone = if (muted) KTone.Accent else KTone.Neutral,
                 size = 48.dp,

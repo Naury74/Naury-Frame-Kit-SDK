@@ -48,7 +48,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -82,6 +85,7 @@ internal fun VideoCanvas(
     onAttachSurface: (Surface, Int, Int) -> Unit,
     onDetachSurface: (Surface) -> Unit,
     onTap: () -> Unit,
+    playing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = FrameKitTheme.colors
@@ -168,7 +172,7 @@ internal fun VideoCanvas(
                 )
 
                 val cropDescription = stringResource(UiR.string.framekit_crop_area)
-                val timelineDescription = stringResource(R.string.framekit_play)
+                val tapLabel = stringResource(if (playing) R.string.framekit_pause else R.string.framekit_play)
                 val gestures = when (state.activeTool) {
                     VideoTool.CROP -> Modifier
                         .excludeCropHandleGestures(cropFrame, touchRadius.toFloat())
@@ -273,7 +277,11 @@ internal fun VideoCanvas(
                         }
                     }
                     null -> Modifier
-                        .semantics { contentDescription = timelineDescription }
+                        .semantics {
+                            contentDescription = tapLabel
+                            role = Role.Button
+                            onClick { onTap(); true }
+                        }
                         .pointerInput(state.activeTool) { detectTapGestures(onTap = { onTap() }) }
                     else -> Modifier
                 }
