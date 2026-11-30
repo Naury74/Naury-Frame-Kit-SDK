@@ -41,7 +41,29 @@ public data class VideoProjectSnapshot(
     val audioClips: List<AudioClipSnapshot> = emptyList(),
     val overlays: List<TimedOverlaySnapshot> = emptyList(),
     val watermark: WatermarkSnapshot? = null,
+    val duckMusic: Boolean = false,
 ) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("duckMusic을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        projectId: String,
+        revision: Long,
+        grainSeed: Long,
+        clips: List<VideoClipSnapshot>,
+        privacyMasks: List<TimedMaskSnapshot> = emptyList(),
+        canvasAspectWidth: Int? = null,
+        canvasAspectHeight: Int? = null,
+        canvasFit: String = CanvasFit.FIT.name,
+        extraSources: List<SourceReference> = emptyList(),
+        audioSources: List<SourceReference> = emptyList(),
+        audioClips: List<AudioClipSnapshot> = emptyList(),
+        overlays: List<TimedOverlaySnapshot> = emptyList(),
+        watermark: WatermarkSnapshot? = null,
+    ) : this(
+        projectId, revision, grainSeed, clips, privacyMasks, canvasAspectWidth, canvasAspectHeight, canvasFit, extraSources, audioSources, audioClips,
+        overlays, watermark, false,
+    )
+
     /**
      * @param sources 세션 원본 목록 순서대로 새로 등록한 registry 키.
      * @param audio [audioSources] 순서대로 새로 등록한 registry 키.
@@ -55,6 +77,7 @@ public data class VideoProjectSnapshot(
             overlays = overlays.map(TimedOverlaySnapshot::toModel),
             privacyMasks = privacyMasks.map(TimedMaskSnapshot::toModel),
             watermark = watermark?.toModel(),
+            duckMusic = duckMusic,
         ),
         canvas = CanvasSpec(canvasAspectWidth, canvasAspectHeight, CanvasFit.entries.firstOrNull { it.name == canvasFit } ?: CanvasFit.FIT),
         grainSeed = grainSeed,
@@ -78,6 +101,7 @@ public data class VideoProjectSnapshot(
             audioClips = project.timeline.audioClips.map { AudioClipSnapshot.of(it, audio) },
             overlays = project.timeline.overlays.map(TimedOverlaySnapshot::of),
             watermark = project.timeline.watermark?.let(WatermarkSnapshot::of),
+            duckMusic = project.timeline.duckMusic,
         )
     }
 }
