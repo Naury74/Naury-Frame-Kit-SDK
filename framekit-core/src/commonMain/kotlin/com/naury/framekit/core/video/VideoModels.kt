@@ -181,6 +181,8 @@ public data class CanvasSpec(
  * @property privacyMasks 최대 [MAX_PRIVACY_MASKS]개의 사각형 또는 타원 마스크. 브러시 마스크는
  *   이미지 전용이다.
  * @property watermark 영상 처음부터 끝까지 모든 것 위에 얹는 글자 워터마크. 없으면 `null`.
+ * @property duckMusic 음성 조각([AudioRole.VOICE])이 나오는 동안 배경 음악을 줄인다([com.naury.framekit.core.audio.AudioDucking]).
+ *   미리보기와 저장에 같이 적용한다.
  */
 public data class Timeline(
     val videoClips: List<VideoClip>,
@@ -188,7 +190,18 @@ public data class Timeline(
     val overlays: List<TimedOverlay> = emptyList(),
     val privacyMasks: List<TimedPrivacyMask> = emptyList(),
     val watermark: Watermark? = null,
+    val duckMusic: Boolean = false,
 ) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("duckMusic을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        videoClips: List<VideoClip>,
+        audioClips: List<AudioClip> = emptyList(),
+        overlays: List<TimedOverlay> = emptyList(),
+        privacyMasks: List<TimedPrivacyMask> = emptyList(),
+        watermark: Watermark? = null,
+    ) : this(videoClips, audioClips, overlays, privacyMasks, watermark, false)
+
     public companion object {
         public const val MAX_PRIVACY_MASKS: Int = 8
     }
