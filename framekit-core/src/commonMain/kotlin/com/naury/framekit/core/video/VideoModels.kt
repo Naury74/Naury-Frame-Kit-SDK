@@ -46,6 +46,8 @@ public data class ClipEffects(
  * @property volume 오디오 게인 `0..2`. `muted`는 clip 오디오를 완전히 제거한다.
  * @property mutedRanges 소리를 끈 원본 구간들(원본 시간 µs). 겹치지 않게 정리해 둔다([TimeRanges.normalize]).
  *   클립을 옮기거나 잘라도 같은 장면의 소리가 꺼진 채로 남는다.
+ * @property freezeFrame `true`면 정지 화면 클립이다. 원본의 [sourceRange] 시작 프레임 하나를 [sourceRange] 길이만큼 보여 주고,
+ *   소리는 없다. 속도는 1이어야 하고, [sourceRange] 끝은 원본 길이를 넘어도 된다([FreezeFrames] 참고).
  */
 public data class VideoClip(
     val id: String,
@@ -56,7 +58,21 @@ public data class VideoClip(
     val muted: Boolean = false,
     val volume: Double = 1.0,
     val mutedRanges: List<TimeRangeUs> = emptyList(),
+    val freezeFrame: Boolean = false,
 ) {
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("freezeFrame을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        id: String,
+        source: SourceId,
+        sourceRange: TimeRangeUs,
+        speed: Double = 1.0,
+        effects: ClipEffects = ClipEffects(),
+        muted: Boolean = false,
+        volume: Double = 1.0,
+        mutedRanges: List<TimeRangeUs> = emptyList(),
+    ) : this(id, source, sourceRange, speed, effects, muted, volume, mutedRanges, false)
+
     /** 출력 길이. 가장 가까운 마이크로초로 한 번만 반올림한다. */
     public val outputDurationUs: Long get() = (sourceRange.durationUs / speed).roundToLong()
 
@@ -183,6 +199,7 @@ public data class CanvasSpec(
  * @property watermark 영상 처음부터 끝까지 모든 것 위에 얹는 글자 워터마크. 없으면 `null`.
  * @property duckMusic 음성 조각([AudioRole.VOICE])이 나오는 동안 배경 음악을 줄인다([com.naury.framekit.core.audio.AudioDucking]).
  *   미리보기와 저장에 같이 적용한다.
+ * @property transitions 클립 경계의 전환. 경계마다 하나이며 앞 클립 id로 가리킨다([VideoTransitions] 참고).
  */
 public data class Timeline(
     val videoClips: List<VideoClip>,
@@ -191,6 +208,7 @@ public data class Timeline(
     val privacyMasks: List<TimedPrivacyMask> = emptyList(),
     val watermark: Watermark? = null,
     val duckMusic: Boolean = false,
+    val transitions: List<ClipTransition> = emptyList(),
 ) {
     /** 이전 판과 바이너리 호환을 위한 생성자. */
     @Deprecated("duckMusic을 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
@@ -201,6 +219,17 @@ public data class Timeline(
         privacyMasks: List<TimedPrivacyMask> = emptyList(),
         watermark: Watermark? = null,
     ) : this(videoClips, audioClips, overlays, privacyMasks, watermark, false)
+
+    /** 이전 판과 바이너리 호환을 위한 생성자. */
+    @Deprecated("transitions를 받는 생성자를 쓴다.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        videoClips: List<VideoClip>,
+        audioClips: List<AudioClip>,
+        overlays: List<TimedOverlay>,
+        privacyMasks: List<TimedPrivacyMask>,
+        watermark: Watermark?,
+        duckMusic: Boolean,
+    ) : this(videoClips, audioClips, overlays, privacyMasks, watermark, duckMusic, emptyList())
 
     public companion object {
         public const val MAX_PRIVACY_MASKS: Int = 8

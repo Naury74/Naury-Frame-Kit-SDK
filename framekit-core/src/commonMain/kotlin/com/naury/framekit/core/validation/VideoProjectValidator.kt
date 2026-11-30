@@ -4,6 +4,8 @@ import com.naury.framekit.core.model.MediaType
 import com.naury.framekit.core.model.SourceId
 import com.naury.framekit.core.model.SourceMetadata
 import com.naury.framekit.core.overlay.MaskShape
+import com.naury.framekit.core.video.ClipTransition
+import com.naury.framekit.core.video.FreezeFrames
 import com.naury.framekit.core.video.TimeRangeUs
 import com.naury.framekit.core.video.Timeline
 import com.naury.framekit.core.video.TimelineTimeMapper
@@ -42,6 +44,7 @@ public object VideoProjectValidator {
                 issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.volume", "Expected 0..2")
             }
         }
+        validateTransitions(timeline, issues)
         val duration = TimelineTimeMapper.durationUs(timeline)
         (timeline.overlays.map { it.range } + timeline.privacyMasks.map { it.range }).forEachIndexed { index, range ->
             if (range.isEmpty || range.startUs < 0 || range.endExclusiveUs > duration) {
@@ -74,7 +77,11 @@ public object VideoProjectValidator {
             issues += ValidationIssue(ValidationCode.SOURCE_MISMATCH, "$path.source", "Not a registered video source")
             return
         }
-        validateRange(clip.sourceRange, metadata.durationUs ?: 0L, "$path.sourceRange", issues)
+        if (clip.freezeFrame) {
+            validateFreeze(clip, metadata.durationUs ?: 0L, path, issues)
+        } else {
+            validateRange(clip.sourceRange, metadata.durationUs ?: 0L, "$path.sourceRange", issues)
+        }
         if (!clip.speed.isFinite() || clip.speed !in VideoClip.MIN_SPEED..VideoClip.MAX_SPEED) {
             issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.speed", "Expected 0.25..4")
             return
@@ -92,6 +99,34 @@ public object VideoProjectValidator {
         }
         issues += geometryIssues
         ImageProjectValidator.validateEffects(clip.effects.adjustments, clip.effects.filter, "$path.", issues)
+    }
+
+    // 정지 화면은 프레임 시각만 원본 안에 있으면 되고, 길이는 원본과 상관없다.
+    private fun validateFreeze(clip: VideoClip, sourceDurationUs: Long, path: String, issues: MutableList<ValidationIssue>) {
+        if (clip.sourceRange.startUs !in 0 until sourceDurationUs) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.sourceRange", "Freeze frame must lie inside the source")
+        }
+        if (clip.sourceRange.isEmpty || clip.sourceRange.durationUs > FreezeFrames.MAX_DURATION_US) {
+            issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.duration", "Expected 1..${FreezeFrames.MAX_DURATION_US}us")
+        }
+        if (clip.speed != 1.0) issues += ValidationIssue(ValidationCode.OUT_OF_RANGE, "$path.speed", "Freeze frames play at speed 1")
+    }
+
+    private fun validateTransitions(timeline: Timeline, issues: MutableList<ValidationIssue>) {
+        val ids = timeline.videoClips.mapTo(mutableSetOf()) { it.id }
+        val seen = mutableSetOf<String>()
+        timeline.transitions.forEachIndexed { index, transition ->
+            val path = "timeline.transitions[$index]"
+            if (transition.afterClipId !in ids) issues += ValidationIssue(ValidationCode.UNKNOWN_REFERENCE, "$path.afterClipId", "Unknown clip")
+            if (!seen.add(transition.afterClipId)) issues += ValidationIssue(ValidationCode.DUPLICATE_ID, "$path.afterClipId", "One transition per boundary")
+            if (transition.durationUs !in ClipTransition.MIN_DURATION_US..ClipTransition.MAX_DURATION_US) {
+                issues += ValidationIssue(
+                    ValidationCode.OUT_OF_RANGE,
+                    "$path.durationUs",
+                    "Expected ${ClipTransition.MIN_DURATION_US}..${ClipTransition.MAX_DURATION_US}",
+                )
+            }
+        }
     }
 
     private fun validateRange(range: TimeRangeUs, sourceDurationUs: Long, path: String, issues: MutableList<ValidationIssue>) {

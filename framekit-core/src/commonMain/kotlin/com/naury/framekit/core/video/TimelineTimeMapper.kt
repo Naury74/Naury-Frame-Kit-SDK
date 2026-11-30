@@ -39,7 +39,8 @@ public object TimelineTimeMapper {
         val index = starts.indices.lastOrNull { starts[it] <= timelineUs && timelineUs < starts[it] + timeline.videoClips[it].outputDurationUs }
             ?: return if (timelineUs >= durationUs(timeline)) {
                 val last = timeline.videoClips.lastIndex
-                TimelinePosition(last, timeline.videoClips[last], starts[last], timeline.videoClips[last].sourceRange.endExclusiveUs)
+                val clip = timeline.videoClips[last]
+                TimelinePosition(last, clip, starts[last], if (clip.freezeFrame) clip.sourceRange.startUs else clip.sourceRange.endExclusiveUs)
             } else {
                 null
             }
@@ -47,16 +48,17 @@ public object TimelineTimeMapper {
         return TimelinePosition(index, clip, starts[index], sourceTime(clip, timelineUs - starts[index]))
     }
 
-    /** [clip] 안으로 출력 시간 [offsetUs]만큼 들어간 지점의 소스 시간. */
+    /** [clip] 안으로 출력 시간 [offsetUs]만큼 들어간 지점의 소스 시간. 정지 화면 클립은 항상 그 프레임의 시간이다. */
     public fun sourceTime(clip: VideoClip, offsetUs: Long): Long =
-        clip.sourceRange.startUs + (offsetUs * clip.speed).roundToLong()
+        if (clip.freezeFrame) clip.sourceRange.startUs else clip.sourceRange.startUs + (offsetUs * clip.speed).roundToLong()
 
     /** 범위 안의 소스 시간에 대한 [clip] 안의 출력 오프셋. */
     public fun outputOffset(clip: VideoClip, sourceUs: Long): Long =
         ((sourceUs - clip.sourceRange.startUs) / clip.speed).roundToLong()
 
     /**
-     * [timelineUs] 아래의 clip을 소스와 효과를 공유하는 두 clip으로 나눈다.
+     * [timelineUs] 아래의 clip을 소스와 효과를 공유하는 두 clip으로 나눈다. 정지 화면 클립은 같은 프레임의 두 정지 화면이 되고,
+     * 나눈 clip 뒤의 전환은 두 번째 조각 뒤로 옮긴다.
      *
      * @param minOutputDurationUs 두 조각 모두 출력 시간 기준으로 최소 이 길이여야 한다.
      * @param newId 두 번째 조각의 id.
@@ -67,14 +69,20 @@ public object TimelineTimeMapper {
         val clip = position.clip
         val offset = timelineUs - position.clipStartUs
         if (offset < minOutputDurationUs || clip.outputDurationUs - offset < minOutputDurationUs) return null
-        val cut = position.sourceTimeUs
-        val first = clip.copy(sourceRange = TimeRangeUs(clip.sourceRange.startUs, cut))
-        val second = clip.copy(id = newId, sourceRange = TimeRangeUs(cut, clip.sourceRange.endExclusiveUs))
+        val start = clip.sourceRange.startUs
+        val (first, second) = if (clip.freezeFrame) {
+            clip.copy(sourceRange = TimeRangeUs(start, start + offset)) to
+                clip.copy(id = newId, sourceRange = TimeRangeUs(start, start + clip.sourceRange.durationUs - offset))
+        } else {
+            val cut = position.sourceTimeUs
+            clip.copy(sourceRange = TimeRangeUs(start, cut)) to clip.copy(id = newId, sourceRange = TimeRangeUs(cut, clip.sourceRange.endExclusiveUs))
+        }
         val clips = timeline.videoClips.toMutableList().apply {
             set(position.clipIndex, first)
             add(position.clipIndex + 1, second)
         }
-        return timeline.copy(videoClips = clips)
+        val transitions = timeline.transitions.map { if (it.afterClipId == clip.id) it.copy(afterClipId = newId) else it }
+        return timeline.copy(videoClips = clips, transitions = transitions)
     }
 
     /** clip을 [toIndex]로 옮긴다. 모든 clip의 시작점은 자동으로 따라온다. */
