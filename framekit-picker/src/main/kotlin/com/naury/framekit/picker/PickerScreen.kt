@@ -89,7 +89,6 @@ import com.naury.kinetica.ui.KTone
 import com.naury.kinetica.ui.KVariant
 import com.naury.kinetica.ui.KMediaGrid
 import com.naury.kinetica.ui.KMediaGridCell
-import com.naury.kinetica.ui.KMediaSection
 import com.naury.kinetica.ui.KFilmStrip
 import com.naury.kinetica.ui.KPermissionPrompt
 import com.naury.kinetica.ui.KPermissionPromptDefaults
@@ -353,22 +352,12 @@ private fun MediaGrid(
     bottomPadding: Dp,
 ) {
     val request = viewModel.request
-    // 머리말 없이 시작하는 앨범에서도 안내가 맨 위에 오도록 첫 묶음에 빈 머리말을 준다.
-    val sections = remember(state.sections, banner != null) {
-        val first = state.sections.firstOrNull()
-        if (banner != null && first != null && first.title == null && first.dateMillis == null) {
-            listOf(KMediaSection(first.key, first.items, title = "")) + state.sections.drop(1)
-        } else {
-            state.sections
-        }
-    }
-    val firstKey = sections.firstOrNull()?.key
     // 나머지를 읽는 동안 격자 끝에 알림을 띄울 자리를 둔다.
     val bottom = bottomPadding + if (state.loading) LOADING_ROOM else 0.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sizePx = thumbnailPx(maxWidth)
         KMediaGrid(
-            sections = sections,
+            sections = state.sections,
             key = { item -> "${item.isVideo}:${item.id}" },
             // 아래쪽 내비게이션 바와 고른 항목 줄 밑으로 지나가는 칸은 점점 흐려지며 사라진다. 위쪽은 상단 바가 이미 흐린다.
             modifier = Modifier.fillMaxSize().scrollEdgeBlur(gridState, top = 0.dp, bottom = bottom),
@@ -378,17 +367,13 @@ private fun MediaGrid(
             maxColumns = MAX_COLUMNS,
             spacing = GRID_GAP,
             contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding + 4.dp, bottom = bottom),
-            // 붙는 머리말은 콘텐츠 여백을 무시하고 화면 맨 위에 붙어 글래스 상단 바 뒤로 숨으므로 쓰지 않는다.
-            stickyHeaders = false,
+            // 날짜 머리말은 위 여백(상단 바 높이) 바로 아래에 붙는다.
+            stickyHeaders = true,
             // 여럿 고를 때만 길게 눌러 끌어 고른다. 제한은 ViewModel이 지키고 걸리면 안내를 띄운다.
             isSelected = if (multiple) ({ item -> viewModel.state.value.orderOf(item.id) > 0 }) else null,
             onSelectedChange = if (multiple) viewModel::setSelected else null,
-            header = { section, title ->
-                Column {
-                    if (banner != null && section.key == firstKey) banner()
-                    if (title.isNotBlank()) DateHeader(title)
-                }
-            },
+            sectionHeader = { _, title -> if (title.isNotBlank()) DateHeader(title) },
+            header = banner,
         ) { item ->
             MediaCell(
                 item = item,
@@ -471,19 +456,15 @@ private fun MediaCell(
             durationMillis = item.durationMs.takeIf { item.isVideo },
             typeLabel = GIF_LABEL.takeIf { item.mimeType == GIF_MIME },
             shape = RoundedCornerShape(CELL_RADIUS),
+            onAccessoryClick = onOpen,
+            accessoryLabel = previewLabel,
+            // 끝 쪽 아래 구석은 동영상 길이가 쓴다.
+            accessoryAlignment = Alignment.BottomStart,
+            accessory = { ExpandMark(Modifier) },
         ) {
             Box(Modifier.fillMaxSize().background(FrameKitTheme.colors.surface)) {
                 Thumbnail(item, loader, sizePx, Modifier.fillMaxSize())
             }
-        }
-        // 작은 버튼도 누르기 쉽도록 터치 영역은 48dp로 둔다. 끝 쪽 아래 구석은 동영상 길이가 쓴다.
-        Box(
-            Modifier.align(Alignment.BottomStart).size(CORNER_TOUCH)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = previewLabel },
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            ExpandMark(Modifier.padding(6.dp))
         }
     }
 }
@@ -887,7 +868,6 @@ private val GRID_CELL = 104.dp
 private val GRID_GAP = 4.dp
 private val GRID_PADDING = 10.dp
 private val CELL_RADIUS = 14.dp
-private val CORNER_TOUCH = 48.dp
 private val MIN_TOUCH = 48.dp
 private val ALBUM_THUMB = 52.dp
 private val TRAY_THUMB = 52.dp
