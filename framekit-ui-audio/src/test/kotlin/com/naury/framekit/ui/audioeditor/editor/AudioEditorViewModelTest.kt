@@ -87,6 +87,17 @@ class AudioEditorViewModelTest {
     }
 
     @Test
+    fun `closing right after recording asks before discarding it`() {
+        val viewModel = viewModel(EditorInput.Capture(MediaKind.AUDIO))
+        viewModel.onRecorded(fileOf("rec.m4a", 4_000_000))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestClose()
+        assertThat(ready(viewModel).showDiscardDialog).isTrue()
+        assertThat(viewModel.result.value).isNull()
+    }
+
+    @Test
     fun `recorder only mode returns the recording without editing`() {
         val viewModel = viewModel(EditorInput.Capture(MediaKind.AUDIO), AudioEditorConfig(editAfterRecording = false))
 

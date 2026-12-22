@@ -239,6 +239,8 @@ internal class AudioEditorViewModel(
         val current = _state.value
         if (current is AudioEditorUiState.Recording) {
             if (!config.editAfterRecording) return deliverRecording(file)
+            // 방금 녹음한 것은 편집 기록이 없어도 저장하지 않고 닫으면 잃으므로 닫을 때 묻는다.
+            savedState[KEY_FRESH_RECORDING] = true
             return load(listOf(input))
         }
         val ready = ready() ?: return
@@ -655,7 +657,7 @@ internal class AudioEditorViewModel(
             current is AudioEditorUiState.LoadFailed -> finish(FrameKitResult.Failure(EditorError(current.code)))
             ready == null -> finish(FrameKitResult.Cancelled)
             ready.export is AudioExportUiState.Running -> cancelExport()
-            ready.isDirty -> updateReady { it.copy(showDiscardDialog = true) }
+            ready.isDirty || savedState.get<Boolean>(KEY_FRESH_RECORDING) == true -> updateReady { it.copy(showDiscardDialog = true) }
             else -> finish(FrameKitResult.Cancelled)
         }
     }
@@ -805,6 +807,7 @@ internal class AudioEditorViewModel(
         private const val KEY_SESSION = "framekit_audio_session"
         private const val KEY_SESSION_SOURCES = "framekit_audio_session_sources"
         private const val KEY_PENDING_RECORDING = "framekit_audio_pending_recording"
+        private const val KEY_FRESH_RECORDING = "framekit_audio_fresh_recording"
         private const val MIN_FREE_BYTES = 5L * 1024 * 1024
         private const val FRAME_MS = 33L
         const val MIN_PIECE_US = 200_000L
