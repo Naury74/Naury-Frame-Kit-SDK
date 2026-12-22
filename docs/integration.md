@@ -14,7 +14,7 @@ dependencies {
 
 - 호스트는 Kotlin 2.2 이상이면 됩니다. SDK는 Kotlin 2.4로 빌드하지만 언어·API 버전과 `kotlin-stdlib` 의존을 2.2로 맞춰 배포합니다.
 - 호스트가 Compose를 쓰지 않아도 됩니다. 편집 화면의 Compose 의존은 SDK가 가져옵니다.
-- 편집 화면은 Kinetica UI 키트(`com.naurylab:kinetica-ui`)로 그립니다. SDK가 함께 가져오므로 따로 넣지 않아도 됩니다. 앱이 kinetica-ui를 직접 쓴다면 1.0.0-alpha06 이상을 쓰세요. 두 버전이 다르면 Gradle이 높은 쪽을 고릅니다.
+- 편집 화면은 Kinetica UI 키트(`com.naurylab:kinetica-ui`)로 그립니다. SDK가 함께 가져오므로 따로 넣지 않아도 됩니다. 앱이 kinetica-ui를 직접 쓴다면 1.0.0-alpha08 이상을 쓰세요. 두 버전이 다르면 Gradle이 높은 쪽을 고릅니다.
 - 이미지 전용 앱은 `framekit-ui-image`만 쓰면 Media3가 들어오지 않습니다.
 
 SDK manifest는 편집 Activity(`exported=false`), 통합 모듈의 투명 라우터 Activity, 결과 전용 FileProvider만 merge합니다. 권한은 추가하지 않습니다.
