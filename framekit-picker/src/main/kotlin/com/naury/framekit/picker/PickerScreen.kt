@@ -366,9 +366,11 @@ private fun MediaGrid(
             minColumns = MIN_COLUMNS,
             maxColumns = MAX_COLUMNS,
             spacing = GRID_GAP,
-            contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding + 4.dp, bottom = bottom),
+            contentPadding = PaddingValues(start = GRID_PADDING, end = GRID_PADDING, top = topPadding, bottom = bottom),
             // 날짜 머리말은 위 여백(상단 바 높이) 바로 아래에 붙는다.
-            stickyHeaders = true,
+            stickySectionHeaders = true,
+            // 붙은 머리말 뒤로 사진이 비치지 않게 화면 바탕과 같은 불투명 색을 깐다.
+            sectionHeaderColor = FrameKitTheme.colors.background,
             // 여럿 고를 때만 길게 눌러 끌어 고른다. 제한은 ViewModel이 지키고 걸리면 안내를 띄운다.
             isSelected = if (multiple) ({ item -> viewModel.state.value.orderOf(item.id) > 0 }) else null,
             onSelectedChange = if (multiple) viewModel::setSelected else null,
