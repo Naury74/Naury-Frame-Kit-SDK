@@ -161,6 +161,16 @@ struct HostCloseTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func closingRightAfterRecordingAsksFirst() async throws {
+        let sink = Sink()
+        let model = AudioEditorModel(request: AudioEditorRequest(input: .capture)) { sink.results.append($0) }
+        #expect(model.phase == .recording)
+        model.recorded(try makeTestAudio(seconds: 1))
+        try await waitFor { model.phase == .ready }
+        model.requestClose()
+        #expect(model.showDiscardDialog && sink.results.isEmpty)
+    }
+
     @Test func recordSheetDiscardsRecordingThenConfirms() async throws {
         let sink = Sink()
         let model = AudioEditorModel(request: AudioEditorRequest(input: .file(try makeTestAudio(seconds: 1)))) { sink.results.append($0) }

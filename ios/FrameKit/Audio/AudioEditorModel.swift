@@ -99,6 +99,10 @@ final class AudioEditorModel: ObservableObject {
     var duration: Micros { project.duration }
     var selectedClip: AudioClipState? { project.clips.first { $0.id == selectedClipId } }
     var isDirty: Bool { history.isDirty }
+    /// 녹음부터 시작해 편집 화면으로 넘어왔다.
+    private var freshRecording = false
+    /// 저장하지 않고 닫으면 잃는 것이 있다.
+    private var hasUnsaved: Bool { isDirty || freshRecording }
     var canUndo: Bool { request.config.allowUndo && history.canUndo && draft == nil && export == nil }
     var canRedo: Bool { request.config.allowRedo && history.canRedo && draft == nil && export == nil }
 
@@ -323,6 +327,8 @@ final class AudioEditorModel: ObservableObject {
                 }
                 return
             }
+            // 방금 녹음한 것은 편집 기록이 없어도 저장하지 않고 닫으면 잃으므로 닫을 때 묻는다.
+            freshRecording = true
             add([url], at: 0, target: .insert, copy: false, initial: true)
         } else {
             add([url], at: position, target: target, copy: false, initial: false)
@@ -696,7 +702,7 @@ final class AudioEditorModel: ObservableObject {
     }
 
     func requestClose() {
-        if export != nil { cancelExport() } else if isDirty { showDiscardDialog = true } else { finish(.cancelled) }
+        if export != nil { cancelExport() } else if hasUnsaved { showDiscardDialog = true } else { finish(.cancelled) }
     }
 
     func discardAndClose() {
@@ -760,7 +766,7 @@ extension AudioEditorModel: HostCloseTarget {
             showFilePicker = false
             if recordTarget != nil { closeRecordSheet() }
             discardRecording()
-            guard isDirty else { finish(.cancelled); return }
+            guard hasUnsaved else { finish(.cancelled); return }
             // 시트가 내려가기 전에 대화상자를 띄우면 보이지 않으므로 기다린다.
             if hadSheet { discardAfterSheet = true } else { showDiscardDialog = true }
         }
