@@ -9,6 +9,14 @@ IOS="$(cd "$(dirname "$0")/.." && pwd)"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 OUT="$IOS/build/release"
 
+# 앱에 들어가는 프레임워크의 CFBundleShortVersionString은 숫자 세 자리만 App Store가 받는다.
+# FrameKitInfo.version(예: 1.0.0-alpha17)에서 숫자 부분을 표시 버전으로, 뒤 번호를 빌드 번호로 쓴다.
+SDK_VERSION=$(sed -n 's/.*public static let version = "\(.*\)".*/\1/p' "$IOS/FrameKit/API/FrameKitInfo.swift")
+MARKETING=$(echo "$SDK_VERSION" | sed 's/-.*//')
+BUILD_NUMBER=$(echo "$SDK_VERSION" | sed -n 's/.*[^0-9]\([0-9][0-9]*\)$/\1/p')
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
+echo "$MARKETING" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' || { echo "error: 표시 버전 '$MARKETING'이 숫자 형식이 아닙니다." >&2; exit 1; }
+
 "$IOS/scripts/build-core.sh"
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -21,6 +29,7 @@ for platform in "iOS" "iOS Simulator"; do
     -archivePath "$OUT/$name.xcarchive" \
     -derivedDataPath "$IOS/build/dd-release" \
     SKIP_INSTALL=NO BUILD_LIBRARY_FOR_DISTRIBUTION=YES \
+    MARKETING_VERSION="$MARKETING" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-module-selectors-in-module-interface'
 done
 
@@ -40,6 +49,12 @@ if grep -R -E "[A-Za-z_]::[A-Za-z_]" "$OUT/FrameKit.xcframework" --include="*.sw
   echo "error: swiftinterface에 모듈 선택자(::)가 남아 있습니다." >&2
   exit 1
 fi
+
+# 만든 프레임워크의 버전 값이 App Store 형식인지 다시 확인한다.
+for plist in "$OUT"/FrameKit.xcframework/*/FrameKit.framework/Info.plist; do
+  short=$(plutil -extract CFBundleShortVersionString raw "$plist")
+  echo "$short" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' || { echo "error: $plist 의 CFBundleShortVersionString '$short'을 App Store가 받지 않습니다." >&2; exit 1; }
+done
 
 if [ -n "${FRAMEKIT_SIGN_IDENTITY:-}" ]; then
   codesign --timestamp -s "$FRAMEKIT_SIGN_IDENTITY" "$OUT/FrameKit.xcframework"

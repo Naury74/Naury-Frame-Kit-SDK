@@ -1,5 +1,13 @@
 # Release Notes
 
+## 1.0.0-alpha17 (iOS)
+
+iOS만 새로 냅니다. Android는 1.0.0-alpha16 그대로입니다.
+
+### 고침
+
+- iOS: 프레임워크의 표시 버전(`CFBundleShortVersionString`)이 `1.0.0-alpha16` 형식이라 FrameKit을 넣은 앱을 App Store Connect에 올릴 때 거부될 수 있던 문제. 이제 `1.0.0`처럼 숫자만 쓰고, 판 번호는 빌드 번호(`CFBundleVersion`)와 `FrameKitInfo.version`으로 구분함
+
 ## 1.0.0-alpha16
 
 ### 더함
