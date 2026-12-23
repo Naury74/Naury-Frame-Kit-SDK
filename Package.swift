@@ -11,8 +11,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "FrameKit",
-            url: "https://github.com/Naury74/Naury-Frame-Kit-SDK/releases/download/ios-1.0.0-alpha16/FrameKit.xcframework.zip",
-            checksum: "1c056a48dda5e4d344014177ccc170c15f7a63d1442c01b763daf7a21b890e20"
+            url: "https://github.com/Naury74/Naury-Frame-Kit-SDK/releases/download/ios-1.0.0-alpha17/FrameKit.xcframework.zip",
+            checksum: "e7633573e2c57b4edd453f546229940bbab74b8323ce5533c04cc5314f1d2a0b"
         ),
     ]
 )
